@@ -1,0 +1,563 @@
+package com.upmixtrainer.training
+
+import com.upmixtrainer.dsp.BypassEffect
+import com.upmixtrainer.dsp.EffectChain
+import com.upmixtrainer.dsp.FeedbackResonanceEffect
+import com.upmixtrainer.dsp.LoopBuffer
+import com.upmixtrainer.dsp.MaterialPreference
+import com.upmixtrainer.dsp.MixBuilder
+import com.upmixtrainer.dsp.StemMixSource
+import com.upmixtrainer.dsp.MixElement
+import com.upmixtrainer.dsp.NotchFilterEffect
+import com.upmixtrainer.dsp.StereoEffect
+import com.upmixtrainer.dsp.ThirdOctave
+import com.upmixtrainer.media.MaterialDifficulty
+import com.upmixtrainer.media.MaterialKind
+import com.upmixtrainer.media.MaterialMetadata
+import com.upmixtrainer.media.ProgramMaterial
+import kotlin.math.abs
+import kotlin.random.Random
+
+/**
+ * A live system the listener can sweep.
+ *
+ * [chain] is what plays; [notch] is the control they turn. Keeping them
+ * together lets the caller retune without rebuilding anything.
+ */
+class SweepableSystem(
+    val chain: StereoEffect,
+    private val notch: NotchFilterEffect,
+) {
+    var notchFrequencyHz: Double
+        get() = notch.frequencyHz
+        set(value) {
+            notch.frequencyHz = value
+        }
+}
+
+/**
+ * Ring-out training: find the frequency that is feeding back and notch it out.
+ *
+ * This is the one live-sound skill where speed matters more than precision.
+ * The engineer has seconds before the audience notices, and doing it reliably
+ * is almost entirely a matter of having heard each frequency ring before.
+ *
+ * The task is a *match*, not a multiple choice, because that is what sitting
+ * at a console actually involves: you sweep a filter until the ringing stops.
+ * Picking from a list of frequencies would train recognition of a written
+ * number rather than the loop between ear, hand and result. The listener hears
+ * their notch take effect as they move it, and the ring dies away when they
+ * land on it.
+ *
+ * Levels 1 and 2 present a system that is genuinely past unity gain and howls
+ * within a second. From level 3 the loop sits just below unity, where it does
+ * not howl at all but rings on the programme, colouring a voice without ever
+ * announcing itself. That second case is far more common in real work and much
+ * harder to catch.
+ */
+class FeedbackNotchExercise : Exercise {
+
+    override val id: String = "live-feedback-notch"
+    override val titleKey: String = "category_feedback_title"
+    override val instructionKey: String = "instruction_feedback"
+    override val referenceLabel: String = "Bypass"
+    override val processedLabel: String = "Live system"
+    override val taskTypes: Set<TaskType> = setOf(TaskType.MATCH)
+    override val scoringRule: ScoringRule = ScoringRule()
+    override val errorUnit: String = "1/3 oct"
+    override val optionsAreFrequencies: Boolean = true
+
+    /**
+     * Ringing out is the one place where speed is the skill.
+     *
+     * The allowance tightens with the ladder: generous while the system is
+     * howling and obvious, brisk once it is only ringing.
+     */
+    override fun timeLimitSecondsFor(level: LevelDefinition): Int = when {
+        level.level <= 2 -> 45
+        level.level <= 4 -> 35
+        level.level <= 6 -> 30
+        else -> 25
+    }
+
+    // Feedback can occur anywhere the system has gain, so the exercise needs
+    // material with energy across the range to excite the resonance.
+    override val materialPreference: MaterialPreference = MaterialPreference.BROADBAND
+
+    override fun taskTypeFor(level: LevelDefinition): TaskType = TaskType.MATCH
+
+    /**
+     * Loop gain, ring level, Q and how close the notch has to land.
+     *
+     * Positive loop gain howls; negative rings and decays. Difficulty comes
+     * from moving below unity, from making the ring quieter, and from
+     * demanding a tighter notch.
+     */
+    private data class Rung(
+        val loopGainDb: Double,
+        val ringMixDb: Double,
+        val q: Double,
+        val toleranceSteps: Double,
+        val range: ClosedFloatingPointRange<Double>,
+        val description: String,
+    )
+
+    private val rungs = listOf(
+        Rung(1.2, 6.0, 40.0, 2.0, 125.0..8000.0, "Howling, wide tolerance"),
+        Rung(0.8, 4.0, 50.0, 1.5, 125.0..8000.0, "Howling, 1/2 octave"),
+        Rung(-0.2, 3.0, 60.0, 1.5, 100.0..10000.0, "Ringing, 1/2 octave"),
+        Rung(-0.4, 1.0, 70.0, 1.0, 100.0..10000.0, "Ringing, 1/3 octave"),
+        Rung(-0.6, 0.0, 80.0, 1.0, 80.0..12500.0, "Shorter ring"),
+        Rung(-0.8, -3.0, 90.0, 1.0, 80.0..12500.0, "Quiet ring"),
+        Rung(-1.0, -5.0, 100.0, 1.0, 63.0..16000.0, "Full range"),
+        Rung(-1.3, -7.0, 120.0, 1.0, 63.0..16000.0, "Barely colouring the voice"),
+    )
+
+    override val levels: List<LevelDefinition> = rungs.mapIndexed { index, rung ->
+        LevelDefinition(
+            level = index + 1,
+            // Candidate ring frequencies. Not shown to the listener in a match
+            // task, but the ladder still needs somewhere to draw them from.
+            optionValues = ThirdOctave.centresIn(rung.range),
+            materialDifficulty = when {
+                index < 3 -> MaterialDifficulty.EASY
+                index < 6 -> MaterialDifficulty.MEDIUM
+                else -> MaterialDifficulty.HARD
+            },
+            parameter = rung.loopGainDb,
+            name = rung.description,
+        )
+    }
+
+    private fun rungFor(level: LevelDefinition): Rung =
+        rungs.getOrElse(level.level - 1) { rungs.first() }
+
+    override fun formatValue(value: Double): String = ThirdOctave.format(value)
+
+    override fun error(chosen: Double, correct: Double): Double =
+        abs(ThirdOctave.stepsBetween(correct, chosen))
+
+    override fun createEffect(
+        value: Double,
+        level: LevelDefinition,
+        compensateLevel: Boolean,
+    ): StereoEffect {
+        val rung = rungFor(level)
+        return FeedbackResonanceEffect(
+            frequencyHz = value,
+            loopGainDb = rung.loopGainDb,
+            q = rung.q,
+            ringMixDb = rung.ringMixDb,
+        )
+    }
+
+    /**
+     * A match question: the system rings at a hidden frequency and the
+     * listener sweeps a notch to kill it.
+     */
+    override fun nextQuestion(
+        index: Int,
+        level: LevelDefinition,
+        taskType: TaskType,
+        compensateLevel: Boolean,
+        random: Random,
+    ): Question {
+        val rung = rungFor(level)
+        val candidates = level.optionValues
+        val target = candidates[random.nextInt(candidates.size)]
+
+        return Question(
+            index = index,
+            taskType = TaskType.MATCH,
+            options = emptyList(),
+            correctIndex = 0,
+            effect = createEffect(target, level, compensateLevel),
+            level = level.level,
+            materialDifficulty = level.materialDifficulty,
+            matchTarget = target,
+            matchRange = rung.range,
+            matchTolerance = rung.toleranceSteps,
+        )
+    }
+
+    /**
+     * Builds the live chain once per question and hands back the notch so the
+     * caller can turn it.
+     *
+     * Returning the notch rather than rebuilding the chain on every slider
+     * movement is the whole difference between a usable sweep and a stream of
+     * artefacts: the feedback loop keeps its state, the render core never has
+     * to swap effects, and turning the control behaves like turning a knob.
+     */
+    fun createSweepableSystem(level: LevelDefinition, question: Question): SweepableSystem {
+        val rung = rungFor(level)
+        val target = question.matchTarget ?: 1000.0
+        val notch = NotchFilterEffect(
+            frequencyHz = question.matchRange?.let { r ->
+                kotlin.math.sqrt(r.start * r.endInclusive)
+            } ?: 1000.0,
+            depthDb = NOTCH_DEPTH_DB,
+            q = rung.q,
+        )
+        val chain = EffectChain(
+            listOf(
+                // The notch goes before the loop, as a console EQ would: it
+                // reduces the gain going round, which is what stops feedback.
+                notch,
+                FeedbackResonanceEffect(
+                    frequencyHz = target,
+                    loopGainDb = rung.loopGainDb,
+                    q = rung.q,
+                    ringMixDb = rung.ringMixDb,
+                ),
+            ),
+        )
+        return SweepableSystem(chain, notch)
+    }
+
+    /**
+     * The system ringing at [frequencyHz], with nothing in the way.
+     *
+     * Auditioning an answer here is not "does my notch work" but "what does
+     * the frequency I named actually sound like". Hearing your own guess ring
+     * on its own, straight after the one that was really there, is what
+     * teaches the pitch — a notch that simply fails to help teaches only that
+     * it failed, which the score already said.
+     */
+    fun createRingAt(frequencyHz: Double, level: LevelDefinition): StereoEffect {
+        val rung = rungFor(level)
+        return FeedbackResonanceEffect(
+            frequencyHz = frequencyHz,
+            loopGainDb = rung.loopGainDb,
+            q = rung.q,
+            ringMixDb = rung.ringMixDb,
+        )
+    }
+
+    override fun createAuditionEffect(
+        chosenValue: Double,
+        correctValue: Double,
+        level: LevelDefinition,
+        compensateLevel: Boolean,
+    ): StereoEffect {
+        val rung = rungFor(level)
+        return EffectChain(
+            listOf(
+                NotchFilterEffect(chosenValue, NOTCH_DEPTH_DB, rung.q),
+                FeedbackResonanceEffect(
+                    frequencyHz = correctValue,
+                    loopGainDb = rung.loopGainDb,
+                    q = rung.q,
+                    ringMixDb = rung.ringMixDb,
+                ),
+            ),
+        )
+    }
+
+    private companion object {
+        /** Deep enough to pull the loop back below unity gain. */
+        const val NOTCH_DEPTH_DB = 15.0
+    }
+}
+/**
+ * A question's worth of mix: the channels, and how far each is from balanced.
+ */
+class MixSetup(
+    val source: StemMixSource,
+    /** Fader offset each channel starts at, in dB. Zero means already right. */
+    val startingOffsetsDb: List<Double>,
+    val toleranceDb: Double,
+    /** The channel everything else is judged against. */
+    val anchorChannel: Int,
+    /**
+     * A random level applied to the whole balanced mix for this question.
+     *
+     * Without it the correct fader positions would be the same every time and
+     * could be learned by rote rather than by ear. Because scoring is
+     * gain-invariant this cancels out completely: it changes where the right
+     * answer sits without changing what the right answer is.
+     */
+    val globalTrimDb: Double = 0.0,
+) {
+    val channelNames: List<String> get() = source.channelNames()
+
+    val anchorName: String get() = channelNames.getOrElse(anchorChannel) { "the anchor" }
+
+    val misplacedChannels: List<Int> =
+        startingOffsetsDb.indices.filter { abs(startingOffsetsDb[it] - globalTrimDb) > 0.01 }
+
+    /**
+     * Fader positions on an arbitrary scale, as a console would show them.
+     *
+     * Deliberately not decibels of error. Showing each channel's distance from
+     * where it belongs put the answer on the screen: every fader read 0.0 when
+     * the mix was right, so dragging them all to zero passed without listening
+     * to anything. A unitless position carries no such hint — the correct
+     * settings are an uneven set of numbers that mean nothing on their own.
+     */
+    fun positions(): List<Double> =
+        startingOffsetsDb.indices.map { positionOf(source.absoluteLevelDb(it)) }
+
+    /** Moves one channel's fader. Safe to call while playing. */
+    fun setPosition(index: Int, position: Double) {
+        source.setOffsetDb(index, decibelsOf(position) - source.balancedLevelDb(index))
+    }
+
+    /** Where each fader belongs, for the comparison after committing. */
+    fun referencePositions(): List<Double> =
+        startingOffsetsDb.indices.map {
+            positionOf(source.balancedLevelDb(it) + globalTrimDb)
+        }
+
+    /**
+     * Fader positions with the overall level removed.
+     *
+     * A mix that is right but three decibels louder everywhere is a right mix.
+     * Scoring absolute fader positions would mark it wrong, which teaches the
+     * listener to chase a number instead of a balance — and balance is the
+     * only thing a mix engineer actually controls, since the master fader
+     * takes care of the rest.
+     *
+     * Everything is therefore expressed against one anchor channel, the way an
+     * engineer builds a mix: the kick or the lead vocal goes where it belongs
+     * first, and every other fader is set against it.
+     */
+    fun relativeToAnchor(offsetsDb: List<Double>): List<Double> {
+        val anchor = offsetsDb.getOrElse(anchorChannel) { 0.0 }
+        return startingOffsetsDb.indices.map { offsetsDb.getOrElse(it) { 0.0 } - anchor }
+    }
+
+    /** The offsets currently set on the source, which is what gets scored. */
+    fun currentOffsetsDb(): List<Double> =
+        startingOffsetsDb.indices.map { source.offsetDb(it) }
+
+    /**
+     * Mean balance error across the channels, in dB.
+     *
+     * The anchor is excluded because it is zero by definition and would only
+     * dilute the average.
+     */
+    /**
+     * How far the worst channel is from the reference balance, in dB.
+     *
+     * The worst channel, not the average. Averaging lets one badly buried
+     * instrument hide behind five well-placed ones: on a six-channel mix a
+     * channel nine decibels down — inaudible, in practice — came out as 1.8 dB
+     * of mean error and passed. A mix is only as good as the part you cannot
+     * hear, which is exactly what this exercise is about.
+     *
+     * The anchor is excluded because it is zero by definition.
+     */
+    fun worstErrorDb(offsetsDb: List<Double>): Double {
+        val relative = relativeToAnchor(offsetsDb)
+        val others = relative.indices.filter { it != anchorChannel }
+        if (others.isEmpty()) return 0.0
+        return others.maxOf { abs(relative[it]) }
+    }
+
+    /** Mean distance from the reference, reported alongside the worst channel. */
+    fun meanErrorDb(offsetsDb: List<Double>): Double {
+        val relative = relativeToAnchor(offsetsDb)
+        val others = relative.indices.filter { it != anchorChannel }
+        if (others.isEmpty()) return 0.0
+        return others.sumOf { abs(relative[it]) } / others.size
+    }
+
+    /** Worst single channel, which is what a listener actually notices. */
+    fun worstChannel(offsetsDb: List<Double>): Int {
+        val relative = relativeToAnchor(offsetsDb)
+        return relative.indices
+            .filter { it != anchorChannel }
+            .maxByOrNull { abs(relative[it]) }
+            ?: anchorChannel
+    }
+
+    /** Restores every fader, giving the reference balance to compare against. */
+    fun applyReference() {
+        for (i in startingOffsetsDb.indices) source.setOffsetDb(i, globalTrimDb)
+    }
+
+    /** Puts the listener's own settings back. */
+    fun applyListenerMix(offsetsDb: List<Double>) {
+        for (i in startingOffsetsDb.indices) {
+            source.setOffsetDb(i, offsetsDb.getOrElse(i) { 0.0 })
+        }
+    }
+
+    companion object {
+        /**
+         * The range one fader covers, in dB.
+         *
+         * Shown to the listener as 0 to 100 with no unit. The bottom is far
+         * enough down to bury a channel completely and the top leaves a little
+         * room above the loudest part of a balanced mix.
+         */
+        private const val MIN_DB = -40.0
+        private const val MAX_DB = 5.0
+
+        fun positionOf(levelDb: Double): Double =
+            ((levelDb - MIN_DB) / (MAX_DB - MIN_DB) * 100.0).coerceIn(0.0, 100.0)
+
+        fun decibelsOf(position: Double): Double =
+            MIN_DB + position.coerceIn(0.0, 100.0) / 100.0 * (MAX_DB - MIN_DB)
+    }
+}
+
+/**
+ * Mix balance: get every channel sitting where it belongs.
+ *
+ * Several channels start out of place, not one, and the listener balances all
+ * of them. Naming a missing channel is a quiz; setting a balance is the job.
+ *
+ * The payoff is the comparison at the end. Once committed, the listener can
+ * switch between their own mix and the reference balance and hear the
+ * difference, with the per-channel errors shown. Being told "you were 4 dB out
+ * on the hi-hat" teaches far more than a score, because it connects a number to
+ * something they just heard.
+ *
+ * The channels are rendered once per question and mixed live, so moving a
+ * fader is heard immediately.
+ */
+class MixBalanceExercise : Exercise {
+
+    override val id: String = "live-mix-balance"
+    override val titleKey: String = "category_mix_balance_title"
+    override val instructionKey: String = "instruction_mix_balance"
+    override val referenceLabel: String = "Your mix"
+    override val processedLabel: String = "Reference"
+    override val taskTypes: Set<TaskType> = setOf(TaskType.MATCH)
+    override val scoringRule: ScoringRule = ScoringRule()
+    override val errorUnit: String = "dB"
+
+    // Both versions are assembled from channels rather than one being derived
+    // from the other: a summed mix cannot give a channel back.
+    override val suppliesOwnComparison: Boolean = true
+
+    private val elements = MixElement.DEFAULT
+
+    /** How many channels, how many are out, by how much, and how close counts. */
+    private data class Rung(
+        val channels: Int,
+        val misplaced: Int,
+        val spreadDb: Double,
+        val toleranceDb: Double,
+        val description: String,
+    )
+
+    private val rungs = listOf(
+        Rung(4, 1, 18.0, 4.0, "4 channels, one badly out"),
+        Rung(4, 2, 14.0, 3.5, "4 channels, two out"),
+        Rung(5, 2, 12.0, 3.0, "5 channels"),
+        Rung(6, 3, 10.0, 3.0, "6 channels, three out"),
+        Rung(7, 3, 9.0, 2.5, "Full band"),
+        Rung(8, 3, 8.0, 2.0, "Band and lead vocal"),
+        // The last two include both singers, where the judgement is between
+        // two voices rather than between a voice and a drum.
+        Rung(9, 4, 7.0, 2.0, "Two singers to balance"),
+        Rung(9, 4, 5.0, 1.5, "Two singers, fine balance"),
+    )
+
+    override val levels: List<LevelDefinition> = rungs.mapIndexed { index, rung ->
+        LevelDefinition(
+            level = index + 1,
+            optionValues = (0 until rung.channels).map { it.toDouble() },
+            materialDifficulty = MaterialDifficulty.MEDIUM,
+            parameter = rung.spreadDb,
+            name = rung.description,
+        )
+    }
+
+    private fun rungFor(level: LevelDefinition): Rung =
+        rungs.getOrElse(level.level - 1) { rungs.first() }
+
+    fun channelsFor(level: LevelDefinition): List<MixElement> =
+        elements.take(rungFor(level).channels)
+
+    fun toleranceDbFor(level: LevelDefinition): Double = rungFor(level).toleranceDb
+
+    override fun taskTypeFor(level: LevelDefinition): TaskType = TaskType.MATCH
+
+    override fun formatValue(value: Double): String =
+        "${if (value > 0) "+" else ""}${"%.1f".format(value)} dB"
+
+    override fun error(chosen: Double, correct: Double): Double = abs(chosen - correct)
+
+    /** Balancing is judgement, not reaction time. */
+    override fun timeLimitSecondsFor(level: LevelDefinition): Int? = null
+
+    /**
+     * A match question whose target is "every fader at zero".
+     *
+     * The engine needs a target to score against; for this category the answer
+     * is always a balanced mix, and the value scored is how far from it the
+     * listener finished.
+     */
+    override fun nextQuestion(
+        index: Int,
+        level: LevelDefinition,
+        taskType: TaskType,
+        compensateLevel: Boolean,
+        random: Random,
+    ): Question = Question(
+        index = index,
+        taskType = TaskType.MATCH,
+        options = emptyList(),
+        correctIndex = 0,
+        effect = BypassEffect,
+        level = level.level,
+        materialDifficulty = level.materialDifficulty,
+        matchTarget = 0.0,
+        matchRange = -30.0..12.0,
+        matchTolerance = rungFor(level).toleranceDb,
+    )
+
+    /**
+     * Renders the channels and knocks several of them out of balance.
+     *
+     * A fresh arrangement each question, so neither the mix nor the answer can
+     * be learned.
+     */
+    fun buildSetup(level: LevelDefinition, random: Random, sampleRate: Int): MixSetup {
+        val rung = rungFor(level)
+        val available = channelsFor(level)
+        val seed = random.nextInt()
+        val stems = MixBuilder.renderStems(available, sampleRate, random = Random(seed))
+        val source = StemMixSource(stems, sampleRate)
+
+        // A random level on the whole mix, so the correct fader positions are
+        // different every question and cannot be learned as a picture. The
+        // scoring is gain-invariant, so this changes where the answer sits
+        // without changing what the answer is.
+        val trim = (random.nextDouble() * 2.0 - 1.0) * 6.0
+
+        val offsets = MutableList(available.size) { trim }
+        val chosen = available.indices.shuffled(random).take(rung.misplaced.coerceAtMost(available.size))
+
+        for (index in chosen) {
+            // Mostly pulled down, because that is the fault that hides a
+            // channel; occasionally pushed up, so the listener cannot assume
+            // every error is in one direction.
+            val magnitude = rung.spreadDb * (0.45 + random.nextDouble() * 0.55)
+            val offset = if (random.nextDouble() < 0.75) -magnitude else magnitude * 0.6
+            offsets[index] = trim + offset
+        }
+        for (index in offsets.indices) source.setOffsetDb(index, offsets[index])
+
+        // The loudest part of the balanced mix anchors everything else. On
+        // this console that is the kick, which is what a live engineer builds
+        // a mix around anyway.
+        val anchor = available.indices.maxByOrNull { available[it].levelDb } ?: 0
+
+        return MixSetup(source, offsets, rung.toleranceDb, anchor, trim)
+    }
+
+    /**
+     * Not used: this category assembles its audio from channels rather than
+     * processing a finished signal.
+     */
+    override fun createEffect(
+        value: Double,
+        level: LevelDefinition,
+        compensateLevel: Boolean,
+    ): StereoEffect = BypassEffect
+}

@@ -1,0 +1,739 @@
+package com.upmixtrainer.desktop
+
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.upmixtrainer.desktop.ui.ComparisonControl
+import com.upmixtrainer.desktop.ui.CalibrationStage
+import com.upmixtrainer.desktop.ui.CountdownBar
+import com.upmixtrainer.desktop.ui.DiscriminationControl
+import com.upmixtrainer.desktop.ui.FaderBank
+import com.upmixtrainer.desktop.ui.AcuityTopBar
+import com.upmixtrainer.desktop.ui.Destination
+import com.upmixtrainer.desktop.ui.HelpScreen
+import com.upmixtrainer.desktop.ui.NavRail
+import com.upmixtrainer.desktop.ui.PreferencesDialog
+import com.upmixtrainer.desktop.ui.ShellColours
+import com.upmixtrainer.desktop.ui.ShellMetrics
+import androidx.compose.ui.text.style.TextOverflow
+import com.upmixtrainer.desktop.ui.StartScreen
+import com.upmixtrainer.desktop.ui.NotchSweep
+import com.upmixtrainer.desktop.ui.TrialHistory
+import com.upmixtrainer.desktop.ui.DesktopTrainerModel
+import com.upmixtrainer.desktop.ui.DesktopUiState
+import com.upmixtrainer.desktop.ui.LadderProgress
+import com.upmixtrainer.desktop.ui.TransportButton
+import com.upmixtrainer.desktop.ui.ResponsePlot
+import com.upmixtrainer.desktop.ui.StatisticsScreen
+import com.upmixtrainer.desktop.ui.TrainerColours
+import com.upmixtrainer.desktop.ui.Verdict
+import com.upmixtrainer.desktop.ui.VerdictBanner
+import com.upmixtrainer.media.MaterialReference
+import com.upmixtrainer.training.CategoryRegistry
+import com.upmixtrainer.training.CategoryStatus
+import com.upmixtrainer.training.RotationMode
+import com.upmixtrainer.training.TrainingMode
+
+@Composable
+fun TrainerApp(model: DesktopTrainerModel, onPickFolder: () -> Unit, onPickFiles: () -> Unit) {
+    val state by model.state.collectAsState()
+
+    // A Surface rather than a background modifier: Surface is what sets
+    // LocalContentColor, so text that does not state a colour inherits
+    // onBackground instead of defaulting to black on this dark theme.
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onBackground,
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            AcuityTopBar(
+                mode = state.sessionMode,
+                onModeChange = model::setSessionMode,
+                // Changing what counts halfway through a run would make the
+                // result meaningless, so the switch locks during a session.
+                modeChangeEnabled = !state.inSession,
+                onOpenPreferences = model::openPreferences,
+                onOpenManual = { model.openHelp() },
+                onGoHome = { model.navigateTo(Destination.TRAIN) },
+            )
+            Row(Modifier.fillMaxSize()) {
+                NavRail(
+                    current = state.destination,
+                    onSelect = model::navigateTo,
+                )
+                Box(Modifier.fillMaxSize()) {
+                    when (state.destination) {
+                        Destination.PROGRESS -> StatisticsScreen(
+                            statistics = state.statistics,
+                            storeLocation = state.storeLocation,
+                            onClearAll = model::clearStatistics,
+                            onClearCategory = model::clearCategoryStatistics,
+                        )
+
+                        Destination.MANUAL -> HelpScreen(initialSectionId = state.helpSectionId)
+
+                        // Train is the start screen until a session exists,
+                        // so there is one place that means "the work".
+                        Destination.TRAIN ->
+                            if (state.inSession) TrainingScreen(state, model)
+                            else StartScreen(state, model)
+                    }
+                }
+            }
+        }
+
+        if (state.showPreferences) {
+            PreferencesDialog(
+                state = state,
+                model = model,
+                onPickFolder = onPickFolder,
+                onPickFiles = onPickFiles,
+                onDismiss = model::closePreferences,
+            )
+        }
+
+        // Last, so it is above everything. Calibration is usually started from
+        // Preferences, and drawing it earlier put it behind the modal that
+        // opened it: the window was there but invisible until the Preferences
+        // scrim happened to be clicked away.
+        state.calibration?.let { calibration ->
+            CalibrationDialog(
+                state = calibration,
+                profileName = state.profile.name,
+                outputTrimDb = state.outputTrimDb,
+                onTrimChange = model::setOutputTrimDb,
+                onConfirmLevel = model::confirmCalibrationLevel,
+                onHeard = { model.answerCalibration(true) },
+                onNotHeard = { model.answerCalibration(false) },
+                onCancel = model::cancelCalibration,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TrainingScreen(state: DesktopUiState, model: DesktopTrainerModel) {
+    // Same shape as the start screen: the work fills the window and an action
+    // bar sits on the bottom edge. End session lands where Start session was,
+    // which is where the hand already is.
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.weight(1f).padding(20.dp),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+        // Left: the plot, which is where the answer is chosen.
+        Column(
+            Modifier.weight(1.1f),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            StatusHeader(state)
+
+            if (state.curves.isNotEmpty()) {
+                ResponsePlot(
+                    curves = state.curves,
+                    selectedIndex = state.selectedIndex,
+                    correctIndex = state.correctIndex,
+                    revealAnswer = state.revealAnswer,
+                    onSelect = model::select,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+
+        // Right: instruction, answers, comparison and commit.
+        Column(
+            Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // The upper part scrolls, the controls below it do not. A verdict
+            // banner carrying a long hint can easily be taller than the space
+            // left for it, and an unscrolled column has nowhere to put the
+            // overflow: the commit button ended up drawn on top of the output
+            // slider. Letting the explanation scroll keeps the controls where
+            // the hand expects them however much text arrives.
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            ) {
+                Column(Modifier.padding(14.dp)) {
+                    Text(
+                        state.categoryTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        state.instruction,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TrainerColours.Muted,
+                    )
+                    TextButton(
+                        onClick = model::openHelpForCurrentCategory,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                    ) {
+                        Text("What should I listen for?", fontSize = 11.sp)
+                    }
+                }
+            }
+
+            state.message?.let {
+                Text(it, color = TrainerColours.Wrong, style = MaterialTheme.typography.bodySmall)
+            }
+
+            if (state.timeLimitSeconds != null && !state.revealAnswer) {
+                CountdownBar(
+                    secondsRemaining = state.secondsRemaining,
+                    limitSeconds = state.timeLimitSeconds,
+                )
+                Text(
+                    "The clock starts when you first listen to ${state.processedLabel}.",
+                    fontSize = 10.sp,
+                    color = TrainerColours.Muted,
+                )
+            }
+
+            if (state.faderNames.isNotEmpty()) {
+                FaderBank(
+                    names = state.faderNames,
+                    positions = state.faderPositions,
+                    enabled = !state.revealAnswer && !state.busy,
+                    deviationsDb = state.faderDeviationsDb,
+                    referencePositions = state.faderReferencePositions,
+                    anchorChannel = state.anchorChannel,
+                    anchorName = state.anchorName,
+                    toleranceDb = state.matchTolerance,
+                    onFaderChange = model::setFader,
+                )
+            } else if (state.isMatch) {
+                NotchSweep(
+                    valueHz = state.matchValueHz,
+                    range = state.matchRange,
+                    enabled = !state.revealAnswer && !state.busy,
+                    targetHz = state.matchTargetHz,
+                    onValueChange = model::setMatchValue,
+                )
+            } else {
+                AnswerGrid(state, model)
+            }
+
+            if (state.timedOut) {
+                Text(
+                    "Out of time. Ringing out is a speed skill, so a slow answer counts as a miss.",
+                    fontSize = 11.sp,
+                    color = TrainerColours.Wrong,
+                )
+            }
+
+            VerdictBanner(
+                verdict = state.verdict,
+                feedback = state.feedback,
+                hint = state.hint,
+                levelChangeMessage = state.levelChangeMessage,
+            )
+
+            }
+
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                TransportButton(
+                    isPaused = state.isPaused,
+                    enabled = state.inSession && !state.busy,
+                    onToggle = model::togglePause,
+                )
+                if (state.isDiscrimination) {
+                    DiscriminationControl(
+                        modifier = Modifier.weight(1f),
+                        activeSlot = model.activeSlot(),
+                        enabled = !state.busy,
+                        onSelectSlot = model::selectPresentation,
+                    )
+                } else {
+                ComparisonControl(
+                    modifier = Modifier.weight(1f),
+                    referenceLabel = state.referenceLabel,
+                    processedLabel = state.processedLabel,
+                    activePath = state.activePath,
+                    enabled = !state.busy && state.comparisonAvailable,
+                    onSelect = model::switchTo,
+                    revealAnswer = state.revealAnswer,
+                    correctAnswerLabel = state.correctAnswerLabel,
+                    chosenAnswerLabel = state.chosenAnswerLabel,
+                    audition = state.audition,
+                    onAuditionCorrect = model::auditionCorrect,
+                    onAuditionChosen = model::auditionChosen,
+                )
+                }
+            }
+
+            Button(
+                onClick = if (state.revealAnswer) model::nextQuestion else model::submit,
+                enabled = state.revealAnswer || state.isMatch || state.selectedIndex != null,
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+            ) {
+                Text(
+                    when {
+                        state.revealAnswer -> "Next trial"
+                        state.faderNames.isNotEmpty() -> "Commit mix"
+                        state.isMatch -> "Commit notch"
+                        else -> "Confirm answer"
+                    },
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text("Output ${state.outputTrimDb.toInt()} dB", fontSize = 11.sp, color = TrainerColours.Muted)
+                Slider(
+                    value = state.outputTrimDb.toFloat(),
+                    onValueChange = { model.setOutputTrimDb(it.toDouble()) },
+                    valueRange = -40f..6f,
+                    modifier = Modifier.width(200.dp),
+                )
+            }
+
+            }
+        }
+        TrainingActionBar(state, model)
+    }
+}
+
+/**
+ * The training action bar.
+ *
+ * Mirrors the start screen: keyboard hints and what is playing on the left,
+ * and End session in the bottom-right corner where Start session was. Ending a
+ * run keeps everything answered so far.
+ */
+@Composable
+private fun TrainingActionBar(state: DesktopUiState, model: DesktopTrainerModel) {
+    Box(Modifier.fillMaxWidth().height(1.dp).background(ShellColours.Divider))
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(ShellMetrics.ActionBarHeight)
+            .background(ShellColours.Chrome)
+            .padding(horizontal = 26.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column {
+            Text(
+                "Space A/B  -  P play/pause  -  1-9 pick an answer  -  Enter confirm/next",
+                fontSize = 10.sp,
+                color = TrainerColours.Muted,
+            )
+            Text(
+                "Now playing: ${state.nowPlaying}   -   ${state.outputDescription}",
+                fontSize = 10.sp,
+                color = ShellColours.Dim,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.width(18.dp))
+
+        // Swapping unsuitable material is a repair, not a shortcut: the
+        // question and its answer are untouched, so this cannot be used to
+        // hunt for an easier one.
+        Row(
+            Modifier
+                .height(ShellMetrics.ControlHeight)
+                .clip(RoundedCornerShape(7.dp))
+                .border(1.dp, ShellColours.Outline, RoundedCornerShape(7.dp))
+                .clickable(enabled = !state.revealAnswer && !state.busy) {
+                    model.useDifferentTake()
+                }
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                if (state.takeChanges > 0) "Different track (${state.takeChanges})" else "Different track",
+                fontSize = 11.5.sp,
+                color = if (state.revealAnswer || state.busy) {
+                    Color(0xFF4A535F)
+                } else {
+                    ShellColours.Body
+                },
+            )
+        }
+
+        Spacer(Modifier.weight(1f))
+        Row(
+            Modifier
+                .height(ShellMetrics.ControlHeight)
+                .clip(RoundedCornerShape(8.dp))
+                .background(ShellColours.Stop)
+                .clickable(onClick = model::endSession)
+                .padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
+        ) {
+            // A square against the start button's triangle: the transport
+            // convention, so the shape says stop before the word is read.
+            Box(
+                Modifier
+                    .size(10.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(ShellColours.OnStop),
+            )
+            Text(
+                "End session",
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = ShellColours.OnStop,
+            )
+        }
+    }
+}
+
+/** Level, trial, score and ladder progress, always visible. */
+@Composable
+private fun StatusHeader(state: DesktopUiState) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top,
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                    Column {
+                        Text("LEVEL", fontSize = 9.sp, color = TrainerColours.Muted)
+                        Text(
+                            state.level.toString(),
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(state.levelName, fontSize = 10.sp, color = TrainerColours.Muted)
+                    }
+                    Column {
+                        Text("TRIAL", fontSize = 9.sp, color = TrainerColours.Muted)
+                        Text(
+                            "${state.trial} / ${state.totalTrials}",
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    Column {
+                        Text("SCORE", fontSize = 9.sp, color = TrainerColours.Muted)
+                        Text(
+                            "${state.scorePercent.toInt()} %",
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    Column {
+                        Text("THIS SESSION", fontSize = 9.sp, color = TrainerColours.Muted)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    Modifier.size(9.dp).clip(CircleShape)
+                                        .background(TrainerColours.Correct),
+                                )
+                                Text(
+                                    "  ${state.correctCount} correct",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    Modifier.size(9.dp).clip(CircleShape)
+                                        .background(TrainerColours.Wrong),
+                                )
+                                Text(
+                                    "  ${state.wrongCount} wrong",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Column(horizontalAlignment = Alignment.End) {
+                    TrialHistory(state.trialOutcomes)
+                }
+            }
+
+            LadderProgress(
+                correctStreak = state.correctStreak,
+                correctToAdvance = state.correctToAdvance,
+                atTopLevel = state.atTopLevel,
+            )
+        }
+    }
+}
+
+/**
+ * The answer chips.
+ *
+ * After confirming, the correct chip is always marked green and, if the
+ * listener was wrong, their chip is marked red. Both carry a word as well as a
+ * colour so the outcome does not depend on colour vision.
+ */
+@Composable
+private fun AnswerGrid(state: DesktopUiState, model: DesktopTrainerModel) {
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 165.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth().height(160.dp),
+    ) {
+        items(count = state.optionLabels.size) { index ->
+            val isCorrect = state.revealAnswer && index == state.correctIndex
+            val isWrongChoice = state.revealAnswer &&
+                index == state.selectedIndex &&
+                index != state.correctIndex
+
+            val accent = when {
+                isCorrect -> TrainerColours.Correct
+                isWrongChoice -> TrainerColours.Wrong
+                index == state.selectedIndex -> TrainerColours.Accent
+                else -> null
+            }
+
+            Button(
+                onClick = { model.select(index) },
+                enabled = !state.revealAnswer,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .height(52.dp)
+                    .then(
+                        if (accent != null) {
+                            Modifier.border(2.dp, accent, RoundedCornerShape(10.dp))
+                        } else {
+                            Modifier
+                        }
+                    ),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = accent?.copy(alpha = 0.2f)
+                        ?: MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = accent ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                    disabledContainerColor = accent?.copy(alpha = 0.2f)
+                        ?: MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                    disabledContentColor = accent ?: TrainerColours.Muted,
+                ),
+            ) {
+                state.optionBadges.getOrNull(index)?.takeIf { it.isNotEmpty() }?.let { badge ->
+                    Box(
+                        Modifier
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.45f)),
+                        contentAlignment = Alignment.Center,
+                    ) { Text(badge, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                }
+                Column(Modifier.padding(start = 8.dp)) {
+                    Text(state.optionLabels[index], fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    if (isCorrect) {
+                        Text("CORRECT ANSWER", fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    } else if (isWrongChoice) {
+                        Text("YOUR ANSWER", fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Headphone calibration wizard.
+ *
+ * Modal because it takes over the audio path: leaving the rest of the app
+ * usable while a test tone plays would only invite confusion about what is
+ * being heard.
+ */
+@Composable
+private fun CalibrationDialog(
+    state: com.upmixtrainer.desktop.ui.CalibrationState,
+    profileName: String,
+    outputTrimDb: Double,
+    onTrimChange: (Double) -> Unit,
+    onConfirmLevel: () -> Unit,
+    onHeard: () -> Unit,
+    onNotHeard: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    Box(
+        Modifier.fillMaxSize().background(Color(0xCC0B0E11)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            modifier = Modifier.width(470.dp),
+        ) {
+            Column(
+                Modifier.padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Text(
+                    "CALIBRATING ${profileName.uppercase()}",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TrainerColours.Accent,
+                )
+                Text(
+                    state.prompt,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+
+                if (state.stage == CalibrationStage.SET_LEVEL) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text("Output", fontSize = 12.sp, modifier = Modifier.width(56.dp))
+                        Slider(
+                            value = outputTrimDb.toFloat(),
+                            onValueChange = { onTrimChange(it.toDouble()) },
+                            valueRange = -40f..6f,
+                            modifier = Modifier.width(250.dp),
+                        )
+                        Text(
+                            "${outputTrimDb.toInt()} dB",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TrainerColours.Accent,
+                        )
+                    }
+                } else {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        EarIndicator(state.ear)
+                        Text(
+                            "${state.frequencyHz.toInt()} Hz",
+                            fontSize = 32.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TrainerColours.Accent,
+                        )
+                    }
+                }
+
+                Text(state.explanation, fontSize = 11.sp, color = TrainerColours.Muted)
+
+                if (state.stage == CalibrationStage.SET_LEVEL) {
+                    Button(
+                        onClick = onConfirmLevel,
+                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                    ) { Text("This level is comfortable") }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(
+                            onClick = onHeard,
+                            modifier = Modifier.weight(1f).height(44.dp),
+                        ) { Text("I can hear it") }
+                        OutlinedButton(
+                            onClick = onNotHeard,
+                            modifier = Modifier.weight(1f).height(44.dp),
+                        ) { Text("Nothing") }
+                    }
+                }
+
+                TextButton(onClick = onCancel) { Text("Cancel", fontSize = 11.sp) }
+            }
+        }
+    }
+}
+
+/** Shows which ear is being driven, so a wrongly-worn headphone is obvious. */
+@Composable
+private fun EarIndicator(ear: com.upmixtrainer.training.Ear) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        for (side in listOf("L", "R")) {
+            val active = when (ear) {
+                com.upmixtrainer.training.Ear.LEFT -> side == "L"
+                com.upmixtrainer.training.Ear.RIGHT -> side == "R"
+                com.upmixtrainer.training.Ear.BOTH -> true
+            }
+            Box(
+                Modifier
+                    .size(30.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(
+                        if (active) TrainerColours.Accent
+                        else MaterialTheme.colorScheme.surfaceVariant,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    side,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (active) Color(0xFF10151A) else TrainerColours.Muted,
+                )
+            }
+        }
+    }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

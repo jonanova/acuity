@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Acuity</string>
+
+    <string name="categories_title">Training categories</string>
+    <string name="material_title">Programme material</string>
+
+    <string name="mode_test">Test</string>
+    <string name="mode_explore">Explore</string>
+
+    <string name="status_level">Level</string>
+    <string name="status_trial">Trial</string>
+    <string name="status_score">Score</string>
+
+    <string name="action_play">Play</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_done">Done</string>
+    <string name="action_next">Next</string>
+    <string name="action_more_info">More info</string>
+
+    <string name="instruction_generic">Compare the two versions and choose which setting is applied.</string>
+    <string name="instruction_lowpass">Listen to both versions and choose the cutoff frequency of the low-pass filter being applied.</string>
+    <string name="instruction_highpass">Listen to both versions and choose the cutoff frequency of the high-pass filter being applied.</string>
+    <string name="instruction_band_id">Listen to both "Flat" and "EQ" and select which band represents the equalisation being applied.</string>
+    <string name="instruction_interchannel_level">Listen to both versions and choose the level difference between left and right.</string>
+    <string name="instruction_interchannel_delay">Listen to both versions and choose the delay between left and right.</string>
+    <string name="instruction_width">Listen to both versions and choose how wide the processed version is.</string>
+    <string name="instruction_dynamics">Listen to both versions and choose the compression ratio being applied.</string>
+
+    <string name="category_lowpass_title">Low-pass cutoff</string>
+    <string name="category_highpass_title">High-pass cutoff</string>
+    <string name="category_band_id_title">Band ID</string>
+    <string name="category_interchannel_level_title">Interchannel level</string>
+    <string name="category_interchannel_delay_title">Interchannel delay</string>
+    <string name="category_width_title">Stereo width</string>
+    <string name="category_dynamics_title">Dynamics</string>
+
+    <string name="status_planned">Planned</string>
+    <string name="warning_bluetooth">Bluetooth or speaker output detected. Results may be invalid; use wired headphones.</string>
+</resources>
+
