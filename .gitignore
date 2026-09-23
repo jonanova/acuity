@@ -9,3 +9,10 @@ captures/
 .cxx/
 dist/
 
+
+# Signing material. Never commit: the keystore and its passwords are what
+# prove a release came from us, and a leaked one lets anyone publish an
+# update that Android will accept as genuine.
+*.jks
+*.keystore
+keystore.properties

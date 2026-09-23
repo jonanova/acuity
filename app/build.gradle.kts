@@ -1,3 +1,16 @@
+import java.util.Properties
+
+// Release signing is optional by design. The keystore and its passwords are
+// gitignored, so a fresh clone has neither: without this guard the project
+// would simply fail to configure for anyone who has not been given them,
+// including CI. Debug builds are unaffected and always work.
+val keystoreProperties = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+val hasSigningMaterial = keystoreProperties.getProperty("storeFile")
+    ?.let { rootProject.file(it).exists() } == true
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -12,14 +25,37 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = 1
-        versionName = "0.1.0"
+        // Kept in step with AppInfo.VERSION, which the desktop installer and
+        // the in-application About page also read from.
+        versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        if (hasSigningMaterial) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+                // v2 alone is enough to install on minSdk 26, but v3 carries
+                // the proof needed to rotate to a new key later without
+                // orphaning everyone who already installed the app.
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Unsigned APKs cannot be installed at all, so an unsigned release
+            // build is not a release, it is a build artefact nobody can use.
+            if (hasSigningMaterial) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
@@ -75,3 +111,5 @@ dependencies {
 
     testImplementation(libs.junit)
 }
+
+
