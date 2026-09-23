@@ -1,5 +1,6 @@
 package com.upmixtrainer.app.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,6 +53,11 @@ fun TrainingScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
+    // Without this, the back gesture closed the whole application rather than
+    // leaving the session, which is not what it means anywhere else on the
+    // platform.
+    BackHandler(onBack = onFinished)
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -59,12 +65,23 @@ fun TrainingScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
-            text = state.categoryTitle.uppercase(),
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Light,
-            color = MaterialTheme.colorScheme.primary,
-        )
+        // Title and the way out, on one line. Leaving a session was previously
+        // impossible without finishing all its trials or killing the
+        // application: onFinished existed but only fired on completion, and
+        // there was no back handling at all.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = state.categoryTitle.uppercase(),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Light,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.weight(1f),
+            )
+            OutlinedButton(onClick = onFinished) { Text("End session") }
+        }
 
         state.warning?.let { warning ->
             Card(
@@ -311,3 +328,4 @@ private fun StatusItem(label: String, value: String) {
         )
     }
 }
+

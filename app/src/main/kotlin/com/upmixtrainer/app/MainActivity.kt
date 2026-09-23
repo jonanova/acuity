@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -120,7 +121,11 @@ class MainActivity : ComponentActivity() {
                 modifier = Modifier,
             )
 
-            !training -> MaterialScreen(
+            !training -> {
+                // Back from the material pool returns to the catalogue rather
+                // than leaving the application.
+                BackHandler { selectedCategory = null }
+                MaterialScreen(
                 tracks = availableTracks,
                 selected = selectedTracks,
                 onToggle = { reference ->
@@ -138,7 +143,8 @@ class MainActivity : ComponentActivity() {
                         viewModel.startSession(category, pool)
                     }
                 },
-            )
+                )
+            }
 
             else -> TrainingScreen(
                 viewModel = viewModel,
@@ -158,3 +164,4 @@ class MainActivity : ComponentActivity() {
         audioEngine.stop()
     }
 }
+
