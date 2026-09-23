@@ -57,7 +57,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlin.math.abs
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Outcome of the question just answered, for the verdict banner. */
@@ -752,12 +754,16 @@ class DesktopTrainerModel(
                         engine.outputTrimDb = _state.value.outputTrimDb
                     }
                     // Channels are rendered once and mixed live, so moving a
-                    // fader is heard immediately.
-                    val setup = exerciseForAudio.buildSetup(
-                        presentation.level,
-                        kotlin.random.Random.Default,
-                        engine.sampleRate,
-                    )
+                    // fader is heard immediately. The rendering itself
+                    // synthesises eight seconds across every channel, which is
+                    // far too much to do on the UI thread.
+                    val setup = withContext(Dispatchers.Default) {
+                        exerciseForAudio.buildSetup(
+                            presentation.level,
+                            kotlin.random.Random.Default,
+                            engine.sampleRate,
+                        )
+                    }
                     mixSetup = setup
                     setup.source.seekRandom()
                     engine.renderCore.setSource(setup.source)
@@ -1787,6 +1793,7 @@ class DesktopTrainerModel(
         )
     }
 }
+
 
 
 

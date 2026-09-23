@@ -3,6 +3,8 @@ package com.upmixtrainer.training
 import com.upmixtrainer.dsp.MaterialPreference
 import com.upmixtrainer.dsp.StereoEffect
 import com.upmixtrainer.media.MaterialPool
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.upmixtrainer.media.MaterialReference
 import com.upmixtrainer.media.ProgramMaterial
 import com.upmixtrainer.media.ProgramMaterialCache
@@ -144,20 +146,37 @@ class TrainingSessionController(
 
         val exercise = CategoryRegistry.exercise(categoryId)
 
-        // Some exercises supply their own material because the user's music
-        // cannot carry the question; see Exercise.buildMaterial.
-        val generated = exercise.buildMaterial(REFERENCE_SAMPLE_RATE, random)
-        val reference = if (generated == null) pool.next() else null
-        val material = generated ?: cache.getOrLoad(reference!!) { load(it) }
+        // Off the calling thread, deliberately.
+        //
+        // Both front ends call this from their UI dispatcher, and the work
+        // below is heavy: decoding a file, or synthesising a whole multi-part
+        // mix sample by sample. On Android that blocked the main thread long
+        // enough for the system to raise "Acuity is not responding"; on the
+        // desktop it froze the window for the same reason, which merely looked
+        // like slow loading.
+        //
+        // Placing the switch here rather than in each front end means no
+        // caller can get it wrong, and a future one cannot reintroduce the
+        // fault by forgetting.
+        val prepared = withContext(Dispatchers.Default) {
+            // Some exercises supply their own material because the user's music
+            // cannot carry the question; see Exercise.buildMaterial.
+            val generated = exercise.buildMaterial(REFERENCE_SAMPLE_RATE, random)
+            val reference = if (generated == null) pool.next() else null
+            val material = generated ?: cache.getOrLoad(reference!!) { load(it) }
+
+            // Start somewhere the exercise can actually be heard. A blind random
+            // offset prevents memorisation but can land on a passage where the
+            // effect is inaudible, which makes the question impossible rather than
+            // hard. Choosing at random from a shortlist of suitable passages keeps
+            // both properties (FR-14).
+            seekForExercise(material, exercise)
+            material to reference
+        }
+        val material = prepared.first
+        val reference = prepared.second
         val materialChanged = reference != null && reference != loadedReference
         if (reference != null) loadedReference = reference
-
-        // Start somewhere the exercise can actually be heard. A blind random
-        // offset prevents memorisation but can land on a passage where the
-        // effect is inaudible, which makes the question impossible rather than
-        // hard. Choosing at random from a shortlist of suitable passages keeps
-        // both properties (FR-14).
-        seekForExercise(material, exercise)
 
         val rawLevel = exercise.levels.first { it.level == question.level }
         val level = ProfileFilter.apply(rawLevel, exercise, profile)
@@ -231,12 +250,16 @@ class TrainingSessionController(
         val categoryId = currentCategoryId ?: return null
         val exercise = CategoryRegistry.exercise(categoryId)
 
-        val generated = exercise.buildMaterial(REFERENCE_SAMPLE_RATE, random)
-        val reference = if (generated == null) pool.next() else null
-        val material = generated ?: cache.getOrLoad(reference!!) { load(it) }
-        if (reference != null) loadedReference = reference
-
-        seekForExercise(material, exercise)
+        // Same reasoning as nextQuestion: this synthesises or decodes a whole
+        // new piece of material and must not run on the caller's UI thread.
+        val material = withContext(Dispatchers.Default) {
+            val generated = exercise.buildMaterial(REFERENCE_SAMPLE_RATE, random)
+            val reference = if (generated == null) pool.next() else null
+            val loaded = generated ?: cache.getOrLoad(reference!!) { load(it) }
+            if (reference != null) loadedReference = reference
+            seekForExercise(loaded, exercise)
+            loaded
+        }
         takeChanges += 1
         return material
     }
@@ -312,6 +335,7 @@ class TrainingSessionController(
                 highestLevel = 1,
             )
 }
+
 
 
 
