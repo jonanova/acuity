@@ -1,0 +1,207 @@
+package com.upmixtrainer.app.ui
+
+import androidx.lifecycle.ViewModel
+import com.upmixtrainer.media.MaterialReference
+import com.upmixtrainer.training.CategoryRegistry
+import com.upmixtrainer.training.ListeningProfile
+import com.upmixtrainer.training.RotationMode
+import com.upmixtrainer.training.SessionSummary
+import com.upmixtrainer.training.TrainerSettings
+import com.upmixtrainer.training.TrainerStore
+import com.upmixtrainer.training.TrainingMode
+import com.upmixtrainer.training.TrainingStatistics
+import com.upmixtrainer.training.WeakSpotAnalysis
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+/** Where the working area is pointing. */
+enum class Destination(val label: String) {
+    TRAIN("Train"),
+    PROGRESS("Progress"),
+    MANUAL("Manual"),
+}
+
+/** Everything outside a running session. */
+data class AppUiState(
+    val destination: Destination = Destination.TRAIN,
+    val showPreferences: Boolean = false,
+    val inSession: Boolean = false,
+    val sessionMode: TrainingMode = TrainingMode.PRACTICE,
+    val rotationMode: RotationMode = RotationMode.MIXED,
+    val selectedCategories: Set<String> = emptySet(),
+    val focusCategory: String = CategoryRegistry.playableIds.first(),
+    val questionCount: Int = 20,
+    val compensateLevel: Boolean = true,
+    val statistics: TrainingStatistics = TrainingStatistics(),
+    val profile: ListeningProfile = ListeningProfile.untested(),
+    val tracks: List<MaterialReference> = emptyList(),
+    val message: String? = null,
+) {
+    /** Whether there is enough recorded history to point at a weakness. */
+    val hasWeakSpots: Boolean get() = WeakSpotAnalysis.hasWeakSpots(statistics)
+
+    /** Categories this session will actually train. */
+    val activeCategories: List<String>
+        get() = if (rotationMode == RotationMode.FOCUS) {
+            listOf(focusCategory)
+        } else {
+            selectedCategories.toList().ifEmpty { CategoryRegistry.playableIds }
+        }
+}
+
+/**
+ * State for the shell: what to show, what a session will contain, and what has
+ * been recorded so far.
+ *
+ * Kept apart from [com.upmixtrainer.app.ui.screens.TrainingViewModel], which
+ * owns a session in flight. The split matches how long the state lives: this
+ * survives sessions, that one does not.
+ */
+class AppViewModel(private val store: TrainerStore) : ViewModel() {
+
+    private val _state = MutableStateFlow(AppUiState())
+    val state: StateFlow<AppUiState> = _state.asStateFlow()
+
+    private var settings: TrainerSettings = TrainerSettings()
+
+    init {
+        settings = store.loadSettings()
+        val statistics = store.loadStatistics()
+        _state.update {
+            it.copy(
+                statistics = statistics,
+                profile = settings.profile,
+                questionCount = settings.questionCount,
+                compensateLevel = settings.compensateLevel,
+                // An unknown value in a saved file must not stop the app from
+                // starting, so both modes fall back rather than throwing.
+                sessionMode = runCatching { TrainingMode.valueOf(settings.sessionMode) }
+                    .getOrDefault(TrainingMode.PRACTICE),
+                rotationMode = runCatching { RotationMode.valueOf(settings.rotationMode) }
+                    .getOrDefault(RotationMode.MIXED),
+                selectedCategories = settings.mixedCategoryIds
+                    .filter { id -> id in CategoryRegistry.playableIds }
+                    .toSet()
+                    .ifEmpty { CategoryRegistry.playableIds.toSet() },
+                focusCategory = settings.categoryId.takeIf { id ->
+                    id in CategoryRegistry.playableIds
+                } ?: CategoryRegistry.playableIds.first(),
+            )
+        }
+    }
+
+    fun navigateTo(destination: Destination) =
+        _state.update { it.copy(destination = destination, showPreferences = false) }
+
+    fun openPreferences() = _state.update { it.copy(showPreferences = true) }
+
+    fun closePreferences() = _state.update { it.copy(showPreferences = false) }
+
+    fun setSessionMode(mode: TrainingMode) {
+        persist { it.copy(sessionMode = mode.name) }
+        _state.update { it.copy(sessionMode = mode) }
+    }
+
+    fun setRotationMode(mode: RotationMode) {
+        persist { it.copy(rotationMode = mode.name) }
+        _state.update { it.copy(rotationMode = mode) }
+    }
+
+    fun setQuestionCount(count: Int) {
+        val clamped = count.coerceIn(MIN_TRIALS, MAX_TRIALS)
+        persist { it.copy(questionCount = clamped) }
+        _state.update { it.copy(questionCount = clamped) }
+    }
+
+    fun setCompensateLevel(value: Boolean) {
+        persist { it.copy(compensateLevel = value) }
+        _state.update { it.copy(compensateLevel = value) }
+    }
+
+    /**
+     * Picks a category, meaning whatever the rotation mode makes it mean.
+     *
+     * One gesture, one entry point. The picker shows a radio in focus mode and
+     * a checkbox in mixed; this is the other half of that.
+     */
+    fun chooseCategory(id: String) {
+        if (_state.value.rotationMode == RotationMode.FOCUS) {
+            persist { it.copy(categoryId = id) }
+            _state.update { it.copy(focusCategory = id) }
+            return
+        }
+        val current = _state.value.selectedCategories
+        // The last category cannot be removed: a mixed session with nothing in
+        // it has nothing to train.
+        val updated = if (id in current) {
+            if (current.size <= 1) current else current - id
+        } else {
+            current + id
+        }
+        persist { it.copy(mixedCategoryIds = updated.toList()) }
+        _state.update { it.copy(selectedCategories = updated) }
+    }
+
+    fun selectAllCategories() {
+        val all = CategoryRegistry.playableIds.toSet()
+        persist { it.copy(mixedCategoryIds = all.toList()) }
+        _state.update { it.copy(selectedCategories = all) }
+    }
+
+    fun clearCategorySelection() {
+        val keep = setOfNotNull(CategoryRegistry.playableIds.firstOrNull())
+        persist { it.copy(mixedCategoryIds = keep.toList()) }
+        _state.update { it.copy(selectedCategories = keep) }
+    }
+
+    /**
+     * Selects the categories the listener is measurably worst at.
+     *
+     * Reads recorded history only, so a practice run cannot talk anyone into
+     * drilling something they are actually fine at.
+     */
+    fun selectWeakestCategories() {
+        val weak = WeakSpotAnalysis.weakSpots(_state.value.statistics, limit = 4).map { it.categoryId }
+        if (weak.isEmpty()) return
+        if (_state.value.rotationMode == RotationMode.FOCUS) {
+            persist { it.copy(categoryId = weak.first()) }
+            _state.update { it.copy(focusCategory = weak.first()) }
+            return
+        }
+        persist { it.copy(mixedCategoryIds = weak) }
+        _state.update { it.copy(selectedCategories = weak.toSet()) }
+    }
+
+    fun setTracks(tracks: List<MaterialReference>) = _state.update { it.copy(tracks = tracks) }
+
+    fun sessionStarted() = _state.update { it.copy(inSession = true, destination = Destination.TRAIN) }
+
+    fun sessionEnded() = _state.update { it.copy(inSession = false) }
+
+    /** Writes the finished session into the lifetime history. */
+    fun recordSummaries(summaries: List<SessionSummary>) {
+        val updated = _state.value.statistics.recordAll(summaries)
+        store.saveStatistics(updated)
+        _state.update { it.copy(statistics = updated) }
+    }
+
+    fun clearStatistics() {
+        val empty = TrainingStatistics()
+        store.saveStatistics(empty)
+        _state.update { it.copy(statistics = empty) }
+    }
+
+    fun dismissMessage() = _state.update { it.copy(message = null) }
+
+    private fun persist(transform: (TrainerSettings) -> TrainerSettings) {
+        settings = transform(settings)
+        store.saveSettings(settings)
+    }
+
+    companion object {
+        const val MIN_TRIALS = 10
+        const val MAX_TRIALS = 50
+    }
+}

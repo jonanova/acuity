@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import com.upmixtrainer.training.Palette
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -35,10 +36,10 @@ import com.upmixtrainer.dsp.ComparisonPath
 
 /** Shared accent colours, kept in one place so verdicts read consistently. */
 object TrainerColours {
-    val Correct = Color(0xFF66BB6A)
-    val Wrong = Color(0xFFEF5350)
-    val Accent = Color(0xFF4FC3F7)
-    val Muted = Color(0xFF8A94A0)
+    val Correct = Color(Palette.CORRECT)
+    val Wrong = Color(Palette.WRONG)
+    val Accent = Color(Palette.ACCENT)
+    val Muted = Color(Palette.MUTED)
 }
 
 /**
@@ -756,4 +757,5 @@ fun FaderBank(
         )
     }
 }
+
 

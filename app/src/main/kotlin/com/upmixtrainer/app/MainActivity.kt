@@ -16,10 +16,26 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import com.upmixtrainer.app.ui.AppViewModel
+import com.upmixtrainer.app.ui.Destination
+import com.upmixtrainer.app.ui.components.AcuityBottomBar
+import com.upmixtrainer.app.ui.components.AcuityTopBar
+import com.upmixtrainer.app.ui.screens.ManualScreen
+import com.upmixtrainer.app.ui.screens.PreferencesScreen
+import com.upmixtrainer.app.ui.screens.ProgressScreen
+import com.upmixtrainer.app.ui.screens.StartScreen
+import com.upmixtrainer.app.ui.theme.AcuityColours
+import com.upmixtrainer.training.FocusPlan
+import com.upmixtrainer.training.MixedPlan
+import com.upmixtrainer.training.TrainerStore
 import com.upmixtrainer.app.audio.AudioEngine
 import com.upmixtrainer.app.media.LocalFileProvider
-import com.upmixtrainer.app.ui.screens.CategoryListScreen
-import com.upmixtrainer.app.ui.screens.MaterialScreen
 import com.upmixtrainer.app.ui.screens.TrainingScreen
 import com.upmixtrainer.app.ui.screens.TrainingViewModel
 import com.upmixtrainer.app.ui.theme.UpmixTrainerTheme
@@ -97,14 +113,23 @@ class MainActivity : ComponentActivity() {
         pickAudio.launch(intent)
     }
 
-    /** Minimal three-step flow: category, material pool, training. */
+    /**
+     * The shell: a permanent bar, three destinations, and whatever the working
+     * area is showing.
+     *
+     * Replaces the earlier three-step funnel of category, material, training,
+     * which had no way back and no route to preferences or history at all.
+     */
     @Composable
     private fun AppNavigation() {
-        var selectedCategory by remember { mutableStateOf<String?>(null) }
-        var selectedTracks by remember { mutableStateOf<Set<String>>(emptySet()) }
-        var training by remember { mutableStateOf(false) }
-
-        val viewModel: TrainingViewModel = viewModel(
+        val appModel: AppViewModel = viewModel(
+            factory = object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                    AppViewModel(TrainerStore(filesDir)) as T
+            },
+        )
+        val trainingModel: TrainingViewModel = viewModel(
             factory = object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T =
@@ -112,47 +137,95 @@ class MainActivity : ComponentActivity() {
             },
         )
 
-        val category = selectedCategory
+        val state by appModel.state.collectAsState()
 
-        when {
-            category == null -> CategoryListScreen(
-                onCategorySelected = { selectedCategory = it },
-                levelFor = { 1 },
+        // The picker writes into the activity; the shell reads from the view
+        // model, so the two are kept in step here rather than duplicating the
+        // list in both places.
+        LaunchedEffect(availableTracks) { appModel.setTracks(availableTracks) }
+
+        if (state.showPreferences) {
+            PreferencesScreen(
+                state = state,
+                model = appModel,
+                onAddMusic = ::launchPicker,
+                onRemoveTrack = { reference ->
+                    localFiles.forget(reference)
+                    refreshTracks()
+                },
+                onClose = appModel::closePreferences,
                 modifier = Modifier,
             )
+            return
+        }
 
-            !training -> {
-                // Back from the material pool returns to the catalogue rather
-                // than leaving the application.
-                BackHandler { selectedCategory = null }
-                MaterialScreen(
-                tracks = availableTracks,
-                selected = selectedTracks,
-                onToggle = { reference ->
-                    selectedTracks = if (reference.externalId in selectedTracks) {
-                        selectedTracks - reference.externalId
+        Column(Modifier.fillMaxSize().background(AcuityColours.Background)) {
+            AcuityTopBar(
+                mode = state.sessionMode,
+                onModeChange = appModel::setSessionMode,
+                // Changing what counts halfway through a run would make the
+                // result meaningless.
+                modeChangeEnabled = !state.inSession,
+                onOpenPreferences = appModel::openPreferences,
+            )
+
+            Box(Modifier.weight(1f)) {
+                when (state.destination) {
+                    Destination.PROGRESS -> ProgressScreen(
+                        statistics = state.statistics,
+                        onClearAll = appModel::clearStatistics,
+                    )
+
+                    Destination.MANUAL -> ManualScreen()
+
+                    Destination.TRAIN -> if (state.inSession) {
+                        TrainingScreen(
+                            viewModel = trainingModel,
+                            onFinished = {
+                                trainingModel.stop()
+                                appModel.sessionEnded()
+                            },
+                        )
                     } else {
-                        selectedTracks + reference.externalId
+                        StartScreen(
+                            state = state,
+                            model = appModel,
+                            onStart = {
+                                val pool = availableTracks.ifEmpty {
+                                    BuiltInSignalProvider.FALLBACK_POOL
+                                }
+                                val categories = state.activeCategories
+                                val plan = if (categories.size == 1) {
+                                    FocusPlan(categories.first())
+                                } else {
+                                    MixedPlan(categories)
+                                }
+                                appModel.sessionStarted()
+                                trainingModel.startSession(
+                                    plan = plan,
+                                    materials = pool,
+                                    mode = state.sessionMode,
+                                    questionCount = state.questionCount,
+                                    compensateLevel = state.compensateLevel,
+                                    statistics = state.statistics,
+                                    profile = state.profile,
+                                    // Only assessment is written to the
+                                    // lifetime history; practice is not.
+                                    onSessionRecorded = { summaries ->
+                                        if (state.sessionMode.isRecorded) {
+                                            appModel.recordSummaries(summaries)
+                                        }
+                                    },
+                                )
+                            },
+                        )
                     }
-                },
-                onImportFile = ::launchPicker,
-                onStart = {
-                    val pool = availableTracks.filter { it.externalId in selectedTracks }
-                    if (pool.isNotEmpty()) {
-                        training = true
-                        viewModel.startSession(category, pool)
-                    }
-                },
-                )
+                }
             }
 
-            else -> TrainingScreen(
-                viewModel = viewModel,
-                onFinished = {
-                    viewModel.stop()
-                    training = false
-                    selectedCategory = null
-                },
+            AcuityBottomBar(
+                current = state.destination,
+                onSelect = appModel::navigateTo,
             )
         }
     }
@@ -164,4 +237,6 @@ class MainActivity : ComponentActivity() {
         audioEngine.stop()
     }
 }
+
+
 

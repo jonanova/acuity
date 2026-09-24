@@ -1,7 +1,7 @@
 package com.upmixtrainer.desktop
 
-import com.upmixtrainer.desktop.persistence.TrainerSettings
-import com.upmixtrainer.desktop.persistence.TrainerStore
+import com.upmixtrainer.training.TrainerSettings
+import com.upmixtrainer.training.TrainerStore
 import com.upmixtrainer.training.AnsweredQuestion
 import com.upmixtrainer.training.AnswerOption
 import com.upmixtrainer.training.Question
@@ -198,4 +198,5 @@ class TrainerStoreTest {
         assertEquals("3.15 kHz boost", confusions.single().chosenLabel)
     }
 }
+
 

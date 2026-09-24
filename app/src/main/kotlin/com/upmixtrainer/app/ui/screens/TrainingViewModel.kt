@@ -16,6 +16,10 @@ import com.upmixtrainer.training.Question
 import com.upmixtrainer.training.SessionConfig
 import com.upmixtrainer.training.SessionSummary
 import com.upmixtrainer.training.TrainingMode
+import com.upmixtrainer.training.FocusPlan
+import com.upmixtrainer.training.ListeningProfile
+import com.upmixtrainer.training.SessionPlan
+import com.upmixtrainer.training.TrainingStatistics
 import com.upmixtrainer.training.TrainingSessionController
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -69,6 +73,9 @@ class TrainingViewModel(
     private var currentLevel: LevelDefinition? = null
     private var questionShownAt: Long = 0
 
+    /** Handed the summaries when a session ends, so statistics can be saved. */
+    private var recordSession: (List<SessionSummary>) -> Unit = {}
+
     /**
      * Starts a session over a pool of tracks.
      *
@@ -83,11 +90,36 @@ class TrainingViewModel(
         compensateLevel: Boolean = true,
     ) {
         val entry = CategoryRegistry.entry(categoryId)
-        val exercise = entry.exercise ?: run {
+        if (entry.exercise == null) {
             _state.update { it.copy(warning = "${entry.workingTitle} is not implemented yet.") }
             return
         }
+        startSession(
+            plan = FocusPlan(categoryId),
+            materials = materials,
+            mode = mode,
+            questionCount = questionCount,
+            compensateLevel = compensateLevel,
+        )
+    }
 
+    /**
+     * Starts a session over one or more categories.
+     *
+     * Takes a plan rather than a single category so that mixed rotation works
+     * here exactly as it does on the desktop, including each category keeping
+     * its own place on the ladder.
+     */
+    fun startSession(
+        plan: SessionPlan,
+        materials: List<MaterialReference>,
+        mode: TrainingMode = TrainingMode.TEST,
+        questionCount: Int = 20,
+        compensateLevel: Boolean = true,
+        statistics: TrainingStatistics = TrainingStatistics(),
+        profile: ListeningProfile = ListeningProfile.untested(),
+        onSessionRecorded: (List<SessionSummary>) -> Unit = {},
+    ) {
         val trainable = materials.filter { catalog.canTrainOn(it) }
         if (trainable.isEmpty()) {
             val reason = materials.firstNotNullOfOrNull { catalog.trainingBlockedReason(it) }
@@ -95,23 +127,26 @@ class TrainingViewModel(
             return
         }
 
+        recordSession = onSessionRecorded
+
         controller = TrainingSessionController(
-            exercise = exercise,
+            plan = plan,
             pool = MaterialPool(trainable),
             config = SessionConfig(
                 questionCount = questionCount,
                 mode = mode,
-                taskType = exercise.taskTypes.first(),
-                compensateLevel = compensateLevel && exercise.levelCompensationAvailable,
+                compensateLevel = compensateLevel,
             ),
+            // Every category resumes where it was left, so mixing does not
+            // throw away progress made while focusing on one of them.
+            startLevels = plan.categoryIds.associateWith { statistics.resumeLevel(it) },
+            profile = profile,
         )
 
+        val first = CategoryRegistry.entry(plan.categoryIds.first())
         _state.update {
             TrainingUiState(
-                categoryTitle = entry.workingTitle,
-                instructionKey = exercise.instructionKey,
-                referenceLabel = exercise.referenceLabel,
-                processedLabel = exercise.processedLabel,
+                categoryTitle = first.workingTitle,
                 totalTrials = questionCount,
                 mode = mode,
             )
@@ -130,6 +165,9 @@ class TrainingViewModel(
                 }
 
                 if (presentation == null) {
+                    // Statistics are written here rather than by the caller,
+                    // so a session cannot finish without being recorded.
+                    recordSession(activeController.summaries())
                     _state.update {
                         it.copy(summary = activeController.summary(), revealAnswer = false)
                     }
@@ -271,3 +309,4 @@ class TrainingViewModel(
         const val DEFAULT_SAMPLE_RATE = 48_000
     }
 }
+

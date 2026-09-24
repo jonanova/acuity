@@ -1,7 +1,5 @@
-package com.upmixtrainer.desktop.persistence
+package com.upmixtrainer.training
 
-import com.upmixtrainer.training.ListeningProfile
-import com.upmixtrainer.training.TrainingStatistics
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.serializer
@@ -33,14 +31,19 @@ data class TrainerSettings(
 )
 
 /**
- * JSON files under the per-user application data directory.
+ * JSON files in a directory the caller chooses.
+ *
+ * Shared by both front ends rather than written twice: the file format is the
+ * training history, and two implementations of it would eventually disagree
+ * about what a saved session means. The directory is a constructor argument
+ * because only the platform knows where its application data belongs.
  *
  * Writes go to a temporary file and are then moved into place. A crash midway
  * through saving therefore leaves the previous good file intact rather than a
  * truncated one, which matters because these files hold training history that
  * cannot be regenerated.
  */
-class TrainerStore(directory: File = defaultDirectory()) {
+class TrainerStore(directory: File) {
 
     private val json = Json {
         prettyPrint = true
@@ -88,21 +91,9 @@ class TrainerStore(directory: File = defaultDirectory()) {
         }
     }
 
-    companion object {
-        /**
-         * `%APPDATA%\UpmixTrainer` on Windows, `~/.upmixtrainer` elsewhere.
-         * Using the platform location means the data survives reinstalling or
-         * moving the application itself.
-         */
-        fun defaultDirectory(): File {
-            val appData = System.getenv("APPDATA")
-            return if (!appData.isNullOrBlank()) {
-                File(appData, "UpmixTrainer")
-            } else {
-                File(System.getProperty("user.home"), ".upmixtrainer")
-            }
-        }
-    }
+
 }
+
+
 
 

@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.upmixtrainer.training.AppInfo
+import com.upmixtrainer.training.Palette
 import com.upmixtrainer.training.TrainingMode
 
 /**
@@ -41,18 +42,18 @@ import com.upmixtrainer.training.TrainingMode
  * these values makes that drift.
  */
 object ShellColours {
-    val Background = Color(0xFF12161B)
-    val Chrome = Color(0xFF171C23)
-    val Sunken = Color(0xFF0E1216)
-    val Divider = Color(0xFF262D37)
-    val Outline = Color(0xFF2E3641)
-    val Selected = Color(0xFF141E26)
-    val Dim = Color(0xFF6E7884)
-    val Body = Color(0xFFB6BEC8)
+    val Background = Color(Palette.BACKGROUND)
+    val Chrome = Color(Palette.CHROME)
+    val Sunken = Color(Palette.SUNKEN)
+    val Divider = Color(Palette.DIVIDER)
+    val Outline = Color(Palette.OUTLINE)
+    val Selected = Color(Palette.SELECTED)
+    val Dim = Color(Palette.DIM)
+    val Body = Color(Palette.BODY)
 
     /** Assessment is deliberately not the accent colour: a recorded run
      *  should not look like every other control on the screen. */
-    val Recording = Color(0xFFFFB74D)
+    val Recording = Color(Palette.RECORDING)
 
     /**
      * Ending a run.
@@ -61,8 +62,8 @@ object ShellColours {
      * buttons are never mistaken for each other. Red rather than amber because
      * amber already means "this one is being recorded" in the title bar.
      */
-    val Stop = Color(0xFFE5645F)
-    val OnStop = Color(0xFF210A09)
+    val Stop = Color(Palette.STOP)
+    val OnStop = Color(Palette.ON_STOP)
 }
 
 /** Sizes shared by the start and training action bars, so they line up. */
@@ -407,6 +408,7 @@ private fun RailGlyph(destination: Destination, colour: Color) {
         }
     }
 }
+
 
 
 

@@ -3,8 +3,8 @@ package com.upmixtrainer.desktop.ui
 import com.upmixtrainer.desktop.audio.AudioOutputUnavailableException
 import com.upmixtrainer.desktop.audio.DesktopAudioEngine
 import com.upmixtrainer.desktop.media.DesktopFileProvider
-import com.upmixtrainer.desktop.persistence.TrainerSettings
-import com.upmixtrainer.desktop.persistence.TrainerStore
+import com.upmixtrainer.training.TrainerSettings
+import com.upmixtrainer.training.TrainerStore
 import com.upmixtrainer.dsp.BypassEffect
 import com.upmixtrainer.dsp.ChannelCheck
 import com.upmixtrainer.dsp.ChannelCheckSignal
@@ -262,7 +262,7 @@ class DesktopTrainerModel(
     private val engine: DesktopAudioEngine = DesktopAudioEngine(),
     private val provider: DesktopFileProvider = DesktopFileProvider(),
     private val builtIn: BuiltInSignalProvider = BuiltInSignalProvider(),
-    private val store: TrainerStore = TrainerStore(),
+    private val store: TrainerStore = TrainerStore(desktopDataDirectory()),
 ) {
 
     private val _state = MutableStateFlow(DesktopUiState())
@@ -1793,6 +1793,7 @@ class DesktopTrainerModel(
         )
     }
 }
+
 
 
 

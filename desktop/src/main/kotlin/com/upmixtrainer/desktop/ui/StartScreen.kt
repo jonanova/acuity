@@ -31,15 +31,12 @@ import com.upmixtrainer.training.CategoryEntry
 import com.upmixtrainer.training.CategoryStatistics
 import com.upmixtrainer.training.CategoryFamily
 import com.upmixtrainer.training.CategoryRegistry
+import com.upmixtrainer.training.Palette
 import com.upmixtrainer.training.RotationMode
 
 /** The colour that identifies each family in the picker. */
-fun familyColour(family: CategoryFamily): Color = when (family) {
-    CategoryFamily.SPECTRAL -> TrainerColours.Accent
-    CategoryFamily.SPATIAL -> Color(0xFFBA68C8)
-    CategoryFamily.DYNAMICS -> Color(0xFFFFB74D)
-    CategoryFamily.LIVE -> TrainerColours.Correct
-}
+fun familyColour(family: CategoryFamily): Color = Color(Palette.familyColour(family))
+
 
 /**
  * Building a session.
@@ -588,6 +585,7 @@ private val CONTROL_HEIGHT = 32.dp
 
 private const val MIN_TRIALS = 10
 private const val MAX_TRIALS = 50
+
 
 
 
