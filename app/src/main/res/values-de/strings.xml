@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Acuity</string>
+
+    <string name="categories_title">Trainingskategorien</string>
+    <string name="material_title">Programmmaterial</string>
+
+    <string name="mode_test">Test</string>
+    <string name="mode_explore">Erkunden</string>
+
+    <string name="status_level">Level</string>
+    <string name="status_trial">Versuch</string>
+    <string name="status_score">Ergebnis</string>
+
+    <string name="action_play">Wiedergabe</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_done">Fertig</string>
+    <string name="action_next">Weiter</string>
+    <string name="action_more_info">Mehr Info</string>
+
+    <string name="instruction_generic">Vergleichen Sie die beiden Versionen und wählen Sie die angewendete Einstellung.</string>
+    <string name="instruction_lowpass">Hören Sie beide Versionen und wählen Sie die Grenzfrequenz des Tiefpassfilters.</string>
+    <string name="instruction_highpass">Hören Sie beide Versionen und wählen Sie die Grenzfrequenz des Hochpassfilters.</string>
+    <string name="instruction_band_id">Hören Sie sowohl "Flat" als auch "EQ" und wählen Sie das Band, das die angewendete Entzerrung repräsentiert.</string>
+    <string name="instruction_eq_depth_q">Hören Sie beide Versionen und wählen Sie die Verstärkung und Güte des EQ-Bands.</string>
+    <string name="instruction_spectral_tilt">Hören Sie beide Versionen und wählen Sie die Anhebung/Absenkung des Shelving-Filters.</string>
+    <string name="instruction_interchannel_level">Hören Sie beide Versionen und wählen Sie den Pegelunterschied zwischen links und rechts.</string>
+    <string name="instruction_interchannel_delay">Hören Sie beide Versionen und wählen Sie die Verzögerung zwischen links und rechts.</string>
+    <string name="instruction_width">Hören Sie beide Versionen und wählen Sie, wie breit die bearbeitete Version ist.</string>
+    <string name="instruction_ambience_level">Hören Sie beide Versionen und wählen Sie den Anteil des Nachhallanteils.</string>
+    <string name="instruction_centre_extraction">Hören Sie beide Versionen und wählen Sie den Pegel und die Fokussierung des Centersignals.</string>
+    <string name="instruction_surround_delay">Hören Sie beide Versionen und wählen Sie die Verzögerung der Rearkanäle.</string>
+    <string name="instruction_bass_management">Hören Sie beide Versionen und wählen Sie die Trennfrequenz und Flankensteilheit zum LFE.</string>
+    <string name="instruction_dynamics">Hören Sie beide Versionen und wählen Sie das angewendete Kompressionsverhältnis.</string>
+
+    <string name="category_lowpass_title">Tiefpass-Grenzfrequenz</string>
+    <string name="category_highpass_title">Hochpass-Grenzfrequenz</string>
+    <string name="category_band_id_title">Band-ID</string>
+    <string name="category_eq_depth_q_title">EQ-Tiefe &amp; Güte</string>
+    <string name="category_spectral_tilt_title">Spektrale Neigung / Shelves</string>
+    <string name="category_interchannel_level_title">Interchannel-Pegel</string>
+    <string name="category_interchannel_delay_title">Interchannel-Verzögerung</string>
+    <string name="category_width_title">Stereobreite</string>
+    <string name="category_ambience_level_title">Ambience-Pegel</string>
+    <string name="category_centre_extraction_title">Center-Extraktion</string>
+    <string name="category_surround_delay_title">Surround-Verzögerung</string>
+    <string name="category_bass_management_title">Bass-Management / LFE</string>
+    <string name="category_dynamics_title">Dynamik</string>
+
+    <string name="status_planned">Geplant</string>
+    <string name="warning_bluetooth">Bluetooth- oder Lautsprecherausgabe erkannt. Ergebnisse können ungültig sein; kabelgebundene Kopfhörer verwenden.</string>
+
+    <!-- Additional UI strings -->
+    <string name="preferences_title">Einstellungen</string>
+    <string name="progress_title">Fortschritt</string>
+    <string name="manual_title">Handbuch</string>
+    <string name="calibration_title">Kalibrierung</string>
+    <string name="export_title">Daten exportieren</string>
+    <string name="import_title">Daten importieren</string>
+
+    <string name="pref_categories">Kategorien</string>
+    <string name="pref_question_count">Fragen pro Sitzung</string>
+    <string name="pref_mode">Modus</string>
+    <string name="pref_compensate_level">Pegel kompensieren</string>
+    <string name="pref_reference_trim">Referenz-Pegel (dB)</string>
+    <string name="pref_output_trim">Ausgangs-Pegel (dB)</string>
+    <string name="pref_mixed_rotation">Gemischte Rotation</string>
+    <string name="pref_profile">Hörprofil</string>
+
+    <string name="profile_default">Standard</string>
+    <string name="profile_new">Neues Profil</string>
+    <string name="profile_edit">Profil bearbeiten</string>
+    <string name="profile_delete">Profil löschen</string>
+
+    <string name="calibration_welcome">Willkommen zum Kalibrierungsassistenten</string>
+    <string name="calibration_level_step">Pegelkalibrierung</string>
+    <string name="calibration_frequency_step">Frequenzgang-Messung</string>
+    <string name="calibration_complete">Kalibrierung abgeschlossen</string>
+
+    <string name="stats_sessions">Sitzungen</string>
+    <string name="stats_accuracy">Genauigkeit</string>
+    <string name="stats_avg_response">Ø Reaktionszeit</string>
+    <string name="stats_level_reached">Erreichtes Level</string>
+
+    <string name="feedback_correct">Richtig</string>
+    <string name="feedback_incorrect">Nicht ganz richtig</string>
+
+    <string name="mix_balance_instruction">Balancieren Sie jeden Kanal so, dass er hörbar ist.</string>
+    <string name="mix_balance_reference">Referenz</string>
+    <string name="mix_balance_your_mix">Ihr Mix</string>
+
+    <string name="match_notch_filter">Kerb-Filter</string>
+    <string name="match_adjust_frequency">Frequenz einstellen</string>
+
+    <string name="comparison_original">Original</string>
+    <string name="comparison_modified">Bearbeitet</string>
+
+    <string name="button_done">Fertig</string>
+    <string name="button_next">Weiter</string>
+    <string name="button_finish">Beenden</string>
+    <string name="button_end_session">Sitzung beenden</string>
+    <string name="button_different_track">Anderer Track</string>
+    <string name="button_play_original">Original abspielen</string>
+    <string name="button_play_chosen">Ihre Wahl abspielen</string>
+    <string name="button_play_correct">Richtige Antwort abspielen</string>
+</resources>

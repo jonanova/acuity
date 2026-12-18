@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Acuity</string>
+
+    <string name="categories_title">トレーニングカテゴリ</string>
+    <string name="material_title">プログラム素材</string>
+
+    <string name="mode_test">テスト</string>
+    <string name="mode_explore">探索</string>
+
+    <string name="status_level">レベル</string>
+    <string name="status_trial">試行</string>
+    <string name="status_score">スコア</string>
+
+    <string name="action_play">再生</string>
+    <string name="action_pause">一時停止</string>
+    <string name="action_done">完了</string>
+    <string name="action_next">次へ</string>
+    <string name="action_more_info">詳細</string>
+
+    <string name="instruction_generic">2つのバージョンを比較し、適用されている設定を選んでください。</string>
+    <string name="instruction_lowpass">両方のバージョンを聴き、ローパスフィルタのカットオフ周波数を選んでください。</string>
+    <string name="instruction_highpass">両方のバージョンを聴き、ハイパスフィルタのカットオフ周波数を選んでください。</string>
+    <string name="instruction_band_id">"Flat"と"EQ"を聴き、適用されているイコライゼーションを表すバンドを選んでください。</string>
+    <string name="instruction_eq_depth_q">両方のバージョンを聴き、EQバンドのゲインとQ値を選んでください。</string>
+    <string name="instruction_spectral_tilt">両方のバージョンを聴き、シェルビングフィルタのゲインとコーナー周波数を選んでください。</string>
+    <string name="instruction_interchannel_level">両方のバージョンを聴き、左右のレベル差を選んでください。</string>
+    <string name="instruction_interchannel_delay">両方のバージョンを聴き、左右の遅延を選んでください。</string>
+    <string name="instruction_width">両方のバージョンを聴き、処理された版の広がりを選んでください。</string>
+    <string name="instruction_ambience_level">両方のバージョンを聴き、残響/アンビエンスのレベルを選んでください。</string>
+    <string name="instruction_centre_extraction">両方のバージョンを聴き、センター信号のレベルとフォーカスを選んでください。</string>
+    <string name="instruction_surround_delay">両方のバージョンを聴き、リアチャネルの遅延を選んでください。</string>
+    <string name="instruction_bass_management">両方のバージョンを聴き、LFEへのクロスオーバー周波数とスロープを選んでください。</string>
+    <string name="instruction_dynamics">両方のバージョンを聴き、適用されている圧縮比を選んでください。</string>
+
+    <string name="category_lowpass_title">ローパスカットオフ</string>
+    <string name="category_highpass_title">ハイパスカットオフ</string>
+    <string name="category_band_id_title">バンド識別</string>
+    <string name="category_eq_depth_q_title">EQ深度 &amp; Q</string>
+    <string name="category_spectral_tilt_title">スペクトルティルト / シェルフ</string>
+    <string name="category_interchannel_level_title">チャンネル間レベル</string>
+    <string name="category_interchannel_delay_title">チャンネル間遅延</string>
+    <string name="category_width_title">ステレオ幅</string>
+    <string name="category_ambience_level_title">アンビエンスレベル</string>
+    <string name="category_centre_extraction_title">センター抽出</string>
+    <string name="category_surround_delay_title">サラウンド遅延</string>
+    <string name="category_bass_management_title">ベースマネジメント / LFE</string>
+    <string name="category_dynamics_title">ダイナミクス</string>
+
+    <string name="status_planned">計画中</string>
+    <string name="warning_bluetooth">Bluetoothまたはスピーカー出力が検出されました。結果が無効になる可能性があります。有線ヘッドホンを使用してください。</string>
+
+    <!-- Additional UI strings -->
+    <string name="preferences_title">設定</string>
+    <string name="progress_title">進捗</string>
+    <string name="manual_title">マニュアル</string>
+    <string name="calibration_title">キャリブレーション</string>
+    <string name="export_title">データをエクスポート</string>
+    <string name="import_title">データをインポート</string>
+
+    <string name="pref_categories">カテゴリ</string>
+    <string name="pref_question_count">セッションあたりの問題数</string>
+    <string name="pref_mode">モード</string>
+    <string name="pref_compensate_level">レベル補正</string>
+    <string name="pref_reference_trim">基準レベル (dB)</string>
+    <string name="pref_output_trim">出力レベル (dB)</string>
+    <string name="pref_mixed_rotation">ミックスローテーション</string>
+    <string name="pref_profile">リスニングプロファイル</string>
+
+    <string name="profile_default">デフォルト</string>
+    <string name="profile_new">新規プロファイル</string>
+    <string name="profile_edit">プロファイル編集</string>
+    <string name="profile_delete">プロファイル削除</string>
+
+    <string name="calibration_welcome">キャリブレーションウィザードへようこそ</string>
+    <string name="calibration_level_step">レベルキャリブレーション</string>
+    <string name="calibration_frequency_step">周波数特性測定</string>
+    <string name="calibration_complete">キャリブレーション完了</string>
+
+    <string name="stats_sessions">セッション数</string>
+    <string name="stats_accuracy">正解率</string>
+    <string name="stats_avg_response">平均反応時間</string>
+    <string name="stats_level_reached">到達レベル</string>
+
+    <string name="feedback_correct">正解</string>
+    <string name="feedback_incorrect">不正解</string>
+
+    <string name="mix_balance_instruction">各チャンネルが聴こえるようにバランスを調整してください。</string>
+    <string name="mix_balance_reference">リファレンス</string>
+    <string name="mix_balance_your_mix">あなたのミックス</string>
+
+    <string name="match_notch_filter">ノッチフィルタ</string>
+    <string name="match_adjust_frequency">周波数を調整</string>
+
+    <string name="comparison_original">原音</string>
+    <string name="comparison_modified">処理済み</string>
+
+    <string name="button_done">完了</string>
+    <string name="button_next">次へ</string>
+    <string name="button_finish">終了</string>
+    <string name="button_end_session">セッション終了</string>
+    <string name="button_different_track">別のトラック</string>
+    <string name="button_play_original">原音を再生</string>
+    <string name="button_play_chosen">選択を再生</string>
+    <string name="button_play_correct">正解を再生</string>
+</resources>

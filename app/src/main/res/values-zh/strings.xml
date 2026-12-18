@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Acuity</string>
+
+    <string name="categories_title">训练类别</string>
+    <string name="material_title">节目素材</string>
+
+    <string name="mode_test">测试</string>
+    <string name="mode_explore">探索</string>
+
+    <string name="status_level">等级</string>
+    <string name="status_trial">尝试</string>
+    <string name="status_score">得分</string>
+
+    <string name="action_play">播放</string>
+    <string name="action_pause">暂停</string>
+    <string name="action_done">完成</string>
+    <string name="action_next">下一步</string>
+    <string name="action_more_info">更多信息</string>
+
+    <string name="instruction_generic">比较两个版本并选择所应用の設定。</string>
+    <string name="instruction_lowpass">倾听两个版本并选择低通滤波器的截止频率。</string>
+    <string name="instruction_highpass">倾听两个版本并选择高通滤波器的截止频率。</string>
+    <string name="instruction_band_id">倾听"Flat"和"EQ"并选择代表所应用均衡的频段。</string>
+    <string name="instruction_eq_depth_q">倾听两个版本并选择EQ频段的增益和Q值。</string>
+    <string name="instruction_spectral_tilt">倾听两个版本并选择搁架滤波器的增益和拐点频率。</string>
+    <string name="instruction_interchannel_level">倾听两个版本并选择左右声道之间的电平差。</string>
+    <string name="instruction_interchannel_delay">倾听两个版本并选择左右声道之间的延迟。</string>
+    <string name="instruction_width">倾听两个版本并选择处理后版本的声场宽度。</string>
+    <string name="instruction_ambience_level">倾听两个版本并选择混响/环境声电平。</string>
+    <string name="instruction_centre_extraction">倾听两个版本并选择中间声道的电平和焦点。</string>
+    <string name="instruction_surround_delay">倾听两个版本并选择后置声道的延迟。</string>
+    <string name="instruction_bass_management">倾听两个版本并选择至LFE的分频点和斜率。</string>
+    <string name="instruction_dynamics">倾听两个版本并选择所应用的压缩比。</string>
+
+    <string name="category_lowpass_title">低通截止频率</string>
+    <string name="category_highpass_title">高通截止频率</string>
+    <string name="category_band_id_title">频段识别</string>
+    <string name="category_eq_depth_q_title">EQ深度与Q值</string>
+    <string name="category_spectral_tilt_title">频谱倾斜 / 搁架</string>
+    <string name="category_interchannel_level_title">声道间电平</string>
+    <string name="category_interchannel_delay_title">声道间延迟</string>
+    <string name="category_width_title">立体声宽度</string>
+    <string name="category_ambience_level_title">环境声电平</string>
+    <string name="category_centre_extraction_title">中置提取</string>
+    <string name="category_surround_delay_title">环绕延迟</string>
+    <string name="category_bass_management_title">低音管理 / LFE</string>
+    <string name="category_dynamics_title">动态</string>
+
+    <string name="status_planned">计划中</string>
+    <string name="warning_bluetooth">检测到蓝牙或扬声器输出。结果可能无效；请使用有线耳机。</string>
+
+    <!-- Additional UI strings -->
+    <string name="preferences_title">偏好设置</string>
+    <string name="progress_title">进度</string>
+    <string name="manual_title">手册</string>
+    <string name="calibration_title">校准</string>
+    <string name="export_title">导出数据</string>
+    <string name="import_title">导入数据</string>
+
+    <string name="pref_categories">类别</string>
+    <string name="pref_question_count">每节题数</string>
+    <string name="pref_mode">模式</string>
+    <string name="pref_compensate_level">补偿电平</string>
+    <string name="pref_reference_trim">参考微调 (dB)</string>
+    <string name="pref_output_trim">输出微调 (dB)</string>
+    <string name="pref_mixed_rotation">混合轮换</string>
+    <string name="pref_profile">听音配置文件</string>
+
+    <string name="profile_default">默认</string>
+    <string name="profile_new">新建配置文件</string>
+    <string name="profile_edit">编辑配置文件</string>
+    <string name="profile_delete">删除配置文件</string>
+
+    <string name="calibration_welcome">欢迎使用校准向导</string>
+    <string name="calibration_level_step">电平校准</string>
+    <string name="calibration_frequency_step">频响测量</string>
+    <string name="calibration_complete">校准完成</string>
+
+    <string name="stats_sessions">练习次数</string>
+    <string name="stats_accuracy">准确率</string>
+    <string name="stats_avg_response">平均响应时间</string>
+    <string name="stats_level_reached">达到等级</string>
+
+    <string name="feedback_correct">正确</string>
+    <string name="feedback_incorrect">不完全正确</string>
+
+    <string name="mix_balance_instruction">平衡每个声道使其清晰可听。</string>
+    <string name="mix_balance_reference">参考</string>
+    <string name="mix_balance_your_mix">您的混音</string>
+
+    <string name="match_notch_filter">陷波滤波器</string>
+    <string name="match_adjust_frequency">调整频率</string>
+
+    <string name="comparison_original">原音</string>
+    <string name="comparison_modified">已处理</string>
+
+    <string name="button_done">完成</string>
+    <string name="button_next">下一步</string>
+    <string name="button_finish">结束</string>
+    <string name="button_end_session">结束练习</string>
+    <string name="button_different_track">换一曲</string>
+    <string name="button_play_original">播放原音</string>
+    <string name="button_play_chosen">播放您的选择</string>
+    <string name="button_play_correct">播放正确答案</string>
+</resources>

@@ -16,3 +16,14 @@ dist/
 *.jks
 *.keystore
 keystore.properties
+
+# Added for GitHub publish
+gradle-8.5-bin.zip
+*.apk
+graphify-out/
+.claude/
+tracks/
+Bugs/
+.kotlin/
+local.properties
+gradle/wrapper/dists/
