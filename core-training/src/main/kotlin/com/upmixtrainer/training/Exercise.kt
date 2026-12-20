@@ -299,6 +299,12 @@ interface Exercise {
             ResponseCurve.sample(effect, badgeFor(index, value, level), grid)
         }
 
+    /**
+     * Renders the reference and the versions of [question] for an exercise that
+     * [suppliesOwnComparison], or returns null when the usual effect applies.
+     */
+    fun renderComparison(question: Question, level: LevelDefinition, sampleRate: Int, random: Random): RenderedComparison? = null
+
     /** Generates the next question at [level]. */
     fun nextQuestion(
         index: Int,
