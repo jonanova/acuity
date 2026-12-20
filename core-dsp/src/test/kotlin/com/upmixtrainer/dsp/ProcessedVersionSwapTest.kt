@@ -52,4 +52,24 @@ class ProcessedVersionSwapTest {
         assertEquals(-0.5f, heard.last(), 1e-3f)
         assertTrue(!core.isSwapping)
     }
+
+    @Test fun `a new question during a running fade-out plays at full level`() {
+        core.setSourcePair(constant(0f), constant(0.5f))
+        play(4)
+        core.setProcessedSource(constant(-0.5f))
+        play(1)
+        core.setSource(constant(0.25f))
+        play(8)
+        assertEquals(0.25f, heard.last(), 1e-3f)
+        assertTrue(!core.isSwapping)
+    }
+
+    @Test fun `two versions queued in a row end on the second`() {
+        core.setSourcePair(constant(0f), constant(0.5f))
+        play(4)
+        core.setProcessedSource(constant(-0.5f))
+        core.setProcessedSource(constant(0.1f))
+        play(8)
+        assertEquals(0.1f, heard.last(), 1e-3f)
+    }
 }
