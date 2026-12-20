@@ -576,6 +576,25 @@ object Manual {
                 "Mixing is a judgement, and the tolerance reflects that; what the " +
                 "exercise can tell you reliably is when something is missing.",
         ),
+        CategoryGuide(
+            "live-mix-check",
+            "Hearing which part of a mix is wrong: the vocals, the instruments, the drums or the reverb.",
+            listOf(
+                "The singer first: can you follow every word without leaning in?",
+                "Kick and snare: do they push the song, or poke out of it?",
+                "Bass, guitar and keys: do they carry the singer or crowd them?",
+                "The gaps: what is left in the air just after a word or a snare hit stops?",
+            ),
+            "Calling a distant vocal too quiet when it is really too wet. Both push the " +
+                "singer back, but only reverb blurs the ends of the words.",
+            "Decide the part first and the direction second. Every version is matched in " +
+                "loudness, so a louder vocal also makes everything else a little quieter: " +
+                "judge parts against each other, never the total.\n\n" +
+                "The last two levels hide the balanced mix until you answer, because a real " +
+                "mix has nothing to compare against. The balance taught here puts vocals at " +
+                "about -3, instruments at -5.5, drums at -7.5 and reverb at -14 LU against " +
+                "the whole mix. It is a common starting point and not a law: genres differ.",
+        ),
     )
 
     private fun guideSection(guide: CategoryGuide): ManualSection {

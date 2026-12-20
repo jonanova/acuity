@@ -1,5 +1,6 @@
 package com.upmixtrainer.training
 
+import com.upmixtrainer.dsp.MixPart
 import com.upmixtrainer.dsp.ThirdOctave
 import kotlin.math.abs
 
@@ -143,7 +144,34 @@ object ListeningHints {
         is StageWashExercise -> stageWashHint(correctValue, chosenValue)
         is DistortionExercise -> distortionHint(correctValue, chosenValue)
         is LevelMatchExercise -> levelMatchHint(correctValue, chosenValue)
+        is MixCheckExercise -> mixCheckHint(correctValue, chosenValue)
         else -> null
+    }
+
+    private fun mixCheckHint(correct: Double, chosen: Double): ListeningHint {
+        val fault = MixFault.of(correct)
+        val picked = MixFault.of(chosen)
+        val listenFor = when (fault.part to fault.tooMuch) {
+            MixPart.VOCALS to true -> "The singer sits in front of the band, as if pasted on top, and the groove feels small."
+            MixPart.VOCALS to false -> "You have to lean in for the words. The band swallows the ends of lines."
+            MixPart.INSTRUMENTS to true -> "Bass, guitar and keys crowd the singer, and the drums lose their edge."
+            MixPart.INSTRUMENTS to false -> "Drums and voice are left on their own. The harmony is thin and the low end loses its floor."
+            MixPart.DRUMS to true -> "Kick and snare jab out of the mix, and each hit pulls your ear off the singer."
+            MixPart.DRUMS to false -> "The beat is there but does not push. Kick and snare sit behind the band."
+            MixPart.REVERB to true -> "Everything sits further away. Word endings smear and the gaps between hits never empty."
+            else -> "Everything is close and bare. Notes stop dead and the parts do not share a room."
+        }
+        val why = when {
+            picked.part == fault.part ->
+                "You found the right part and heard it the other way round. Ask whether it pulls your ear or makes you search for it."
+            picked.part == MixPart.REVERB || fault.part == MixPart.REVERB ->
+                "Distance has two causes. A part that is only too quiet keeps clean endings; too much reverb blurs them. " +
+                    "Listen to what happens just after a word or a snare hit stops."
+            else ->
+                "You named the ${picked.part.label.lowercase()}. Take the parts one at a time: follow only that part for a few seconds, " +
+                    "ask whether you would move its fader, then go to the next."
+        }
+        return ListeningHint(listenFor, why)
     }
 
     private fun roomModeHint(correct: Double, chosen: Double): ListeningHint {

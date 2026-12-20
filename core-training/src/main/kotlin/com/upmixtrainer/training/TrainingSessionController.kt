@@ -31,6 +31,11 @@ data class QuestionPresentation(
     val progress: SessionProgress,
     /** Seconds allowed for this question, or null for no limit. */
     val timeLimitSeconds: Int? = null,
+    /**
+     * Both versions of the question, when the exercise renders them itself.
+     * [material] is then the comparison's reference, never the user's own track.
+     */
+    val comparison: RenderedComparison? = null,
 )
 
 /**
@@ -158,7 +163,22 @@ class TrainingSessionController(
         // Placing the switch here rather than in each front end means no
         // caller can get it wrong, and a future one cannot reintroduce the
         // fault by forgetting.
+        val rawLevel = exercise.levels.first { it.level == question.level }
+        val level = ProfileFilter.apply(rawLevel, exercise, profile)
+
         val prepared = withContext(Dispatchers.Default) {
+            // An exercise that renders its own versions brings its own reference
+            // too. It is drawn from the session's random source so that a seeded
+            // session stays reproducible. The correct version is rendered here so
+            // the front end never waits for it on its UI thread, and the
+            // reference is not seeked: that would put it out of step with the
+            // versions it is compared against.
+            val comparison = exercise.renderComparison(question, level, REFERENCE_SAMPLE_RATE, random)
+            if (comparison != null) {
+                question.correctValue?.let { comparison.version(it) }
+                return@withContext Triple(comparison.reference, null, comparison)
+            }
+
             // Some exercises supply their own material because the user's music
             // cannot carry the question; see Exercise.buildMaterial.
             val generated = exercise.buildMaterial(REFERENCE_SAMPLE_RATE, random)
@@ -171,15 +191,13 @@ class TrainingSessionController(
             // hard. Choosing at random from a shortlist of suitable passages keeps
             // both properties (FR-14).
             seekForExercise(material, exercise)
-            material to reference
+            Triple(material, reference, null)
         }
         val material = prepared.first
         val reference = prepared.second
+        val comparison = prepared.third
         val materialChanged = reference != null && reference != loadedReference
         if (reference != null) loadedReference = reference
-
-        val rawLevel = exercise.levels.first { it.level == question.level }
-        val level = ProfileFilter.apply(rawLevel, exercise, profile)
 
         return QuestionPresentation(
             question = question,
@@ -194,6 +212,7 @@ class TrainingSessionController(
             totalTrials = config.questionCount,
             progress = engine.progress(),
             timeLimitSeconds = exercise.timeLimitSecondsFor(level),
+            comparison = comparison,
         )
     }
 
@@ -243,12 +262,17 @@ class TrainingSessionController(
      * the trial a measurement of luck rather than of listening. Swapping it is
      * a repair. Being able to reroll the *answer* would be cheating, and this
      * deliberately cannot do that.
+     *
+     * An exercise that supplies its own comparison has no carrier to swap: its
+     * versions are rendered together, and the user's own track must not replace
+     * them. It gets null, as it does when no question is in flight.
      */
     suspend fun differentTake(
         load: suspend (MaterialReference) -> ProgramMaterial,
     ): ProgramMaterial? {
         val categoryId = currentCategoryId ?: return null
         val exercise = CategoryRegistry.exercise(categoryId)
+        if (exercise.suppliesOwnComparison) return null
 
         // Same reasoning as nextQuestion: this synthesises or decodes a whole
         // new piece of material and must not run on the caller's UI thread.
