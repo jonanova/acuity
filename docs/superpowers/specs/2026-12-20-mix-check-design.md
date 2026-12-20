@@ -1,6 +1,6 @@
 # Mix check: design
 
-Date: 2026-12-20. Status: proposed, not yet reviewed.
+Date: 2026-12-20. Status: approved for implementation.
 
 ## What it is
 
@@ -105,6 +105,9 @@ complaints, not a survey, and it says nothing about how common each one is.
    were not confirmed. The arrangement changes from question to question.
 9. **Works on desktop and Android.** It is multiple choice, so it needs no fader
    screen, which Android does not have.
+10. **The desktop app also packages for macOS**, as an unsigned `.dmg` for the kind
+    of Mac it is built on. The user asked for this after the first version of the
+    plan. Signing needs an Apple Developer account and is out of scope.
 
 ## Checked with a prototype
 
