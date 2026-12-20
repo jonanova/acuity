@@ -106,6 +106,7 @@ fun TrainerApp(model: DesktopTrainerModel, onPickFolder: () -> Unit, onPickFiles
                     when (state.destination) {
                         Destination.PROGRESS -> StatisticsScreen(
                             statistics = state.statistics,
+                            mixCheckScores = state.mixCheckScores,
                             storeLocation = state.storeLocation,
                             onClearAll = model::clearStatistics,
                             onClearCategory = model::clearCategoryStatistics,
@@ -389,7 +390,7 @@ private fun TrainingActionBar(state: DesktopUiState, model: DesktopTrainerModel)
                 .height(ShellMetrics.ControlHeight)
                 .clip(RoundedCornerShape(7.dp))
                 .border(1.dp, ShellColours.Outline, RoundedCornerShape(7.dp))
-                .clickable(enabled = !state.revealAnswer && !state.busy) {
+                .clickable(enabled = state.canChangeTake) {
                     model.useDifferentTake()
                 }
                 .padding(horizontal = 14.dp),
@@ -398,11 +399,7 @@ private fun TrainingActionBar(state: DesktopUiState, model: DesktopTrainerModel)
             Text(
                 if (state.takeChanges > 0) "Different track (${state.takeChanges})" else "Different track",
                 fontSize = 11.5.sp,
-                color = if (state.revealAnswer || state.busy) {
-                    Color(0xFF4A535F)
-                } else {
-                    ShellColours.Body
-                },
+                color = if (state.canChangeTake) ShellColours.Body else Color(0xFF4A535F),
             )
         }
 

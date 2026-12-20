@@ -41,13 +41,18 @@ import com.upmixtrainer.training.Exercise
 import com.upmixtrainer.training.FeedbackNotchExercise
 import com.upmixtrainer.dsp.StemMixSource
 import com.upmixtrainer.training.MixBalanceExercise
+import com.upmixtrainer.training.MixCheckExercise
+import com.upmixtrainer.training.MixCheckReport
 import com.upmixtrainer.training.MixSetup
+import com.upmixtrainer.training.PartScore
 import com.upmixtrainer.training.SweepableSystem
 import com.upmixtrainer.training.Question
+import com.upmixtrainer.training.RenderedComparison
 import com.upmixtrainer.training.SessionConfig
 import com.upmixtrainer.training.SessionSummary
 import com.upmixtrainer.training.TrainingSessionController
 import com.upmixtrainer.training.TrainingStatistics
+import com.upmixtrainer.training.distancePhrase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -153,7 +158,8 @@ data class DesktopUiState(
      * Whether there is a second version to switch to yet.
      *
      * Mix balance has nothing to compare against until the answer is
-     * committed, because the reference balance is the answer.
+     * committed, because the reference balance is the answer. Mix check hides
+     * its balanced mix until then on the last levels.
      */
     val comparisonAvailable: Boolean = true,
     val level: Int = 1,
@@ -223,10 +229,14 @@ data class DesktopUiState(
      * with none, and the listener should be able to see that.
      */
     val takeChanges: Int = 0,
+    /** Whether the question plays a mix built for it, not a track from the library. */
+    val generatedMix: Boolean = false,
     val outputDescription: String = "",
     val outputTrimDb: Double = -6.0,
     val message: String? = null,
     val summary: SessionSummary? = null,
+    /** Score per part from the session just finished; empty without mix check questions. */
+    val mixCheckScores: List<PartScore> = emptyList(),
     val statistics: TrainingStatistics = TrainingStatistics(),
     val storeLocation: String = "",
     /** Manual section to open when the manual is shown. */
@@ -239,11 +249,11 @@ data class DesktopUiState(
     /**
      * Whether a different take can be asked for.
      *
-     * Mix balance synthesises its own channels and never plays the library, so
-     * there is nothing to swap there.
+     * Mix balance and mix check synthesise what they play and never use the
+     * library, so there is nothing to swap there.
      */
     val canChangeTake: Boolean
-        get() = inSession && !revealAnswer && !busy && faderNames.isEmpty()
+        get() = inSession && !revealAnswer && !busy && faderNames.isEmpty() && !generatedMix
 
     /** Whether there is enough recorded history to point at a weakness. */
     val hasWeakSpots: Boolean
@@ -274,6 +284,9 @@ class DesktopTrainerModel(
     private var controller: TrainingSessionController? = null
     private var currentQuestion: Question? = null
     private var currentLevel: LevelDefinition? = null
+
+    /** The next question being prepared; rendering a mix check takes about a second. */
+    private var loading: Job? = null
     private var questionShownAt = 0L
     private var countdown: Job? = null
     private var countdownStarted = false
@@ -284,6 +297,9 @@ class DesktopTrainerModel(
 
     /** For mix questions: which channel was actually pulled down. */
     private var mixSetup: MixSetup? = null
+
+    /** For questions that render their own versions: the reference and those versions. */
+    private var comparison: RenderedComparison? = null
 
     /** The listener's own fader positions, kept so A/B can return to them. */
     private var listenerMixOffsets: List<Double> = emptyList()
@@ -619,6 +635,7 @@ class DesktopTrainerModel(
                 wrongCount = 0,
                 trialOutcomes = emptyList(),
                 summary = null,
+                mixCheckScores = emptyList(),
                 message = null,
                 verdict = Verdict.NONE,
                 hint = null,
@@ -667,9 +684,9 @@ class DesktopTrainerModel(
         val activeController = controller ?: return
         val question = currentQuestion ?: return
         if (_state.value.revealAnswer || _state.value.busy) return
-        // Mix balance builds its own channels and never plays the library, so
-        // there is nothing to swap.
-        if (mixSetup != null) return
+        // Mix balance and mix check build what they play and never use the
+        // library, so there is nothing to swap.
+        if (mixSetup != null || comparison != null) return
 
         _state.update { it.copy(busy = true) }
         scope.launch {
@@ -681,6 +698,9 @@ class DesktopTrainerModel(
                         provider.load(reference, SAMPLE_RATE)
                     }
                 }
+                // A long file can still be decoding when the next question
+                // arrives or the session ends, and must not play over either.
+                if (controller !== activeController || currentQuestion !== question) return@launch
                 if (material == null) {
                     _state.update { it.copy(busy = false) }
                     return@launch
@@ -709,9 +729,11 @@ class DesktopTrainerModel(
 
     fun nextQuestion() {
         val activeController = controller ?: return
+        // Two questions prepared at once would show one and score the other.
+        if (loading?.isActive == true) return
         _state.update { it.copy(busy = true) }
 
-        scope.launch {
+        loading = scope.launch {
             try {
                 val presentation = activeController.nextQuestion { reference ->
                     if (reference.providerId == BuiltInSignalProvider.PROVIDER_ID) {
@@ -730,6 +752,10 @@ class DesktopTrainerModel(
                         it.copy(
                             inSession = false,
                             summary = summary,
+                            mixCheckScores = summaries
+                                .firstOrNull { s -> s.exerciseId == MixCheckExercise.ID }
+                                ?.let(MixCheckReport::of)
+                                .orEmpty(),
                             busy = false,
                             destination = Destination.PROGRESS,
                         )
@@ -748,6 +774,10 @@ class DesktopTrainerModel(
 
                 sweepable = null
                 mixSetup = null
+                val rendered = presentation.comparison
+                comparison = rendered
+                val withheld = rendered?.referenceWithheld == true
+                val startPath = if (withheld) ComparisonPath.B else ComparisonPath.A
                 if (exerciseForAudio is MixBalanceExercise) {
                     if (!engine.isRunning || engine.sampleRate != material.metadata.sampleRate) {
                         engine.start(material.metadata.sampleRate)
@@ -774,10 +804,21 @@ class DesktopTrainerModel(
                     val system = exerciseForAudio.createSweepableSystem(presentation.level, question)
                     sweepable = system
                     retargetEngine(material, system.chain)
+                } else if (rendered != null) {
+                    // The path comes first: a hidden reference must not be
+                    // selected at the moment it is loaded.
+                    engine.selectedPath = startPath
+                    retargetEngine(material, question.effect)
+                    // The controller has already rendered this version, so
+                    // nothing heavy runs here on the UI thread.
+                    engine.renderCore.setSourcePair(
+                        rendered.reference.loop,
+                        rendered.version(question.correctOption.value),
+                    )
                 } else {
                     retargetEngine(material, question.effect)
                 }
-                engine.selectedPath = ComparisonPath.A
+                engine.selectedPath = startPath
                 // A new question always starts playing; staying paused across
                 // the transition would look like the app had frozen.
                 engine.isPaused = false
@@ -787,7 +828,8 @@ class DesktopTrainerModel(
                 _state.update {
                     it.copy(
                         categoryTitle = presentation.categoryTitle,
-                        instruction = instructionFor(exercise.instructionKey),
+                        instruction = instructionFor(exercise.instructionKey) +
+                            if (withheld) " The balanced mix stays hidden until you answer." else "",
                         referenceLabel = exercise.referenceLabel,
                         processedLabel = exercise.processedLabel,
                         categoryChanged = presentation.categoryChanged,
@@ -836,11 +878,12 @@ class DesktopTrainerModel(
                         anchorChannel = mixSetup?.anchorChannel ?: 0,
                         anchorName = mixSetup?.anchorName ?: "",
                         matchTolerance = mixSetup?.toleranceDb ?: 0.0,
-                        comparisonAvailable = mixSetup == null,
+                        comparisonAvailable = mixSetup == null && !withheld,
+                        generatedMix = rendered != null,
                         timeLimitSeconds = presentation.timeLimitSeconds,
                         secondsRemaining = presentation.timeLimitSeconds,
                         timedOut = false,
-                        activePath = ComparisonPath.A,
+                        activePath = startPath,
                         audition = AuditionTarget.NONE,
                         isPaused = false,
                         correctAnswerLabel = null,
@@ -1057,6 +1100,10 @@ class DesktopTrainerModel(
         "${if (valueDb > 0) "+" else ""}${"%.1f".format(valueDb)} dB"
 
     fun switchTo(path: ComparisonPath) {
+        // A hidden reference stays hidden until the answer is in, whether it
+        // is asked for with the A button or the space bar.
+        if (comparison?.canHear(path, _state.value.revealAnswer) == false) return
+
         // Mix balance compares two fader settings on the same channels rather
         // than two rendered versions, so the switch moves the faders instead of
         // moving the render core. Before the answer is committed there is
@@ -1171,6 +1218,7 @@ class DesktopTrainerModel(
             it.copy(
                 correctIndex = question.correctIndex,
                 revealAnswer = true,
+                comparisonAvailable = true,
                 verdict = if (wasCorrect) Verdict.CORRECT else Verdict.WRONG,
                 feedback = describe(result),
                 hint = hint,
@@ -1337,8 +1385,7 @@ class DesktopTrainerModel(
         val correct = result.answered.question.correctOption.label
         if (result.answered.isCorrect) return "Correct answer: $correct"
         val chosen = result.answered.chosenOption.label
-        return "The answer was $correct. You chose $chosen, out by " +
-            String.format("%.1f", result.errorInUnit) + " ${result.errorUnit}."
+        return "The answer was $correct. You chose $chosen${result.distancePhrase}."
     }
 
     fun auditionCorrect() {
@@ -1392,6 +1439,22 @@ class DesktopTrainerModel(
             return
         }
 
+        // Mix check renders each answer as its own mix. The state moves first,
+        // because rendering takes a moment and the last click has to win.
+        val rendered = comparison
+        if (rendered != null) {
+            _state.update { it.copy(activePath = ComparisonPath.B, audition = target) }
+            scope.launch {
+                val version = withContext(Dispatchers.Default) { rendered.version(value) }
+                // Back on the thread that loads questions, and nothing below
+                // suspends, so a version cannot land in a later question.
+                if (comparison !== rendered || _state.value.audition != target) return@launch
+                engine.renderCore.setProcessedSource(version)
+                engine.selectedPath = ComparisonPath.B
+            }
+            return
+        }
+
         // Ring-out auditions the frequency itself rather than the notch. The
         // listener hears the howl at the pitch they named, then the one that
         // was really there, and the difference between the two is the lesson.
@@ -1423,6 +1486,8 @@ class DesktopTrainerModel(
     /** Ends early, still recording what was answered so far. */
     fun endSession() {
         stopCountdown()
+        // A question that arrived after this would start playing on its own.
+        loading?.cancel()
         val activeController = controller
         if (activeController != null) {
             persistStatistics(statistics.recordAll(activeController.summaries()))
@@ -1432,6 +1497,7 @@ class DesktopTrainerModel(
         _state.update {
             it.copy(
                 inSession = false,
+                busy = false,
                 destination = Destination.TRAIN,
                 verdict = Verdict.NONE,
                 feedback = null,
@@ -1790,6 +1856,8 @@ class DesktopTrainerModel(
         "instruction_mix_balance" to "Several channels are out of balance. Set them so " +
             "every instrument is clearly audible and sits with the rest, then commit and " +
             "compare against the reference.",
+        "instruction_mix_check" to "One part of this mix is at the wrong level. Which part, " +
+            "and which way? Loudness is matched, so it is not a clue.",
         )
     }
 }
