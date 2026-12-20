@@ -55,12 +55,17 @@ class RenderCore(
      * themselves and hand over two loops, which are read from the same position
      * so the comparison stays sample-locked.
      */
+    @Volatile
     private var processedSource: AudioSource? = null
     private var effect: StereoEffect = BypassEffect
 
     /** Effect queued by the UI thread, picked up at the next block boundary. */
     @Volatile
     private var pendingEffect: StereoEffect? = null
+
+    /** B version queued by the UI thread, applied by the same fade as [pendingEffect]. */
+    @Volatile
+    private var pendingProcessed: AudioSource? = null
 
     @Volatile
     var selectedPath: ComparisonPath = ComparisonPath.A
@@ -110,8 +115,10 @@ class RenderCore(
     }
 
     fun setSource(source: AudioSource) {
-        this.source = source
+        // The pair goes first, so a swap running now cannot re-attach a stale B.
         this.processedSource = null
+        this.pendingProcessed = null
+        this.source = source
     }
 
     /**
@@ -121,10 +128,22 @@ class RenderCore(
      * because they are read at the same position.
      */
     fun setSourcePair(reference: AudioSource, processed: AudioSource) {
+        this.pendingProcessed = null
         this.source = reference
         this.processedSource = processed
         effect = BypassEffect
         pendingEffect = null
+    }
+
+    /**
+     * Queues a new B version for a pair set with [setSourcePair]; it is
+     * meaningless otherwise and is dropped. It must have the same length and
+     * material as the reference. The processed path fades out, the version is
+     * swapped at a block boundary and it fades back in, so the change does not
+     * click. A queued [setEffect] is applied by the same fade.
+     */
+    fun setProcessedSource(next: AudioSource) {
+        pendingProcessed = next
     }
 
     /**
@@ -224,7 +243,7 @@ class RenderCore(
     private fun advanceSwapPhase() {
         when (swapPhase) {
             SwapPhase.IDLE ->
-                if (pendingEffect != null) {
+                if (pendingEffect != null || pendingProcessed != null) {
                     swapPhase = SwapPhase.FADING_OUT
                     duckCounter = duckFrames
                 }
@@ -235,6 +254,11 @@ class RenderCore(
                         effect = it
                         pendingEffect = null
                     }
+                    // Only while a pair is set: setSource drops B, and a version
+                    // queued before that must not reappear.
+                    val queued = pendingProcessed
+                    if (queued != null && processedSource != null) processedSource = queued
+                    pendingProcessed = null
                     swapPhase = SwapPhase.FADING_IN
                     duckCounter = duckFrames
                 }
