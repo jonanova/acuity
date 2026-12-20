@@ -275,7 +275,6 @@ data class AnswerResult(
     val errorUnit: String,
 )
 
-
-
-
-
+/** ", out by 1.5 dB", or nothing for answers that have no distance. */
+val AnswerResult.distancePhrase: String
+    get() = if (errorUnit.isBlank()) "" else ", out by " + String.format("%.1f", errorInUnit) + " $errorUnit"
