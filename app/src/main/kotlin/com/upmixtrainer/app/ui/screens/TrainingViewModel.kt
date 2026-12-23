@@ -189,9 +189,9 @@ class TrainingViewModel(
                     // Statistics are written here rather than by the caller,
                     // so a session cannot finish without being recorded.
                     recordSession(activeController.summaries())
-                    _state.update {
-                        it.copy(summary = activeController.summary(), revealAnswer = false)
-                    }
+                    // The answer stays revealed: hiding it again would offer
+                    // Done for a question already answered, not the way out.
+                    _state.update { it.copy(summary = activeController.summary()) }
                     return@launch
                 }
 
