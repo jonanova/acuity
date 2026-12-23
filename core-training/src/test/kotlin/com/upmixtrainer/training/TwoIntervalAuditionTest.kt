@@ -12,6 +12,7 @@ import com.upmixtrainer.media.ProgramMaterial
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -47,6 +48,24 @@ class TwoIntervalAuditionTest {
             }
         }
         assertTrue("$checked", checked.size >= 9)
+    }
+
+    /** "Different track" relies on it: the effect of the question is in use by the audio thread. */
+    @Test
+    fun `the right answer, built anew, sounds like the question`() = runBlocking {
+        for (exercise in CategoryRegistry.availableExercises.filterNot { it.suppliesOwnComparison }) {
+            for (level in exercise.levels.filter { exercise.taskTypeFor(it) == TaskType.IDENTIFY }) {
+                for (compensate in listOf(true, false)) {
+                    val controller = controller(exercise, level, compensate)
+                    val presentation = controller.nextQuestion { silence(it) }!!
+                    val question = presentation.question
+                    val anew = controller.auditionEffectFor(question.correctOption.value, question, presentation.level)
+                    val where = "${exercise.id} level ${level.level}, compensated: $compensate"
+                    assertNotSame(where, question.effect, anew)
+                    assertArrayEquals(where, played(question.effect), played(anew), 0f)
+                }
+            }
+        }
     }
 
     private fun played(effect: StereoEffect): FloatArray {

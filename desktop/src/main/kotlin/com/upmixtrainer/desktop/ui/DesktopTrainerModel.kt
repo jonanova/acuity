@@ -723,6 +723,8 @@ class DesktopTrainerModel(
     fun useDifferentTake() {
         val activeController = controller ?: return
         val question = currentQuestion ?: return
+        val level = currentLevel ?: return
+        val exercise = currentExercise ?: return
         if (_state.value.revealAnswer || _state.value.busy) return
         // Mix balance and mix check build what they play and never use the
         // library, so there is nothing to swap.
@@ -741,8 +743,12 @@ class DesktopTrainerModel(
                 }
 
                 // The ring-out chain carries live state, so its own chain goes
-                // back in rather than the question's plain effect.
-                retargetEngine(material, sweepable?.chain ?: question.effect)
+                // back in. Any other effect is built anew: the audio thread is
+                // using the one of the question, and some empty their filters
+                // when they are prepared again, which could end that thread.
+                val effect = sweepable?.chain
+                    ?: activeController.auditionEffectFor(question.correctOption.value, question, level, exercise)
+                retargetEngine(material, effect)
                 engine.selectedPath = ComparisonPath.A
                 engine.isPaused = false
 
