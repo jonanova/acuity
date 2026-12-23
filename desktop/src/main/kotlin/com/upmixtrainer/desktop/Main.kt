@@ -9,10 +9,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
@@ -79,38 +75,7 @@ fun main() = application {
         state = windowState,
         title = com.upmixtrainer.training.AppInfo.title,
         icon = trainerIcon(),
-        onKeyEvent = { event ->
-            // Switching A/B is done dozens of times per question, so it needs a
-            // key as well as a button; reaching for the mouse each time breaks
-            // concentration on what is being listened for.
-            if (event.type != KeyEventType.KeyDown) return@Window false
-            when (event.key) {
-                Key.Spacebar -> {
-                    model.toggleComparison()
-                    true
-                }
-
-                Key.P -> {
-                    model.togglePause()
-                    true
-                }
-
-                Key.Enter, Key.NumPadEnter -> {
-                    model.confirmOrContinue()
-                    true
-                }
-
-                else -> {
-                    val digit = DIGIT_KEYS.indexOf(event.key)
-                    if (digit >= 0) {
-                        model.select(digit)
-                        true
-                    } else {
-                        false
-                    }
-                }
-            }
-        },
+        onKeyEvent = { handleShortcut(it, model) },
     ) {
         MaterialTheme(colorScheme = DarkColours) {
             TrainerApp(
@@ -121,12 +86,6 @@ fun main() = application {
         }
     }
 }
-
-/** 1 to 9 select the first nine answers. */
-private val DIGIT_KEYS = listOf(
-    Key.One, Key.Two, Key.Three, Key.Four, Key.Five,
-    Key.Six, Key.Seven, Key.Eight, Key.Nine,
-)
 
 /**
  * Swing's directory chooser, which is the only one of the two that can select a

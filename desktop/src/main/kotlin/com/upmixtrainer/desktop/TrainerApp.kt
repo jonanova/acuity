@@ -86,7 +86,8 @@ fun TrainerApp(model: DesktopTrainerModel, onPickFolder: () -> Unit, onPickFiles
         color = MaterialTheme.colorScheme.background,
         contentColor = MaterialTheme.colorScheme.onBackground,
     ) {
-        Column(Modifier.fillMaxSize()) {
+        // Title bar and rail included: the way back from the manual is a click as well.
+        Column(Modifier.fillMaxSize().clicksLeaveNoFocus()) {
             AcuityTopBar(
                 mode = state.sessionMode,
                 onModeChange = model::setSessionMode,
