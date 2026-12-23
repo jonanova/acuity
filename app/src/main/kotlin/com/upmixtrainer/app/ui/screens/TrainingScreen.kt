@@ -28,11 +28,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.upmixtrainer.app.ui.components.ResponsePlot
+import com.upmixtrainer.app.ui.theme.AcuityColours
 import com.upmixtrainer.dsp.ComparisonPath
 
 /**
@@ -185,29 +187,25 @@ private fun AnswerGrid(
         modifier = modifier.fillMaxWidth(),
     ) {
         items(count = labels.size) { index ->
-            val colours = when {
-                revealAnswer && index == correctIndex -> ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.secondary,
-                )
-
-                revealAnswer && index == selectedIndex -> ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error,
-                )
-
-                index == selectedIndex -> ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                )
-
-                else -> ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            val fill = when {
+                revealAnswer && index == correctIndex -> AcuityColours.Correct
+                revealAnswer && index == selectedIndex -> AcuityColours.Wrong
+                index == selectedIndex -> AcuityColours.Accent
+                else -> null
             }
+            val container = fill ?: MaterialTheme.colorScheme.surfaceVariant
+            val content = if (fill != null) AcuityColours.OnAccent else MaterialTheme.colorScheme.onSurfaceVariant
 
             Button(
                 onClick = { onSelect(index) },
                 enabled = !revealAnswer,
-                colors = colours,
+                // Disabled is when the colours matter most: they are the verdict.
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = container,
+                    contentColor = content,
+                    disabledContainerColor = container,
+                    disabledContentColor = content,
+                ),
             ) {
                 badges.getOrNull(index)?.takeIf { it.isNotEmpty() }?.let { badge ->
                     Box(
@@ -273,6 +271,7 @@ private fun ComparisonControls(
                 active = state.activePath == ComparisonPath.B && state.audition != Audition.YOURS,
                 onClick = { model.switchTo(ComparisonPath.B) },
                 modifier = Modifier.weight(1f),
+                colour = if (state.revealAnswer) AcuityColours.Correct else AcuityColours.Accent,
             )
             if (state.revealAnswer && state.selectedIndex != state.correctIndex) {
                 ComparisonButton(
@@ -280,6 +279,7 @@ private fun ComparisonControls(
                     active = state.audition == Audition.YOURS,
                     onClick = model::auditionChosen,
                     modifier = Modifier.weight(1f),
+                    colour = AcuityColours.Wrong,
                 )
             }
         }
@@ -293,13 +293,15 @@ private fun ComparisonButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    /** The colour while it plays. */
+    colour: Color = AcuityColours.Accent,
 ) {
     Button(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier,
         colors = if (active) {
-            ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+            ButtonDefaults.buttonColors(containerColor = colour, contentColor = AcuityColours.OnAccent)
         } else {
             ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.surfaceVariant,
