@@ -1,11 +1,13 @@
 package com.upmixtrainer.desktop
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import com.upmixtrainer.desktop.ui.Destination
 import com.upmixtrainer.dsp.ComparisonPath
+import com.upmixtrainer.dsp.PlotGeometry
 import com.upmixtrainer.training.CategoryRegistry
 import com.upmixtrainer.training.TrainerSettings
 import com.upmixtrainer.training.TrainerStore
@@ -160,13 +162,99 @@ class SessionScreenTest {
     }
 
     @Test
+    fun `an exercise without curves uses the full width`() {
+        var checked = 0
+        for (exercise in CategoryRegistry.availableExercises) {
+            for ((width, height) in SIZES) {
+                start(exercise.id, width = width, height = height)
+                if (state.curves.isNotEmpty()) continue
+                val where = "${exercise.id} at $width x $height"
+                val header = statusHeader()
+                assertEquals(where, (RAIL_WIDTH + width) / 2f, header.center.x, 1f)
+                assertEquals(where, header.center.x, answerArea().center.x, 1f)
+                assertEquals(where, header.center.x, button("Confirm answer").boundsInRoot.center.x, 1f)
+                assertEquals(where, 760f, header.width, 1f)
+                assertEquals(where, 760f, answerArea().width, 1f)
+                checked++
+            }
+        }
+        assertTrue("$checked", checked >= 10)
+    }
+
+    @Test
+    fun `an exercise with curves keeps the plot beside the answers`() {
+        for ((width, height) in SIZES) {
+            start("cat03-band-id", width = width, height = height)
+            val header = statusHeader()
+            val answers = answerArea()
+            assertTrue(header.right < answers.left)
+
+            // The plot is below the header, as wide as it, and answers a click on a curve.
+            val curve = state.curves[1]
+            val geometry = PlotGeometry.DEFAULT
+            screen.click(
+                Offset(
+                    header.left + geometry.xFor(curve.badgeFrequencyHz, header.width),
+                    header.bottom + 12f + geometry.yFor(curve.badgeMagnitudeDb, 300f),
+                ),
+            )
+            assertEquals(1, state.selectedIndex)
+            screen.press(Key.Enter)
+            assertAnsweredOnce(trial = 1)
+        }
+    }
+
+    @Test
+    fun `the controls are inside the window`() {
+        for (exercise in CategoryRegistry.availableExercises) {
+            // The level with the most answers needs the most room.
+            val level = exercise.levels.maxBy { it.optionValues.size }.level
+            for ((width, height) in SIZES) {
+                val where = "${exercise.id} at $width x $height"
+                start(exercise.id, level, width, height)
+                assertControlsFit("$where, before answering")
+                if (state.curves.isEmpty()) {
+                    assertEquals(where, state.optionLabels.size, answers().size)
+                    for (answer in answers()) assertWhole("$where, before answering", answer)
+                }
+
+                // A wrong answer has the longest explanation.
+                screen.press(Key.One)
+                screen.press(Key.Enter)
+                assertTrue(where, state.revealAnswer)
+                assertControlsFit("$where, after answering")
+                if (state.curves.isEmpty()) {
+                    assertWhole("$where, after answering", checkNotNull(find("Not quite") ?: find("Correct")))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `only a quiet line stands in for the first question while it loads`() {
+        open(DYNAMICS)
+        val texts = screen.textsRightAfter { screen.model.startSession() }
+        assertTrue(state.busy)
+        assertTrue(texts.toString(), "Loading the first question\u2026" in texts)
+        assertTrue("End session" in texts)
+        for (label in listOf("TRIAL", "A", "B", "Confirm answer", "What should I listen for?")) {
+            assertFalse("$label in $texts", label in texts)
+        }
+
+        screen.act {}
+        assertNotNull(find("Confirm answer"))
+        assertNull(find("Loading the first question\u2026"))
+    }
+
+    @Test
     fun `the first question that fails to load can be tried again`() {
-        for ((width, height) in listOf(1240 to 900, 1100 to 700)) {
+        for ((width, height) in SIZES) {
             SilentDevice.refusedRates += 48_000
             start(DYNAMICS, width = width, height = height)
             val message = checkNotNull(state.message)
             assertNotNull(find(message))
             assertNotNull(find("End session"))
+            assertWhole("$width x $height", button("Try again"))
 
             // Still refused: the message has to come back.
             click(button("Try again"))
@@ -295,6 +383,40 @@ class SessionScreenTest {
     private fun answers(): List<SemanticsNode> = screen.nodes()
         .filter { it.isButton && it.parent?.config?.contains(SemanticsActions.ScrollToIndex) == true }
 
+    private fun answerArea(): Rect = answers().map { it.boundsInRoot }.let { all ->
+        Rect(all.minOf { it.left }, all.minOf { it.top }, all.maxOf { it.right }, all.maxOf { it.bottom })
+    }
+
+    /** The card with level, trial and score: the box around its first label. */
+    private fun statusHeader(): Rect {
+        val label = checkNotNull(find("LEVEL"))
+        return generateSequence(label) { it.parent }.first { it.boundsInRoot.width > 300f }.boundsInRoot
+    }
+
+    private fun assertControlsFit(where: String) {
+        val fixed = screen.nodes().filter { (it.isButton || it.isSlider) && nameOf(it) in FIXED_CONTROLS }
+        // Play, the two or three versions, the main button, the output level and the action bar.
+        assertTrue("$where: ${fixed.map(::nameOf)}", fixed.size in 7..8)
+        for (control in fixed) assertWhole(where, control)
+
+        val visible = controls() + fixed
+        for (one in visible) for (other in visible) {
+            if (one.id != other.id) {
+                assertFalse(
+                    "$where: ${one.texts} and ${other.texts} overlap",
+                    one.boundsInRoot.overlaps(other.boundsInRoot),
+                )
+            }
+        }
+    }
+
+    private fun assertWhole(where: String, node: SemanticsNode) {
+        val window = Rect(0f, 0f, screen.width.toFloat(), screen.height.toFloat())
+        val bounds = node.fullBounds
+        assertEquals("$where: ${node.texts} is cut off", bounds, node.boundsInRoot)
+        assertEquals("$where: ${node.texts} is outside the window", bounds, bounds.intersect(window))
+    }
+
     private fun assertOnlyPauseWorks() {
         val before = state
         for (key in listOf(Key.Enter, Key.NumPadEnter, Key.Spacebar, Key.Two)) screen.press(key)
@@ -351,6 +473,16 @@ class SessionScreenTest {
 
         /** The one name all answers share in [nameOf]. */
         const val ANSWERS = "Answers"
+
+        /** As large as the window becomes for a session, and about the smallest useful one. */
+        val SIZES = listOf(1240 to 900, 1100 to 700)
+
+        /** What must never scroll: everything below the question, and the action bar. */
+        val FIXED_CONTROLS = setOf(
+            "Pause", "Play", "A", "B", "Correct", "Yours", "1", "2",
+            "Confirm answer", "Commit notch", "Commit mix", "Next trial", "Try again",
+            "Output", "Different track", "End session",
+        )
 
         const val RAIL_WIDTH = 75
         const val TITLE_HEIGHT = 57
