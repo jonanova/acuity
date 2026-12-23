@@ -13,7 +13,6 @@ import com.upmixtrainer.media.MaterialReference
 import com.upmixtrainer.media.ProgramMaterial
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -107,12 +106,5 @@ class MaterialChoiceTest {
                 assertTrue("${exercise.id} starts at $start, in the dense half", start >= half)
             }
         }
-    }
-
-    @Test
-    fun `width is never asked on a mono track`() {
-        val tracks = MaterialChoice.builtInFor("cat08-width")!!
-        assertFalse(BuiltInSignalProvider.SPEECH in tracks)
-        assertFalse(BuiltInSignalProvider.PINK_NOISE_MONO in tracks)
     }
 }

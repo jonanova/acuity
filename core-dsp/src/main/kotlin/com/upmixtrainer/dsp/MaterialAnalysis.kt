@@ -54,6 +54,11 @@ data class SegmentAnalysis(
      * average. 0.0 is never below it, 1.0 is silence throughout.
      */
     val quietness: Double,
+    /**
+     * Fraction of short windows with programme in them, in whichever half of
+     * the segment has less. 0.0 when a whole half is silent.
+     */
+    val audibleShare: Double,
 ) {
     /** True when the segment is too quiet to judge anything in. */
     val isSilent: Boolean get() = rmsDbfs < SILENCE_THRESHOLD_DBFS
@@ -85,15 +90,17 @@ data class SegmentAnalysis(
             }
 
             // Noise hides behind the programme, so louder is not better here.
-            // It only has to be loud enough to follow.
+            // It only has to be loud enough to follow, and there throughout:
+            // slow speech fills a third of the time, a silent intro nothing.
             MaterialPreference.QUIET_MOMENTS -> {
-                val audibleTerm = ((rmsDbfs - SILENCE_THRESHOLD_DBFS) / 10.0).coerceIn(0.0, 1.0)
-                audibleTerm * (0.75 * quietness + 0.25)
+                val loudEnough = ((rmsDbfs - SILENCE_THRESHOLD_DBFS) / 10.0).coerceIn(0.0, 1.0)
+                val throughout = (audibleShare * 3.0).coerceIn(0.0, 1.0)
+                loudEnough * throughout * (0.75 * quietness + 0.25)
             }
         }
     }
 
-    private companion object {
+    internal companion object {
         const val SILENCE_THRESHOLD_DBFS = -45.0
     }
 }
@@ -214,6 +221,7 @@ class MaterialAnalysis(
                 spectralSpread = spectralSpread(samples, sampleRate, startFrame, frames),
                 stereoRatio = stereoRatio,
                 quietness = quietness(levels),
+                audibleShare = audibleShare(levels),
             )
         }
 
@@ -249,14 +257,22 @@ class MaterialAnalysis(
         }
 
         /**
-         * Every file is brought to the same level before it is analysed, so the
-         * distance to that level says how much room a moment leaves for noise.
+         * Files are normalised before they are analysed, most of them to the
+         * common level; high peaks can keep one below it. The distance to that
+         * level says how much room a moment leaves for noise.
          */
         private fun quietness(levels: DoubleArray): Double {
             if (levels.isEmpty()) return 0.0
             return levels.sumOf {
                 ((Loudness.DEFAULT_TARGET_DBFS_RMS - it) / QUIET_RANGE_DB).coerceIn(0.0, 1.0)
             } / levels.size
+        }
+
+        private fun audibleShare(levels: DoubleArray): Double {
+            val halves = levels.toList().chunked(max(1, (levels.size + 1) / 2))
+            return halves.minOfOrNull { half ->
+                half.count { it >= SegmentAnalysis.SILENCE_THRESHOLD_DBFS }.toDouble() / half.size
+            } ?: 0.0
         }
 
         /**

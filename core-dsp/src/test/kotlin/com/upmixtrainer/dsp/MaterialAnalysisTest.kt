@@ -138,6 +138,26 @@ class MaterialAnalysisTest {
     }
 
     @Test
+    fun `a noise exercise does not start in the silence around a song`() {
+        // Silence before and after the song, in seconds.
+        for ((before, after) in listOf(2.0 to 0.0, 3.8 to 0.0, 5.0 to 5.0)) {
+            val samples = concat(
+                silence((before * sampleRate).toInt()),
+                dense(40),
+                silence((after * sampleRate).toInt()),
+            )
+            val analysis = MaterialAnalysis.analyse(samples, sampleRate)
+            for (start in analysis.bestStarts(MaterialPreference.QUIET_MOMENTS)) {
+                val silent = (start until start + analysis.segmentFrames).count { samples[it * 2] == 0f }
+                assertTrue(
+                    "with $before s before and $after s after, start $start is silent for $silent frames",
+                    silent < analysis.segmentFrames / 2,
+                )
+            }
+        }
+    }
+
+    @Test
     fun `silence scores zero for every exercise`() {
         val silent = MaterialAnalysis.analyse(silence(sampleRate * 4), sampleRate).segments.single()
         for (preference in MaterialPreference.entries) {

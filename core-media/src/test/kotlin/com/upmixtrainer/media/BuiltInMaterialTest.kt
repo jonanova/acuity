@@ -236,6 +236,18 @@ class BuiltInMaterialTest {
     }
 
     @Test
+    fun `noise questions keep the passages with pauses in speech and in voice with guitar`() = runBlocking {
+        for (id in listOf(BuiltInSignalProvider.SPEECH, BuiltInSignalProvider.VOICE_AND_GUITAR)) {
+            val material = provider.load(BuiltInSignalProvider.SIGNALS.first { it.externalId == id }, sampleRate)
+            val segments = material.analysis!!.segments
+            val starts = material.analysis!!.bestStarts(MaterialPreference.QUIET_MOMENTS)
+            val chosen = segments.filter { it.startFrame in starts }.map { it.quietness }
+            val average = segments.map { it.quietness }.average()
+            assertTrue("$id: $chosen, average $average", chosen.all { it > average })
+        }
+    }
+
+    @Test
     fun `every recording is credited and licensed for redistribution`() {
         val allowed = setOf("CC0 1.0", "Public domain", "CC BY 4.0")
         for (recording in RECORDINGS) {
