@@ -410,8 +410,7 @@ private fun MusicPage(
         Spacer(Modifier.height(14.dp))
         InfoNote(
             "With no tracks loaded, training falls back to the built-in set: speech, voice " +
-                "and guitar, a funk groove, two bands, an electronic track, a dense mix and " +
-                "pink noise.",
+                "and guitar, a funk groove, two bands, an electronic track and a dense mix.",
         )
     }
 }

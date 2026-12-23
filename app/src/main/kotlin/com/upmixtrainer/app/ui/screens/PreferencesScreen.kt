@@ -91,8 +91,8 @@ fun PreferencesScreen(
             item {
                 InfoNote(
                     "No tracks loaded. Training falls back to the built-in set: speech, " +
-                        "voice and guitar, a funk groove, two bands, an electronic track, " +
-                        "a dense mix and pink noise.",
+                        "voice and guitar, a funk groove, two bands, an electronic track " +
+                        "and a dense mix.",
                 )
             }
         } else {

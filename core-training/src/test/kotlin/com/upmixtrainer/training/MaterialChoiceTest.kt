@@ -11,6 +11,7 @@ import com.upmixtrainer.media.MaterialMetadata
 import com.upmixtrainer.media.MaterialPool
 import com.upmixtrainer.media.MaterialReference
 import com.upmixtrainer.media.ProgramMaterial
+import com.upmixtrainer.media.RECORDINGS
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -57,11 +58,11 @@ class MaterialChoiceTest {
 
     @Test
     fun `every exercise that plays a track from the pool says which ones suit it`() {
-        val known = builtIn.map { it.externalId }.toSet()
+        val recordings = RECORDINGS.map { it.externalId }.toSet()
         for (exercise in drawing) {
             val tracks = MaterialChoice.builtInFor(exercise.id)
             assertTrue("${exercise.id} has no entry in MaterialChoice", !tracks.isNullOrEmpty())
-            assertEquals("${exercise.id} names unknown tracks", emptySet<String>(), tracks!! - known)
+            assertEquals("${exercise.id} names other tracks", emptySet<String>(), tracks!! - recordings)
         }
         for (exercise in CategoryRegistry.availableExercises - drawing.toSet()) {
             assertNull("${exercise.id} brings its own material", MaterialChoice.builtInFor(exercise.id))

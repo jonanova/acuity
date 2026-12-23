@@ -601,7 +601,7 @@ class DesktopTrainerModel(
         // With no files loaded, train on the built-in set rather than
         // refusing to start. It is a worse diet than real music, but a trainer
         // that does nothing until you find files is worse still.
-        val pool = current.tracks.ifEmpty { BuiltInSignalProvider.FALLBACK_POOL }
+        val pool = current.tracks.ifEmpty { BuiltInSignalProvider.SIGNALS }
         _state.update { it.copy(usingFallbackMaterial = current.tracks.isEmpty()) }
 
         // A check signal left running would be the source for the first

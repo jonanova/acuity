@@ -144,8 +144,7 @@ a gap between questions.
 ### Recordings
 
 The built-in set is seven short excerpts of real recordings (speech, voice and
-guitar, a funk groove, two bands, an electronic track and a dense mix), plus pink
-noise that the app generates.
+guitar, a funk groove, two bands, an electronic track and a dense mix).
 
 | Title | Artist | Licence | Source |
 | --- | --- | --- | --- |

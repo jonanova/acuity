@@ -15,25 +15,15 @@ import java.io.File
  */
 class BuiltInMaterialTest {
 
-    private val provider = BuiltInSignalProvider(durationSeconds = 6)
+    private val provider = BuiltInSignalProvider()
     private val sampleRate = 48_000
 
     @Test
-    fun `the fallback pool is the seven recordings and stereo pink noise`() {
-        val pool = BuiltInSignalProvider.FALLBACK_POOL.map { it.externalId }
+    fun `the built-in set is the seven recordings and nothing else`() {
         val recordings =
             listOf("groove", "voice-guitar", "speech", "full-band", "full-band-2", "electronic", "dense-mix")
         assertEquals(recordings, RECORDINGS.map { it.externalId })
-        assertEquals(recordings + BuiltInSignalProvider.PINK_NOISE_STEREO, pool)
-    }
-
-    @Test
-    fun `the library ends with both kinds of pink noise`() {
-        assertEquals(
-            RECORDINGS.map { it.externalId } +
-                listOf(BuiltInSignalProvider.PINK_NOISE_STEREO, BuiltInSignalProvider.PINK_NOISE_MONO),
-            BuiltInSignalProvider.SIGNALS.map { it.externalId },
-        )
+        assertEquals(recordings, BuiltInSignalProvider.SIGNALS.map { it.externalId })
     }
 
     @Test
@@ -134,7 +124,6 @@ class BuiltInMaterialTest {
             MaterialKind.ELECTRONIC,
             MaterialKind.DENSE_MIX,
             MaterialKind.SPEECH,
-            MaterialKind.PINK_NOISE,
         )) {
             assertTrue("missing $required", kinds.contains(required))
         }
@@ -255,18 +244,6 @@ class BuiltInMaterialTest {
             assertTrue("${recording.title} has no source", recording.sourceUrl.startsWith("https://"))
             assertTrue("${recording.title} has no licence link", recording.licenceUrl.startsWith("https://"))
             assertTrue("${recording.title}: ${recording.licence}", recording.licence in allowed)
-        }
-    }
-
-    @Test
-    fun `every generated item is free of third-party rights`() = runBlocking {
-        val recorded = RECORDINGS.map { it.externalId }.toSet()
-        for (reference in provider.list().filter { it.externalId !in recorded }) {
-            val licence = provider.load(reference, sampleRate).metadata.licence
-            assertTrue(
-                "${reference.title} should be free of third-party rights",
-                licence.contains("no third-party rights"),
-            )
         }
     }
 }

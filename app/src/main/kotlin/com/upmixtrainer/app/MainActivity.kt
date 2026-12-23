@@ -197,7 +197,7 @@ class MainActivity : ComponentActivity() {
                             model = appModel,
                             onStart = {
                                 val pool = availableTracks.ifEmpty {
-                                    BuiltInSignalProvider.FALLBACK_POOL
+                                    BuiltInSignalProvider.SIGNALS
                                 }
                                 val categories = state.activeCategories
                                 val plan = if (categories.size == 1) {

@@ -6,8 +6,6 @@ import com.upmixtrainer.media.BuiltInSignalProvider.Companion.ELECTRONIC
 import com.upmixtrainer.media.BuiltInSignalProvider.Companion.FULL_BAND
 import com.upmixtrainer.media.BuiltInSignalProvider.Companion.FULL_BAND_2
 import com.upmixtrainer.media.BuiltInSignalProvider.Companion.GROOVE
-import com.upmixtrainer.media.BuiltInSignalProvider.Companion.PINK_NOISE_MONO
-import com.upmixtrainer.media.BuiltInSignalProvider.Companion.PINK_NOISE_STEREO
 import com.upmixtrainer.media.BuiltInSignalProvider.Companion.SPEECH
 import com.upmixtrainer.media.BuiltInSignalProvider.Companion.VOICE_AND_GUITAR
 import com.upmixtrainer.media.MaterialReference
@@ -21,19 +19,18 @@ import com.upmixtrainer.media.MaterialReference
 object MaterialChoice {
 
     private val music = setOf(GROOVE, VOICE_AND_GUITAR, FULL_BAND, FULL_BAND_2, ELECTRONIC, DENSE_MIX)
-    private val pinkNoise = setOf(PINK_NOISE_STEREO, PINK_NOISE_MONO)
 
     private val tracks: Map<String, Set<String>> = mapOf(
-        "cat01-lowpass" to music - VOICE_AND_GUITAR + pinkNoise,
-        "cat02-highpass" to music - VOICE_AND_GUITAR + pinkNoise,
-        "cat03-band-id" to music + pinkNoise,
-        "cat06-interchannel-level" to music + pinkNoise,
+        "cat01-lowpass" to music - VOICE_AND_GUITAR,
+        "cat02-highpass" to music - VOICE_AND_GUITAR,
+        "cat03-band-id" to music,
+        "cat06-interchannel-level" to music,
         "cat07-interchannel-delay" to setOf(GROOVE, FULL_BAND_2, ELECTRONIC),
-        "cat08-width" to music + PINK_NOISE_STEREO,
+        "cat08-width" to music,
         "cat13-dynamics" to setOf(GROOVE, VOICE_AND_GUITAR, FULL_BAND_2),
-        "attr-bright-dull" to music + pinkNoise,
-        "attr-full-thin" to music + pinkNoise,
-        "attr-coloured" to music + pinkNoise,
+        "attr-bright-dull" to music,
+        "attr-full-thin" to music,
+        "attr-coloured" to music,
         "attr-reverberant" to setOf(SPEECH, GROOVE, ELECTRONIC),
         "attr-noisy" to setOf(SPEECH, VOICE_AND_GUITAR),
         "attr-hum" to setOf(SPEECH, VOICE_AND_GUITAR, GROOVE),
@@ -41,7 +38,7 @@ object MaterialChoice {
         "live-room-modes" to setOf(GROOVE, ELECTRONIC, DENSE_MIX),
         "live-stage-wash" to music,
         "dyn-distortion" to setOf(GROOVE, VOICE_AND_GUITAR, DENSE_MIX),
-        "dyn-level-match" to music + pinkNoise,
+        "dyn-level-match" to music,
     )
 
     /** The built-in tracks for [exerciseId], or null for one that brings its own material. */

@@ -119,9 +119,8 @@ class MaterialUsefulnessTest {
     fun `width changes nothing on a mono track`() {
         val exercise = StereoWidthExercise()
         val changes = excerpts.associate { it.id to change(exercise, exercise.levels.first(), it) }
-        for (id in listOf(BuiltInSignalProvider.SPEECH, BuiltInSignalProvider.PINK_NOISE_MONO)) {
-            assertTrue("$id: ${changes.getValue(id).mean} dB", changes.getValue(id).mean < 0.2)
-        }
+        val speech = changes.getValue(BuiltInSignalProvider.SPEECH)
+        assertTrue("speech: ${speech.mean} dB", speech.mean < 0.2)
         for (id in MaterialChoice.builtInFor(exercise.id)!!) {
             assertTrue("$id: ${changes.getValue(id).mean} dB", changes.getValue(id).mean > 2.0)
         }

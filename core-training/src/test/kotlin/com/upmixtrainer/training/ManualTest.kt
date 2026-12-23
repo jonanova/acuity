@@ -2,6 +2,7 @@ package com.upmixtrainer.training
 
 import com.upmixtrainer.media.RECORDINGS
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -178,6 +179,15 @@ class ManualTest {
         assertTrue(material.contains("width never on a mono one"))
         val mono = RECORDINGS.filter { it.channels == 1 }.map { it.externalId }
         assertTrue(MaterialChoice.builtInFor("cat08-width")!!.none { it in mono })
+    }
+
+    @Test
+    fun `no text promises pink noise in the built-in set`() {
+        val material = Manual.section("material")!!.blocks
+            .filterIsInstance<ManualBlock.Paragraph>()
+            .joinToString(" ") { it.text }
+
+        for (text in listOf(material, AppInfo.MATERIAL_NOTICE)) assertFalse(text, text.contains("pink", true))
     }
 
     @Test
