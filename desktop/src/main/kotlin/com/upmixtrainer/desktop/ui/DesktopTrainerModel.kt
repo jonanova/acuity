@@ -220,6 +220,7 @@ data class DesktopUiState(
     val secondsRemaining: Int? = null,
     val timedOut: Boolean = false,
     val correctAnswerLabel: String? = null,
+    /** What the listener answered; null if that is the correct answer itself. */
     val chosenAnswerLabel: String? = null,
     val nowPlaying: String = "",
     /**
@@ -1182,14 +1183,17 @@ class DesktopTrainerModel(
 
         if (path == ComparisonPath.B) startCountdownIfNeeded()
         engine.selectedPath = path
+        // The howl is stopped on commit, so asking for a side after that is a
+        // request for sound, as it is for the answers.
+        if (sweepable != null && _state.value.revealAnswer) engine.isPaused = false
         _state.update {
-            // Returning to the reference ends whichever audition was playing,
-            // so the indicator never claims to be playing two things at once.
-            if (path == ComparisonPath.A) {
-                it.copy(activePath = path, audition = AuditionTarget.NONE)
-            } else {
-                it.copy(activePath = path)
-            }
+            it.copy(
+                activePath = path,
+                isPaused = engine.isPaused,
+                // Returning to the reference ends whichever audition was playing,
+                // so the indicator never claims to be playing two things at once.
+                audition = if (path == ComparisonPath.A) AuditionTarget.NONE else it.audition,
+            )
         }
     }
 
@@ -1295,8 +1299,16 @@ class DesktopTrainerModel(
                 },
                 trialOutcomes = it.trialOutcomes + wasCorrect,
                 correctAnswerLabel = result.answered.question.correctOption.label,
-                chosenAnswerLabel = result.answered.chosenOption.label,
-                audition = AuditionTarget.NONE,
+                // A right answer is the correct one. A second button for it
+                // would switch between two versions that sound the same.
+                chosenAnswerLabel = result.answered.chosenOption.label.takeUnless { wasCorrect },
+                // B becomes "Correct" at this moment. If it is playing, that
+                // button has to show it, or nothing seems to play at all.
+                audition = if (it.activePath == ComparisonPath.B && !it.isDiscrimination) {
+                    AuditionTarget.CORRECT
+                } else {
+                    AuditionTarget.NONE
+                },
                 correctCount = progress.correct,
                 wrongCount = progress.answered - progress.correct,
                 correctStreak = progress.correctStreak,

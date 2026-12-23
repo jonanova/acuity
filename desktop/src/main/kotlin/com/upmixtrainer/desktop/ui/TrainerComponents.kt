@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -178,7 +179,7 @@ fun ComparisonControl(
     canSwitch: Boolean,
     onSelect: (ComparisonPath) -> Unit,
     modifier: Modifier = Modifier,
-    /** After answering, B splits into the correct answer and the listener's. */
+    /** After answering, B splits into the correct answer and the listener's, if that is another one. */
     revealAnswer: Boolean = false,
     correctAnswerLabel: String? = null,
     chosenAnswerLabel: String? = null,
@@ -215,15 +216,17 @@ fun ComparisonControl(
                     onClick = onAuditionCorrect,
                     modifier = Modifier.weight(1f),
                 )
-                PathButton(
-                    title = "Yours",
-                    subtitle = chosenAnswerLabel ?: "-",
-                    active = audition == AuditionTarget.CHOSEN,
-                    accent = TrainerColours.Wrong,
-                    enabled = enabled && chosenAnswerLabel != null,
-                    onClick = onAuditionChosen,
-                    modifier = Modifier.weight(1f),
-                )
+                if (chosenAnswerLabel != null) {
+                    PathButton(
+                        title = "Yours",
+                        subtitle = chosenAnswerLabel,
+                        active = audition == AuditionTarget.CHOSEN,
+                        accent = TrainerColours.Wrong,
+                        enabled = enabled,
+                        onClick = onAuditionChosen,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             } else {
                 PathButton(
                     title = "B",
@@ -266,6 +269,7 @@ fun ComparisonControl(
     }
 }
 
+/** One version in the row. It fills the row, so that no strip below it ignores a click. */
 @Composable
 private fun PathButton(
     title: String,
@@ -280,7 +284,7 @@ private fun PathButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier
-            .fillMaxWidth()
+            .fillMaxSize()
             .then(
                 if (active) Modifier.border(2.dp, accent, RoundedCornerShape(12.dp)) else Modifier,
             ),
@@ -503,6 +507,7 @@ fun DiscriminationControl(
     }
 }
 
+/** One presentation in the row, which it fills like a [PathButton]. */
 @Composable
 private fun SlotButton(
     title: String,
@@ -516,7 +521,7 @@ private fun SlotButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier
-            .fillMaxWidth()
+            .fillMaxSize()
             .then(
                 if (active) {
                     Modifier.border(2.dp, TrainerColours.Accent, RoundedCornerShape(12.dp))

@@ -51,13 +51,17 @@ class SessionScreenTest : ScreenTest() {
     @Test
     fun `Enter goes to the next question after Correct or Yours was clicked`() {
         start(DYNAMICS)
-        for ((round, label) in listOf("Correct", "Yours").withIndex()) {
+        // "Yours" is there after a wrong answer only.
+        val left = mutableListOf("Correct", "Yours")
+        while (left.isNotEmpty()) {
+            val trial = state.trial
+            assertTrue("$left in $trial trials", trial < 45)
             screen.press(Key.One)
             screen.press(Key.Enter)
-            click(button(label))
+            if (find(left.first()) != null) click(button(left.removeFirst()))
 
             screen.press(Key.Enter)
-            assertWaitingForAnswer(trial = round + 2)
+            assertWaitingForAnswer(trial + 1)
         }
     }
 
