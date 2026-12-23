@@ -1155,6 +1155,8 @@ class DesktopTrainerModel(
 
     fun select(index: Int) {
         if (_state.value.revealAnswer) return
+        // The number keys reach up to nine, whatever the question offers.
+        if (index !in _state.value.optionLabels.indices) return
         _state.update { it.copy(selectedIndex = index) }
     }
 

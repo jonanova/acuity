@@ -162,6 +162,30 @@ class SessionScreenTest {
     }
 
     @Test
+    fun `a digit without an answer changes nothing`() {
+        start(DYNAMICS)
+        assertEquals(2, state.optionLabels.size)
+        screen.press(Key.One)
+        screen.press(Key.Five)
+        assertEquals(0, state.selectedIndex)
+        screen.press(Key.Enter)
+        assertAnsweredOnce(trial = 1)
+
+        screen.press(Key.Enter)
+        screen.press(Key.Five)
+        screen.press(Key.Enter)
+        assertWaitingForAnswer(trial = 2)
+        assertNull(state.selectedIndex)
+
+        // Answered with a control, so there is nothing to select at all.
+        for (exercise in listOf("live-feedback-notch", "live-mix-balance")) {
+            start(exercise)
+            screen.press(Key.One)
+            assertNull(exercise, state.selectedIndex)
+        }
+    }
+
+    @Test
     fun `an exercise without curves uses the full width`() {
         var checked = 0
         for (exercise in CategoryRegistry.availableExercises) {
