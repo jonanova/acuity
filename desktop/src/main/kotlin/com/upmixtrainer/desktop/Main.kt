@@ -77,6 +77,7 @@ fun main() = application {
         icon = trainerIcon(),
         onKeyEvent = { handleShortcut(it, model) },
     ) {
+        LaunchedEffect(window) { keepPictureInPlace(window) }
         MaterialTheme(colorScheme = DarkColours) {
             TrainerApp(
                 model = model,
