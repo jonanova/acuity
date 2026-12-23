@@ -59,9 +59,11 @@ class RenderCore(
     private val processed = AtomicReference<AudioSource?>(null)
     private var effect: StereoEffect = BypassEffect
 
-    /** Effect queued by the UI thread, picked up at the next block boundary. */
-    @Volatile
-    private var pendingEffect: StereoEffect? = null
+    /**
+     * Effect queued by the UI thread, picked up at the next block boundary.
+     * Taken and cleared in one step, so one queued meanwhile is not lost.
+     */
+    private val pendingEffect = AtomicReference<StereoEffect?>(null)
 
     /** B version queued by the UI thread, applied by the same fade as [pendingEffect]. */
     private val pendingProcessed = AtomicReference<AudioSource?>(null)
@@ -134,7 +136,7 @@ class RenderCore(
         this.source = reference
         this.processed.set(processed)
         effect = BypassEffect
-        pendingEffect = null
+        pendingEffect.set(null)
     }
 
     /**
@@ -155,7 +157,7 @@ class RenderCore(
      */
     fun setEffect(next: StereoEffect) {
         if (sampleRate > 0) next.prepare(sampleRate)
-        pendingEffect = next
+        pendingEffect.set(next)
     }
 
     fun clearClipIndicator() {
@@ -245,17 +247,14 @@ class RenderCore(
     private fun advanceSwapPhase() {
         when (swapPhase) {
             SwapPhase.IDLE ->
-                if (pendingEffect != null || pendingProcessed.get() != null) {
+                if (pendingEffect.get() != null || pendingProcessed.get() != null) {
                     swapPhase = SwapPhase.FADING_OUT
                     duckCounter = duckFrames
                 }
 
             SwapPhase.FADING_OUT ->
                 if (duckCounter <= 0) {
-                    pendingEffect?.let {
-                        effect = it
-                        pendingEffect = null
-                    }
+                    pendingEffect.getAndSet(null)?.let { effect = it }
                     // Only while a pair is set: setSource drops B, and a version
                     // queued before that must not reappear.
                     // B is read before the queue is taken and replaced only if
@@ -302,8 +301,12 @@ class RenderCore(
      * Hard safety limiter. It exists to protect the listener's hearing from a
      * runaway effect, not as a sound-design tool, so it is deliberately a brick
      * wall at [CEILING] rather than a look-ahead limiter.
+     *
+     * An effect that fails to produce a number is silent. Passed on, NaN stops
+     * the thread that writes to the sound device, and with it the session.
      */
     private fun limit(value: Double): Float {
+        if (value.isNaN()) return 0f
         if (abs(value) > CEILING) {
             clipped = true
             return (if (value > 0) CEILING else -CEILING).toFloat()
