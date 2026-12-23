@@ -13,6 +13,7 @@ import com.upmixtrainer.media.UnsupportedMaterialException
 import com.upmixtrainer.training.AnswerResult
 import com.upmixtrainer.training.CategoryRegistry
 import com.upmixtrainer.training.Exercise
+import com.upmixtrainer.training.Instructions
 import com.upmixtrainer.training.LevelDefinition
 import com.upmixtrainer.training.Question
 import com.upmixtrainer.training.RenderedComparison
@@ -44,7 +45,7 @@ enum class Audition { CORRECT, YOURS }
 /** Everything the training screen needs to draw itself. */
 data class TrainingUiState(
     val categoryTitle: String = "",
-    val instructionKey: String = "instruction_generic",
+    val instruction: String = "",
     val referenceLabel: String = "A",
     val processedLabel: String = "B",
     /** Whether the reference may not be heard yet, because this level hides it until the answer. */
@@ -72,6 +73,8 @@ data class TrainingUiState(
     val isPlaying: Boolean = false,
     val materialTitle: String = "",
     val warning: String? = null,
+    /** Whether a question is being prepared. The one before stays on the screen meanwhile. */
+    val loading: Boolean = false,
     /** Whether the last question could not be loaded, so the listener has to be able to ask for another. */
     val loadFailed: Boolean = false,
     val summary: SessionSummary? = null,
@@ -202,7 +205,7 @@ class TrainingViewModel(
         val activeController = controller ?: return
         // Two questions prepared at once would show one and score the other.
         if (loading?.isActive == true) return
-        _state.update { it.copy(loadFailed = false) }
+        _state.update { it.copy(loading = true, loadFailed = false) }
 
         loading = viewModelScope.launch {
             try {
@@ -212,7 +215,7 @@ class TrainingViewModel(
                     recordSession(activeController.summaries())
                     // Over: another press must not record it again.
                     controller = null
-                    _state.update { it.copy(summary = activeController.summary()) }
+                    _state.update { it.copy(loading = false, summary = activeController.summary()) }
                     return@launch
                 }
 
@@ -260,7 +263,9 @@ class TrainingViewModel(
 
                 _state.update {
                     it.copy(
+                        loading = false,
                         categoryTitle = presentation.categoryTitle,
+                        instruction = Instructions.of(exercise, presentation.question),
                         referenceLabel = exercise.referenceLabel,
                         processedLabel = exercise.processedLabel,
                         referenceHidden = withheld,
@@ -291,7 +296,9 @@ class TrainingViewModel(
             } catch (e: UnsupportedMaterialException) {
                 // A track that fails after its session has ended is not news.
                 if (controller !== activeController) return@launch
-                _state.update { it.copy(warning = e.userFacingMessage, loadFailed = true) }
+                _state.update {
+                    it.copy(warning = e.userFacingMessage, loading = false, loadFailed = true)
+                }
             }
         }
     }
@@ -458,7 +465,7 @@ class TrainingViewModel(
         // One that ran to its end is saved already, and has no controller.
         controller?.let { recordSession(it.summaries()) }
         controller = null
-        _state.update { it.copy(isPlaying = false, summary = null) }
+        _state.update { it.copy(isPlaying = false, loading = false, summary = null) }
     }
 
     override fun onCleared() {

@@ -21,6 +21,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import java.io.IOException
 import kotlin.math.log10
 import kotlin.math.sqrt
 
@@ -51,6 +52,11 @@ class TestSession private constructor(scope: CoroutineScope) {
     suspend fun start(categoryId: String, level: Int = 1) {
         begin(categoryId, level)
         await { it.trial == 1 }
+    }
+
+    /** Leaves the only track there is unreadable. */
+    fun breakTrack() {
+        tracks.broken = true
     }
 
     /** Selects and confirms answer [index]. */
@@ -129,6 +135,8 @@ private class Tracks : MaterialProvider {
     override val displayName = "Test"
     override val capability = MaterialCapability.FULL_DSP
 
+    var broken = false
+
     val reference = MaterialReference(id, "noise", "Noise")
     val material = ProgramMaterial(
         metadata = MaterialMetadata(
@@ -149,7 +157,8 @@ private class Tracks : MaterialProvider {
     )
 
     override suspend fun list(query: String?) = listOf(reference)
-    override suspend fun load(reference: MaterialReference, targetSampleRate: Int) = material
+    override suspend fun load(reference: MaterialReference, targetSampleRate: Int) =
+        if (broken) throw IOException("gone") else material
 
     private companion object {
         const val RATE = 48_000

@@ -4,20 +4,24 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -30,11 +34,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.upmixtrainer.app.ui.components.ResponsePlot
 import com.upmixtrainer.app.ui.theme.AcuityColours
+import com.upmixtrainer.app.ui.theme.AcuityMetrics
 import com.upmixtrainer.dsp.ComparisonPath
 
 /**
@@ -46,7 +52,8 @@ import com.upmixtrainer.dsp.ComparisonPath
  * level, trial and score.
  *
  * On a phone the same elements stack vertically, with the plot still given the
- * most space, because the plot is where the answer is chosen.
+ * most space, because the plot is where the answer is chosen. What does not fit
+ * scrolls; the verdict and the controls below it always stay in view.
  */
 @Composable
 fun TrainingScreen(
@@ -89,6 +96,13 @@ fun TrainingScreen(
             OutlinedButton(onClick = onFinished) { Text("End session") }
         }
 
+        val hasQuestion = state.trial > 0
+        if (hasQuestion) {
+            Question(state, viewModel::select, Modifier.weight(1f, fill = false))
+        } else if (state.loading) {
+            LoadingSign("Loading the first question\u2026")
+        }
+
         state.warning?.let { warning ->
             Card(
                 colors = CardDefaults.cardColors(
@@ -102,36 +116,6 @@ fun TrainingScreen(
                 }
             }
         }
-
-        Text(
-            text = state.materialTitle,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
-        if (state.curves.isNotEmpty()) {
-            ResponsePlot(
-                curves = state.curves,
-                selectedIndex = state.selectedIndex,
-                correctIndex = state.correctIndex,
-                revealAnswer = state.revealAnswer,
-                onSelect = viewModel::select,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-
-        // The option grid is always present, even when a plot is shown: the plot
-        // is the fast path for people who think in curves, the grid is the
-        // accessible path and the only path for non-spectral categories.
-        AnswerGrid(
-            labels = state.optionLabels,
-            badges = state.optionBadges,
-            selectedIndex = state.selectedIndex,
-            correctIndex = state.correctIndex,
-            revealAnswer = state.revealAnswer,
-            onSelect = viewModel::select,
-            modifier = Modifier.weight(1f, fill = false),
-        )
 
         state.feedback?.let { feedback ->
             Text(
@@ -149,24 +133,84 @@ fun TrainingScreen(
             )
         }
 
-        ComparisonControls(state, viewModel)
+        if (hasQuestion) ComparisonControls(state, viewModel)
 
         // A question that failed to load cannot be answered, only skipped.
         val canContinue = state.revealAnswer || state.loadFailed
-        Button(
-            onClick = if (canContinue) viewModel::nextQuestion else viewModel::submit,
-            enabled = canContinue || state.selectedIndex != null,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(if (canContinue) "Next" else "Done")
+        if (hasQuestion && state.loading) {
+            LoadingSign("Loading the next question\u2026")
+        } else if (hasQuestion || canContinue) {
+            Button(
+                onClick = if (canContinue) viewModel::nextQuestion else viewModel::submit,
+                enabled = canContinue || state.selectedIndex != null,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(if (canContinue) "Next" else "Done")
+            }
         }
 
-        StatusStrip(
-            level = state.level,
-            trial = state.trial,
-            totalTrials = state.totalTrials,
-            scorePercent = state.scorePercent,
+        if (hasQuestion) {
+            StatusStrip(
+                level = state.level,
+                trial = state.trial,
+                totalTrials = state.totalTrials,
+                scorePercent = state.scorePercent,
+            )
+        }
+    }
+}
+
+/** What is asked, and the answers to choose from. */
+@Composable
+private fun Question(state: TrainingUiState, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val scroll = rememberScrollState()
+    LaunchedEffect(state.trial) { scroll.scrollTo(0) }
+    Column(
+        modifier.verticalScroll(scroll),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(state.instruction, style = MaterialTheme.typography.bodyMedium)
+        Text(
+            text = state.materialTitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+
+        if (state.curves.isNotEmpty()) {
+            ResponsePlot(
+                curves = state.curves,
+                selectedIndex = state.selectedIndex,
+                correctIndex = state.correctIndex,
+                revealAnswer = state.revealAnswer,
+                onSelect = onSelect,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        // The option grid is always present, even when a plot is shown: the plot
+        // is the fast path for people who think in curves, the grid is the
+        // accessible path and the only path for non-spectral categories.
+        AnswerGrid(
+            labels = state.optionLabels,
+            badges = state.optionBadges,
+            selectedIndex = state.selectedIndex,
+            correctIndex = state.correctIndex,
+            revealAnswer = state.revealAnswer,
+            onSelect = onSelect,
+        )
+    }
+}
+
+/** As high as the main button, whose place it takes. */
+@Composable
+private fun LoadingSign(text: String) {
+    Row(
+        Modifier.fillMaxWidth().height(AcuityMetrics.TouchTarget),
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+        Text(text, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -180,53 +224,81 @@ private fun AnswerGrid(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 120.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        items(count = labels.size) { index ->
-            val fill = when {
-                revealAnswer && index == correctIndex -> AcuityColours.Correct
-                revealAnswer && index == selectedIndex -> AcuityColours.Wrong
-                index == selectedIndex -> AcuityColours.Accent
-                else -> null
-            }
-            val container = fill ?: MaterialTheme.colorScheme.surfaceVariant
-            val content = if (fill != null) AcuityColours.OnAccent else MaterialTheme.colorScheme.onSurfaceVariant
-
-            Button(
-                onClick = { onSelect(index) },
-                enabled = !revealAnswer,
-                // Disabled is when the colours matter most: they are the verdict.
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = container,
-                    contentColor = content,
-                    disabledContainerColor = container,
-                    disabledContentColor = content,
-                ),
-            ) {
-                badges.getOrNull(index)?.takeIf { it.isNotEmpty() }?.let { badge ->
-                    Box(
-                        modifier = Modifier
-                            .size(22.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.4f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(badge, fontSize = 11.sp)
+    val gap = 8.dp
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val columns = ((maxWidth + gap) / (130.dp + gap)).toInt().coerceAtLeast(1)
+        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+            for (row in labels.indices.chunked(columns)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    for (index in row) {
+                        AnswerButton(
+                            label = labels[index],
+                            badge = badges.getOrNull(index).orEmpty(),
+                            fill = when {
+                                revealAnswer && index == correctIndex -> AcuityColours.Correct
+                                revealAnswer && index == selectedIndex -> AcuityColours.Wrong
+                                index == selectedIndex -> AcuityColours.Accent
+                                else -> null
+                            },
+                            enabled = !revealAnswer,
+                            onClick = { onSelect(index) },
+                            modifier = Modifier.weight(1f),
+                        )
                     }
+                    // A last row that is not full keeps the width of the others.
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
-                Text(
-                    text = labels[index],
-                    modifier = Modifier.padding(start = 6.dp),
-                    fontSize = 13.sp,
-                )
             }
         }
     }
 }
+
+@Composable
+private fun AnswerButton(
+    label: String,
+    badge: String,
+    /** The colour of a choice or a verdict; null for an answer without either. */
+    fill: Color?,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val container = fill ?: MaterialTheme.colorScheme.surfaceVariant
+    val content = if (fill != null) AcuityColours.OnAccent else MaterialTheme.colorScheme.onSurfaceVariant
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier,
+        contentPadding = NarrowPadding,
+        // Disabled is when the colours matter most: they are the verdict.
+        colors = ButtonDefaults.buttonColors(
+            containerColor = container,
+            contentColor = content,
+            disabledContainerColor = container,
+            disabledContentColor = content,
+        ),
+    ) {
+        if (badge.isNotEmpty()) {
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.background.copy(alpha = 0.4f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(badge, fontSize = 11.sp)
+            }
+        }
+        Text(
+            text = label,
+            modifier = Modifier.padding(start = 6.dp),
+            fontSize = 13.sp,
+        )
+    }
+}
+
+/** For buttons that share a row: Material's own 24 dp leave no room for a word. */
+private val NarrowPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
 
 /**
  * The versions to compare.
@@ -300,6 +372,7 @@ private fun ComparisonButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier,
+        contentPadding = NarrowPadding,
         colors = if (active) {
             ButtonDefaults.buttonColors(containerColor = colour, contentColor = AcuityColours.OnAccent)
         } else {
@@ -309,7 +382,7 @@ private fun ComparisonButton(
             )
         },
     ) {
-        Text(label)
+        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
