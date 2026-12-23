@@ -242,9 +242,14 @@ data class DesktopUiState(
     /** Manual section to open when the manual is shown. */
     val helpSectionId: String? = null,
     val busy: Boolean = false,
+    /** True when the last question asked for could not be loaded; [message] says why. */
+    val loadFailed: Boolean = false,
 ) {
     /** Always startable: with no files the built-in set is used. */
     val canStart: Boolean get() = !busy
+
+    /** Nothing left to answer on the screen: the next step is a question, new or tried again. */
+    val canContinue: Boolean get() = revealAnswer || loadFailed
 
     /**
      * Whether a different take can be asked for.
@@ -253,7 +258,7 @@ data class DesktopUiState(
      * library, so there is nothing to swap there.
      */
     val canChangeTake: Boolean
-        get() = inSession && !revealAnswer && !busy && faderNames.isEmpty() && !generatedMix
+        get() = inSession && !canContinue && !busy && faderNames.isEmpty() && !generatedMix
 
     /** Whether there is enough recorded history to point at a weakness. */
     val hasWeakSpots: Boolean
@@ -284,6 +289,9 @@ class DesktopTrainerModel(
     private var controller: TrainingSessionController? = null
     private var currentQuestion: Question? = null
     private var currentLevel: LevelDefinition? = null
+
+    /** Category of the question on the screen. The controller's own may be one question ahead. */
+    private var currentExercise: Exercise? = null
 
     /** The next question being prepared; rendering a mix check takes about a second. */
     private var loading: Job? = null
@@ -396,8 +404,7 @@ class DesktopTrainerModel(
      * the thing in front of them, not a contents page.
      */
     fun openHelpForCurrentCategory() {
-        val sectionId = controller?.currentCategoryId
-            ?.let { Manual.forCategory(it)?.id }
+        val sectionId = currentExercise?.let { Manual.forCategory(it.id)?.id }
         openHelp(sectionId)
     }
 
@@ -627,6 +634,7 @@ class DesktopTrainerModel(
         // The last session may have ended on an open question. Until the first
         // new one arrives there is nothing to show, choose or answer.
         currentQuestion = null
+        currentExercise = null
         _state.update {
             it.copy(
                 revealAnswer = false,
@@ -663,6 +671,25 @@ class DesktopTrainerModel(
     }
 
     /**
+     * Makes sure the output runs at [sampleRate].
+     *
+     * Changing the rate closes the output first. If it cannot be opened at the
+     * new one it goes back to the old, so the question on the screen can still
+     * be heard.
+     */
+    private fun openOutput(sampleRate: Int) {
+        if (engine.isRunning && engine.sampleRate == sampleRate) return
+        val previous = engine.sampleRate.takeIf { engine.isRunning }
+        try {
+            engine.start(sampleRate)
+        } catch (e: AudioOutputUnavailableException) {
+            if (previous != null) runCatching { engine.start(previous) }
+            throw e
+        }
+        engine.outputTrimDb = _state.value.outputTrimDb
+    }
+
+    /**
      * Points the engine at [material] and applies [effect].
      *
      * Files keep their own sample rate — the provider deliberately does not
@@ -676,10 +703,7 @@ class DesktopTrainerModel(
      * because having two copies of this rule is what allowed them to disagree.
      */
     private fun retargetEngine(material: ProgramMaterial, effect: StereoEffect) {
-        if (!engine.isRunning || engine.sampleRate != material.metadata.sampleRate) {
-            engine.start(material.metadata.sampleRate)
-            engine.outputTrimDb = _state.value.outputTrimDb
-        }
+        openOutput(material.metadata.sampleRate)
         engine.setSource(material.loop)
         // Effects hold coefficients designed for one rate, so this has to
         // happen after any restart, not before.
@@ -747,7 +771,7 @@ class DesktopTrainerModel(
         val activeController = controller ?: return
         // Two questions prepared at once would show one and score the other.
         if (loading?.isActive == true) return
-        _state.update { it.copy(busy = true) }
+        _state.update { it.copy(busy = true, loadFailed = false, message = null) }
 
         loading = scope.launch {
             try {
@@ -782,38 +806,43 @@ class DesktopTrainerModel(
                     return@launch
                 }
 
-                currentQuestion = presentation.question
-                currentLevel = presentation.level
-                questionShownAt = System.currentTimeMillis()
-                stopCountdown()
-
                 val material = presentation.material
                 val exerciseForAudio = presentation.exercise
                 val question = presentation.question
 
+                // Whatever can wait or fail comes first. Until the new question
+                // is certain to play, the old one stays, replays included.
+                //
+                // Channels are rendered once and mixed live, so moving a fader
+                // is heard immediately. The rendering itself synthesises eight
+                // seconds across every channel, which is far too much to do on
+                // the UI thread.
+                val setup = if (exerciseForAudio is MixBalanceExercise) {
+                    withContext(Dispatchers.Default) {
+                        exerciseForAudio.buildSetup(
+                            presentation.level,
+                            kotlin.random.Random.Default,
+                            material.metadata.sampleRate,
+                        )
+                    }
+                } else {
+                    null
+                }
+                openOutput(material.metadata.sampleRate)
+
+                currentQuestion = question
+                currentLevel = presentation.level
+                currentExercise = exerciseForAudio
+                questionShownAt = System.currentTimeMillis()
+                stopCountdown()
+
                 sweepable = null
-                mixSetup = null
+                mixSetup = setup
                 val rendered = presentation.comparison
                 comparison = rendered
                 val withheld = rendered?.referenceWithheld == true
                 val startPath = if (withheld) ComparisonPath.B else ComparisonPath.A
-                if (exerciseForAudio is MixBalanceExercise) {
-                    if (!engine.isRunning || engine.sampleRate != material.metadata.sampleRate) {
-                        engine.start(material.metadata.sampleRate)
-                        engine.outputTrimDb = _state.value.outputTrimDb
-                    }
-                    // Channels are rendered once and mixed live, so moving a
-                    // fader is heard immediately. The rendering itself
-                    // synthesises eight seconds across every channel, which is
-                    // far too much to do on the UI thread.
-                    val setup = withContext(Dispatchers.Default) {
-                        exerciseForAudio.buildSetup(
-                            presentation.level,
-                            kotlin.random.Random.Default,
-                            engine.sampleRate,
-                        )
-                    }
-                    mixSetup = setup
+                if (setup != null) {
                     setup.source.seekRandom()
                     engine.renderCore.setSource(setup.source)
                     engine.setEffect(com.upmixtrainer.dsp.BypassEffect)
@@ -914,11 +943,16 @@ class DesktopTrainerModel(
                 }
 
             } catch (e: UnsupportedMaterialException) {
-                _state.update { it.copy(message = e.userFacingMessage, busy = false) }
+                _state.update { it.copy(message = e.userFacingMessage, busy = false, loadFailed = true) }
             } catch (e: AudioOutputUnavailableException) {
-                _state.update { it.copy(message = e.message, busy = false) }
+                _state.update { it.copy(message = e.message, busy = false, loadFailed = true) }
             }
         }
+    }
+
+    /** Enter and the main button: answers the question, or moves on when there is none to answer. */
+    fun confirmOrContinue() {
+        if (_state.value.canContinue) nextQuestion() else submit()
     }
 
     /**
@@ -1439,6 +1473,7 @@ class DesktopTrainerModel(
     private fun audition(value: Double, target: AuditionTarget) {
         val activeController = controller ?: return
         val level = currentLevel ?: return
+        val exercise = currentExercise ?: return
         val question = currentQuestion
 
         // Mix balance compares two fader settings on one set of channels, so
@@ -1482,7 +1517,6 @@ class DesktopTrainerModel(
         // was really there, and the difference between the two is the lesson.
         // Notching their guess while the system rings somewhere else only
         // demonstrates that the notch missed, which the score already said.
-        val exercise = activeController.currentExercise
         if (exercise is FeedbackNotchExercise && question?.isMatch == true) {
             engine.setEffect(exercise.createRingAt(value, level))
             // The howl is stopped on commit, so asking to hear one is a
@@ -1500,7 +1534,7 @@ class DesktopTrainerModel(
         }
 
         val correct = question?.correctValue ?: value
-        engine.setEffect(activeController.auditionEffectFor(value, correct, level))
+        engine.setEffect(activeController.auditionEffectFor(value, correct, level, exercise))
         engine.selectedPath = ComparisonPath.B
         _state.update { it.copy(activePath = ComparisonPath.B, audition = target) }
     }

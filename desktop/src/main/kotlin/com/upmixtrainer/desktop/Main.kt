@@ -96,8 +96,7 @@ fun main() = application {
                 }
 
                 Key.Enter, Key.NumPadEnter -> {
-                    val state = model.state.value
-                    if (state.revealAnswer) model.nextQuestion() else model.submit()
+                    model.confirmOrContinue()
                     true
                 }
 

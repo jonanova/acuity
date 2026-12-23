@@ -1,0 +1,114 @@
+package com.upmixtrainer.desktop
+
+import com.upmixtrainer.desktop.audio.PcmEncoder
+import java.lang.reflect.Proxy
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.LockSupport
+import javax.sound.sampled.AudioFormat
+import javax.sound.sampled.AudioSystem
+import javax.sound.sampled.DataLine
+import javax.sound.sampled.Line
+import javax.sound.sampled.LineUnavailableException
+import javax.sound.sampled.Mixer
+import javax.sound.sampled.SourceDataLine
+import javax.sound.sampled.spi.MixerProvider
+import kotlin.math.sqrt
+
+/**
+ * A sound card that plays nothing, so that tests can run the real engine.
+ *
+ * Registered in `META-INF/services`. Call [use] before anything starts an
+ * engine: it makes this the default output and checks that it really is.
+ */
+class SilentDevice : MixerProvider() {
+
+    private object Info : Mixer.Info("Silent", "test", "test", "1")
+
+    override fun getMixerInfo(): Array<Mixer.Info> = arrayOf(Info)
+
+    override fun getMixer(info: Mixer.Info?): Mixer {
+        require(info == null || info === Info)
+        return fake("SilentMixer") { method, arguments ->
+            when (method) {
+                "getMixerInfo" -> Info
+                "isLineSupported" -> (arguments[0] as Line.Info).lineClass == SourceDataLine::class.java
+                "getLine" -> line()
+                "getSourceLineInfo", "getTargetLineInfo" -> emptyArray<Line.Info>()
+                else -> null
+            }
+        }
+    }
+
+    companion object {
+        /** Sample rates at which the device cannot be opened. */
+        val refusedRates: MutableSet<Int> = ConcurrentHashMap.newKeySet()
+
+        private val blockLevels = LinkedBlockingQueue<Double>(1_000)
+
+        fun use() {
+            refusedRates.clear()
+            System.setProperty(SourceDataLine::class.java.name, SilentDevice::class.java.name)
+            val format = AudioFormat(48_000f, 24, 2, true, false)
+            val line = AudioSystem.getLine(DataLine.Info(SourceDataLine::class.java, format))
+            check(line.toString() == "SilentLine") { "refusing to open a real device: $line" }
+        }
+
+        /**
+         * RMS level of what is playing now. The first blocks are skipped, because
+         * a change made just before is still fading in. The median of the rest
+         * ignores the few blocks in which the material fades over its loop point.
+         */
+        fun level(): Double {
+            blockLevels.clear()
+            val levels = List(25) {
+                checkNotNull(blockLevels.poll(5, TimeUnit.SECONDS)) { "nothing is playing" }
+            }
+            return levels.drop(10).sorted()[7]
+        }
+
+        private fun line(): SourceDataLine {
+            var bits = 0
+            return fake("SilentLine") { method, arguments ->
+                when (method) {
+                    "open" -> {
+                        val format = arguments[0] as AudioFormat
+                        if (format.sampleRate.toInt() in refusedRates) throw LineUnavailableException("refused")
+                        bits = format.sampleSizeInBits
+                        null
+                    }
+
+                    "write" -> {
+                        blockLevels.offer(rms(arguments[0] as ByteArray, bits))
+                        // A real line paces the render thread; this one only keeps it from spinning.
+                        LockSupport.parkNanos(100_000)
+                        arguments[2]
+                    }
+
+                    else -> null
+                }
+            }
+        }
+
+        private fun rms(block: ByteArray, bits: Int): Double {
+            val samples = List(block.size / (bits / 8)) { PcmEncoder.decodeSample(block, it, bits) }
+            return sqrt(samples.sumOf { it * it } / samples.size)
+        }
+
+        private inline fun <reified T> fake(
+            name: String,
+            crossinline answer: (method: String, arguments: Array<Any?>) -> Any?,
+        ): T = Proxy.newProxyInstance(
+            SilentDevice::class.java.classLoader,
+            arrayOf(T::class.java),
+        ) { self, method, arguments ->
+            when (method.name) {
+                "toString" -> name
+                "hashCode" -> System.identityHashCode(self)
+                "equals" -> self === arguments[0]
+                else -> answer(method.name, arguments ?: emptyArray())
+            }
+        } as T
+    }
+}

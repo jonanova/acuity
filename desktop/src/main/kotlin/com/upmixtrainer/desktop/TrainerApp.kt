@@ -314,12 +314,13 @@ private fun TrainingScreen(state: DesktopUiState, model: DesktopTrainerModel) {
             }
 
             Button(
-                onClick = if (state.revealAnswer) model::nextQuestion else model::submit,
-                enabled = state.revealAnswer || state.isMatch || state.selectedIndex != null,
+                onClick = model::confirmOrContinue,
+                enabled = state.canContinue || state.isMatch || state.selectedIndex != null,
                 modifier = Modifier.fillMaxWidth().height(50.dp),
             ) {
                 Text(
                     when {
+                        state.loadFailed -> "Try again"
                         state.revealAnswer -> "Next trial"
                         state.faderNames.isNotEmpty() -> "Commit mix"
                         state.isMatch -> "Commit notch"

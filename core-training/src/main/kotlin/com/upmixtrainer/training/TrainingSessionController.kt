@@ -326,20 +326,20 @@ class TrainingSessionController(
      * Both the chosen and the correct value are supplied, because in some
      * categories the answer is a correction and the interesting thing to hear
      * is whether it worked on the actual fault.
+     *
+     * [exercise] is the one of the question on screen, as for [effectFor].
      */
     fun auditionEffectFor(
         chosenValue: Double,
         correctValue: Double,
         level: LevelDefinition,
-    ): StereoEffect {
-        val exercise = currentExercise ?: exercise
-        return exercise.createAuditionEffect(
-            chosenValue,
-            correctValue,
-            level,
-            compensateLevel = config.compensateLevel && exercise.levelCompensationAvailable,
-        )
-    }
+        exercise: Exercise = this.exercise,
+    ): StereoEffect = exercise.createAuditionEffect(
+        chosenValue,
+        correctValue,
+        level,
+        compensateLevel = config.compensateLevel && exercise.levelCompensationAvailable,
+    )
 
     /** One summary per category that was actually trained. */
     fun summaries(): List<SessionSummary> =
