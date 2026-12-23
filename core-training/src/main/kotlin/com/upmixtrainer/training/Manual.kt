@@ -566,7 +566,8 @@ object Manual {
                 "on a console: the kick goes where it belongs first, then every other " +
                 "fader is set against it. After committing you see how far each channel " +
                 "ended from the reference, in decibels relative to that anchor, so " +
-                "\"the hi-hat is 5 dB shy\" is directly actionable.\n\n" +
+                "\"the hi-hat is 5 dB shy\" is directly actionable. If the kick itself is " +
+                "the one that is out, it is named, and measured against the other channels.\n\n" +
                 "Treat the reference as one good balance rather than the only one. " +
                 "Mixing is a judgement, and the tolerance reflects that; what the " +
                 "exercise can tell you reliably is when something is missing.",

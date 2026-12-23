@@ -144,6 +144,71 @@ class MixBalanceSessionTest {
     }
 
     @Test
+    fun `an anchor that is out alone is named, and nothing else is blamed`() {
+        for (level in listOf(balance.levels.first(), balance.levels.last())) {
+            val setup = balance.buildSetup(level, kotlin.random.Random(3), sampleRate)
+            for (error in listOf(-setup.toleranceDb - 1, setup.toleranceDb + 1)) {
+                val offsets = onTheirMarks(setup)
+                offsets[setup.anchorChannel] += error
+
+                assertEquals(setup.anchorChannel, setup.worstChannel(offsets))
+                val shown = setup.deviationsDb(offsets)
+                for (i in shown.indices) {
+                    val expected = if (i == setup.anchorChannel) error else 0.0
+                    assertEquals("level ${level.level}, ${setup.channelNames[i]}", expected, shown[i], 1e-9)
+                }
+                // What counts as right is another matter, and stays as it was.
+                assertEquals(setup.toleranceDb + 1, setup.worstErrorDb(offsets), 1e-9)
+            }
+        }
+    }
+
+    @Test
+    fun `with the anchor and others out, each shows its own error`() {
+        val setup = balance.buildSetup(balance.levels[1], kotlin.random.Random(3), sampleRate)
+        val other = setup.channelNames.indices.first { it != setup.anchorChannel }
+        val offsets = onTheirMarks(setup)
+        offsets[setup.anchorChannel] -= 8.0
+        offsets[other] -= 10.0
+
+        assertEquals(other, setup.worstChannel(offsets))
+        val shown = setup.deviationsDb(offsets)
+        for (i in shown.indices) assertEquals(offsets[i] - setup.globalTrimDb, shown[i], 1e-9)
+    }
+
+    @Test
+    fun `an anchor on its mark is not blamed for the others`() {
+        // The listener has pushed up all the others by the same amount.
+        val setup = balance.buildSetup(balance.levels.first(), kotlin.random.Random(3), sampleRate)
+        val offsets = onTheirMarks(setup)
+        for (i in offsets.indices) if (i != setup.anchorChannel) offsets[i] += 6.0
+
+        assertEquals(setup.relativeToAnchor(offsets), setup.deviationsDb(offsets))
+        assertTrue(setup.worstChannel(offsets) != setup.anchorChannel)
+    }
+
+    @Test
+    fun `the figures never disagree with the verdict`() {
+        val random = kotlin.random.Random(7)
+        for (level in listOf(balance.levels.first(), balance.levels.last())) {
+            val setup = balance.buildSetup(level, random, sampleRate)
+            repeat(20_000) {
+                val spread = random.nextDouble() * 4 * setup.toleranceDb
+                val offsets = setup.channelNames.map { setup.globalTrimDb + (random.nextDouble() - 0.5) * spread }
+                val shown = setup.deviationsDb(offsets)
+                val right = setup.worstErrorDb(offsets) <= setup.toleranceDb
+                assertEquals("$offsets", right, shown.all { kotlin.math.abs(it) <= setup.toleranceDb })
+                assertEquals("$offsets", shown.maxOf { kotlin.math.abs(it) },
+                    kotlin.math.abs(shown[setup.worstChannel(offsets)]), 0.0)
+            }
+        }
+    }
+
+    private val balance = MixBalanceExercise()
+
+    private fun onTheirMarks(setup: MixSetup) = MutableList(setup.channelNames.size) { setup.globalTrimDb }
+
+    @Test
     fun `the reference puts every fader back`() {
         val exercise = MixBalanceExercise()
         val setup = exercise.buildSetup(

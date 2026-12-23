@@ -637,7 +637,8 @@ private fun formatHz(value: Double): String =
  * question to the next.
  *
  * After committing, each channel shows how far it ended from the reference
- * balance, measured in dB against an anchor channel. Absolute level is not
+ * balance, measured in dB against an anchor channel, or against the others if
+ * the anchor is the one that is out. Absolute level is not
  * scored — a mix that is right but louder everywhere is a right mix, and only
  * the relationships between channels are the engineer's work.
  */
@@ -648,7 +649,7 @@ fun FaderBank(
     enabled: Boolean,
     deviationsDb: List<Double>?,
     referencePositions: List<Double>?,
-    anchorChannel: Int,
+    anchorChannel: Int?,
     anchorName: String,
     toleranceDb: Double,
     /** Added to the 2 dp between two rows. */

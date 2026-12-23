@@ -327,6 +327,42 @@ class MixSetup(
         return startingOffsetsDb.indices.map { offsetsDb.getOrElse(it) { 0.0 } - anchor }
     }
 
+    /**
+     * True when the anchor is the channel that is out.
+     *
+     * Every other channel is then out by the same amount against it, although
+     * it sits on its mark. So it is the anchor if most of the others agree on
+     * a level away from it, and are closer to their marks than it is to its own.
+     */
+    fun anchorIsOut(offsetsDb: List<Double>): Boolean {
+        val relative = relativeToAnchor(offsetsDb)
+        val level = levelOfTheOthers(relative)
+        val agreeing = relative.indices.count { it != anchorChannel && abs(relative[it] - level) <= toleranceDb }
+        val anchorFromMark = offsetsDb.getOrElse(anchorChannel) { 0.0 } - globalTrimDb
+        return abs(level) > toleranceDb &&
+            agreeing * 2 > relative.size - 1 &&
+            abs(anchorFromMark) > abs(anchorFromMark + level)
+    }
+
+    /**
+     * How far each channel is out, in dB, as the listener is told.
+     *
+     * Measured against the anchor, or against the others if the anchor is the
+     * one that is out. This only decides which channels are named. Whether the
+     * mix is right is decided by [worstErrorDb].
+     */
+    fun deviationsDb(offsetsDb: List<Double>): List<Double> {
+        val relative = relativeToAnchor(offsetsDb)
+        val level = if (anchorIsOut(offsetsDb)) levelOfTheOthers(relative) else 0.0
+        return relative.map { it - level }
+    }
+
+    /** The median, which is the level they share if more than half of them share one. */
+    private fun levelOfTheOthers(relative: List<Double>): Double {
+        val others = relative.filterIndexed { index, _ -> index != anchorChannel }.sorted()
+        return others.getOrElse(others.size / 2) { 0.0 }
+    }
+
     /** The offsets currently set on the source, which is what gets scored. */
     fun currentOffsetsDb(): List<Double> =
         startingOffsetsDb.indices.map { source.offsetDb(it) }
@@ -365,11 +401,8 @@ class MixSetup(
 
     /** Worst single channel, which is what a listener actually notices. */
     fun worstChannel(offsetsDb: List<Double>): Int {
-        val relative = relativeToAnchor(offsetsDb)
-        return relative.indices
-            .filter { it != anchorChannel }
-            .maxByOrNull { abs(relative[it]) }
-            ?: anchorChannel
+        val deviations = deviationsDb(offsetsDb)
+        return deviations.indices.maxByOrNull { abs(deviations[it]) } ?: anchorChannel
     }
 
     /** Restores every fader, giving the reference balance to compare against. */
