@@ -94,7 +94,8 @@ class BuiltInSignalProviderTest {
     @Test
     fun `filters its list by query`() = runBlocking {
         assertEquals(1, provider.list("decorrelated").size)
-        assertEquals(0, provider.list("guitar").size)
+        assertEquals(1, provider.list("guitar").size)
+        assertEquals(0, provider.list("harpsichord").size)
     }
 
     @Test

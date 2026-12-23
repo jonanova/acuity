@@ -19,16 +19,12 @@ class BuiltInMaterialTest {
     private val sampleRate = 48_000
 
     @Test
-    fun `the fallback pool is the six recordings and stereo pink noise`() {
+    fun `the fallback pool is the seven recordings and stereo pink noise`() {
         val pool = BuiltInSignalProvider.FALLBACK_POOL.map { it.externalId }
-        assertEquals(7, pool.size)
-        assertEquals(7, pool.distinct().size)
-        assertEquals(
-            listOf("solo-instrument", "speech", "choir", "full-band", "full-band-2", "dense-mix"),
-            pool.take(6),
-        )
-        assertEquals(RECORDINGS.map { it.externalId }, pool.take(6))
-        assertEquals(BuiltInSignalProvider.PINK_NOISE_STEREO, pool.last())
+        val recordings =
+            listOf("groove", "voice-guitar", "speech", "full-band", "full-band-2", "electronic", "dense-mix")
+        assertEquals(recordings, RECORDINGS.map { it.externalId })
+        assertEquals(recordings + BuiltInSignalProvider.PINK_NOISE_STEREO, pool)
     }
 
     @Test
@@ -133,12 +129,12 @@ class BuiltInMaterialTest {
     fun `the library covers the material types the specification asks for`() = runBlocking {
         val kinds = provider.list().map { provider.load(it, sampleRate).metadata.kind }.toSet()
         for (required in listOf(
-            MaterialKind.SOLO_INSTRUMENT,
+            MaterialKind.VOICE_AND_GUITAR,
             MaterialKind.FULL_BAND,
+            MaterialKind.ELECTRONIC,
             MaterialKind.DENSE_MIX,
             MaterialKind.SPEECH,
             MaterialKind.PINK_NOISE,
-            MaterialKind.CHOIR,
         )) {
             assertTrue("missing $required", kinds.contains(required))
         }
@@ -179,16 +175,16 @@ class BuiltInMaterialTest {
     }
 
     @Test
-    fun `the dense mix is harder material than the solo instrument`() = runBlocking {
-        val solo = provider.load(
-            BuiltInSignalProvider.SIGNALS.first { it.externalId == BuiltInSignalProvider.SOLO_INSTRUMENT },
+    fun `the dense mix is harder material than voice and guitar`() = runBlocking {
+        val sparse = provider.load(
+            BuiltInSignalProvider.SIGNALS.first { it.externalId == BuiltInSignalProvider.VOICE_AND_GUITAR },
             sampleRate,
         )
         val dense = provider.load(
             BuiltInSignalProvider.SIGNALS.first { it.externalId == BuiltInSignalProvider.DENSE_MIX },
             sampleRate,
         )
-        assertEquals(MaterialDifficulty.EASY, solo.metadata.difficulty)
+        assertEquals(MaterialDifficulty.EASY, sparse.metadata.difficulty)
         assertEquals(MaterialDifficulty.HARD, dense.metadata.difficulty)
     }
 
@@ -241,7 +237,7 @@ class BuiltInMaterialTest {
 
     @Test
     fun `every recording is credited and licensed for redistribution`() {
-        val allowed = setOf("CC0 1.0", "Public domain", "CC BY 3.0", "CC BY 4.0")
+        val allowed = setOf("CC0 1.0", "Public domain", "CC BY 4.0")
         for (recording in RECORDINGS) {
             assertTrue("${recording.title} has no artist", recording.artist.isNotBlank())
             assertTrue("${recording.title} has no source", recording.sourceUrl.startsWith("https://"))

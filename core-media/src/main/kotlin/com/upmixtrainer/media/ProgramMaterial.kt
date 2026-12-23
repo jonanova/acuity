@@ -12,7 +12,7 @@ import com.upmixtrainer.dsp.MaterialAnalysis
 enum class MaterialDifficulty { EASY, MEDIUM, HARD }
 
 /** Broad content class, used to make sure a session varies the material. */
-enum class MaterialKind { PINK_NOISE, SOLO_INSTRUMENT, FULL_BAND, DENSE_MIX, SPEECH, CHOIR, USER_IMPORT }
+enum class MaterialKind { PINK_NOISE, VOICE_AND_GUITAR, FULL_BAND, ELECTRONIC, DENSE_MIX, SPEECH, USER_IMPORT }
 
 /**
  * Metadata for one piece of programme material (FR-20).

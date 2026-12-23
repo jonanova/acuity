@@ -90,8 +90,9 @@ fun PreferencesScreen(
         if (state.ownTracks.isEmpty()) {
             item {
                 InfoNote(
-                    "No tracks loaded. Training falls back to the built-in set: piano, " +
-                        "speech, a choir, two bands, a dense mix and pink noise.",
+                    "No tracks loaded. Training falls back to the built-in set: speech, " +
+                        "voice and guitar, a funk groove, two bands, an electronic track, " +
+                        "a dense mix and pink noise.",
                 )
             }
         } else {

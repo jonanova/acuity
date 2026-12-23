@@ -642,10 +642,10 @@ object Manual {
         title = "Choosing programme material",
         blocks = listOf(
             p(
-                "The app ships with a built-in set - short excerpts of real recordings " +
-                    "(solo piano, speech, a choir, two bands and a dense mix) and pink " +
-                    "noise - so it works immediately. That set is a starting point, not a " +
-                    "destination.",
+                "The app ships with a built-in set - seven short excerpts of real " +
+                    "recordings (speech, voice and guitar, a funk groove, two bands, an " +
+                    "electronic track and a dense mix) and pink noise - so it works " +
+                    "immediately. That set is a starting point, not a destination.",
             ),
             h("Use your own music"),
             p(

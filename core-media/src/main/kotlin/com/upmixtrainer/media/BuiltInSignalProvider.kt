@@ -97,11 +97,12 @@ class BuiltInSignalProvider(
         const val PROVIDER_ID = "builtin"
         const val PINK_NOISE_STEREO = "pink-stereo"
         const val PINK_NOISE_MONO = "pink-mono"
-        const val SOLO_INSTRUMENT = "solo-instrument"
+        const val GROOVE = "groove"
+        const val VOICE_AND_GUITAR = "voice-guitar"
         const val SPEECH = "speech"
-        const val CHOIR = "choir"
         const val FULL_BAND = "full-band"
         const val FULL_BAND_2 = "full-band-2"
+        const val ELECTRONIC = "electronic"
         const val DENSE_MIX = "dense-mix"
 
         private val pinkStereo =

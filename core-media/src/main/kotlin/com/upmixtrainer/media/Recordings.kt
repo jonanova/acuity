@@ -23,7 +23,6 @@ data class Recording(
 
 private const val CC0 = "https://creativecommons.org/publicdomain/zero/1.0/"
 private const val PUBLIC_DOMAIN = "https://creativecommons.org/publicdomain/mark/1.0/"
-private const val CC_BY_3 = "https://creativecommons.org/licenses/by/3.0/"
 private const val CC_BY_4 = "https://creativecommons.org/licenses/by/4.0/"
 private const val FMA = "https://freemusicarchive.org/music"
 
@@ -33,18 +32,31 @@ private const val FMA = "https://freemusicarchive.org/music"
  */
 val RECORDINGS: List<Recording> = listOf(
     Recording(
-        externalId = BuiltInSignalProvider.SOLO_INSTRUMENT,
-        file = "goldberg-variation-1.wav",
+        externalId = BuiltInSignalProvider.GROOVE,
+        file = "fender-funk.wav",
         channels = 2,
-        durationMs = 28_610,
-        title = "Piano: Goldberg Variation 1 (Bach)",
-        artist = "Kimiko Ishizaka",
-        kind = MaterialKind.SOLO_INSTRUMENT,
+        durationMs = 19_440,
+        title = "Groove: Fender Funk",
+        artist = "Mr Smith",
+        kind = MaterialKind.FULL_BAND,
         difficulty = MaterialDifficulty.EASY,
-        licence = "CC0 1.0",
-        licenceUrl = CC0,
-        sourceUrl = "$FMA/Kimiko_Ishizaka/The_Open_Goldberg_Variations/" +
-            "KIMIKO_ISHIZAKA_-_Goldberg_Variations_BWV_988_-_02_-_Variatio_1_a_1_Clav__44k-24b/",
+        licence = "CC BY 4.0",
+        licenceUrl = CC_BY_4,
+        sourceUrl = "$FMA/mr-smith/fever-dreams-1/fender-funk/",
+    ),
+    Recording(
+        externalId = BuiltInSignalProvider.VOICE_AND_GUITAR,
+        file = "aimless.wav",
+        channels = 2,
+        durationMs = 18_880,
+        title = "Voice and guitar: Aimless",
+        artist = "Josh Woodward",
+        kind = MaterialKind.VOICE_AND_GUITAR,
+        difficulty = MaterialDifficulty.EASY,
+        licence = "CC BY 4.0",
+        licenceUrl = CC_BY_4,
+        sourceUrl = "$FMA/Josh_Woodward/Addressed_to_the_Stars_1995/" +
+            "JoshWoodward-AttS-11-Aimless_1497/",
     ),
     Recording(
         externalId = BuiltInSignalProvider.SPEECH,
@@ -58,20 +70,6 @@ val RECORDINGS: List<Recording> = listOf(
         licence = "Public domain",
         licenceUrl = PUBLIC_DOMAIN,
         sourceUrl = "https://archive.org/details/psalms_selections_librivox",
-    ),
-    Recording(
-        externalId = BuiltInSignalProvider.CHOIR,
-        file = "agnus-dei-ii.wav",
-        channels = 2,
-        durationMs = 25_850,
-        title = "Choir: Agnus Dei II (Animuccia)",
-        artist = "The Tudor Consort",
-        kind = MaterialKind.CHOIR,
-        difficulty = MaterialDifficulty.MEDIUM,
-        licence = "CC BY 3.0",
-        licenceUrl = CC_BY_3,
-        sourceUrl = "$FMA/The_Tudor_Consort/Giovanni_Animuccia_Missa_Victimae_Paschali_Laudes/" +
-            "20_Agnus_Dei_II/",
     ),
     Recording(
         externalId = BuiltInSignalProvider.FULL_BAND,
@@ -88,16 +86,29 @@ val RECORDINGS: List<Recording> = listOf(
     ),
     Recording(
         externalId = BuiltInSignalProvider.FULL_BAND_2,
-        file = "in-your-hands.wav",
+        file = "love-and-grace.wav",
         channels = 2,
-        durationMs = 24_020,
-        title = "Band: In Your Hands",
-        artist = "Lee Wastler",
+        durationMs = 20_050,
+        title = "Band: Love and Grace",
+        artist = "PlayingOutside",
         kind = MaterialKind.FULL_BAND,
         difficulty = MaterialDifficulty.MEDIUM,
         licence = "CC BY 4.0",
         licenceUrl = CC_BY_4,
-        sourceUrl = "$FMA/lee-wastler/come-to-jesus/in-your-hands/",
+        sourceUrl = "$FMA/playingoutside/i-will-rise/love-and-grace/",
+    ),
+    Recording(
+        externalId = BuiltInSignalProvider.ELECTRONIC,
+        file = "macht-hoch-die-tur.wav",
+        channels = 2,
+        durationMs = 22_550,
+        title = "Electronic: Macht Hoch die Tür",
+        artist = "Timo Versemann",
+        kind = MaterialKind.ELECTRONIC,
+        difficulty = MaterialDifficulty.MEDIUM,
+        licence = "CC0 1.0",
+        licenceUrl = CC0,
+        sourceUrl = "$FMA/timoversemann/goodbye-golgatha/macht-hoch-die-tur/",
     ),
     Recording(
         externalId = BuiltInSignalProvider.DENSE_MIX,

@@ -136,16 +136,18 @@ a gap between questions.
 
 ### Recordings
 
-The built-in set is six excerpts of real recordings, plus pink noise that the
-app generates.
+The built-in set is seven short excerpts of real recordings (speech, voice and
+guitar, a funk groove, two bands, an electronic track and a dense mix), plus pink
+noise that the app generates.
 
 | Title | Artist | Licence | Source |
 | --- | --- | --- | --- |
-| Piano: Goldberg Variation 1 (Bach) | Kimiko Ishizaka | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freemusicarchive.org/music/Kimiko_Ishizaka/The_Open_Goldberg_Variations/KIMIKO_ISHIZAKA_-_Goldberg_Variations_BWV_988_-_02_-_Variatio_1_a_1_Clav__44k-24b/) |
+| Groove: Fender Funk | Mr Smith | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/mr-smith/fever-dreams-1/fender-funk/) |
+| Voice and guitar: Aimless | Josh Woodward | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/Josh_Woodward/Addressed_to_the_Stars_1995/JoshWoodward-AttS-11-Aimless_1497/) |
 | Speech: Psalm 23 (World English Bible) | Stefan Schmelz, LibriVox | [Public domain](https://creativecommons.org/publicdomain/mark/1.0/) | [source](https://archive.org/details/psalms_selections_librivox) |
-| Choir: Agnus Dei II (Animuccia) | The Tudor Consort | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | [source](https://freemusicarchive.org/music/The_Tudor_Consort/Giovanni_Animuccia_Missa_Victimae_Paschali_Laudes/20_Agnus_Dei_II/) |
 | Band: Ready For the King | Troy Sustarsic | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/troy-sustarsic/lord-youre-amazing/ready-for-the-king/) |
-| Band: In Your Hands | Lee Wastler | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/lee-wastler/come-to-jesus/in-your-hands/) |
+| Band: Love and Grace | PlayingOutside | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/playingoutside/i-will-rise/love-and-grace/) |
+| Electronic: Macht Hoch die Tür | Timo Versemann | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freemusicarchive.org/music/timoversemann/goodbye-golgatha/macht-hoch-die-tur/) |
 | Dense mix: Shout Of Praise | Troy Sustarsic | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/troy-sustarsic/lord-youre-amazing/shout-of-praise/) |
 
 The recordings are short excerpts, converted to 48 kHz and level-matched. The
