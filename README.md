@@ -56,10 +56,12 @@ measured on a real phone.
 | Listening hints after a wrong answer | Implemented and unit tested |
 | Persistent settings and statistics | Implemented and unit tested |
 | Play/pause holding position | Implemented and unit tested |
-| Training categories | 7 of 13 implemented, 6 catalogued as planned |
+| Training categories | 20 of 26 implemented, 6 catalogued as planned |
+| Mix check (which part of a generated mix is wrong, and which way) | Implemented and unit tested |
 | Windows desktop app (.exe) | Implemented, runs |
-| Android app | Builds; not yet run on a device |
-| Persistence, CSV export, localisation, binaural categories | Not started |
+| Android app | Builds only without two unused files that do not compile (`DataStoreTrainerStore.kt`, `CsvExporter.kt`); no controls yet for Feedback ring-out and Mix balance; not yet run on a physical device |
+| CSV export, localisation | Started; the apps do not use them yet |
+| Binaural categories | Not started |
 
 ## Programme material
 
@@ -106,7 +108,7 @@ core-media/      Pure Kotlin. Programme material abstraction, the capability
                  model, the random track pool and the decoded-audio cache.
 core-training/   Pure Kotlin. Exercise interface, level ladders, adaptive rule,
                  session engine, category rotation, listening hints, lifetime
-                 statistics, and the thirteen-category registry.
+                 statistics, and the 26-category registry.
 desktop/         Compose Desktop. JavaSound output, file decoding, and the
                  Windows harness. Packages to an .exe.
 app/             Android. AudioTrack engine, MediaCodec decoding, Compose UI.

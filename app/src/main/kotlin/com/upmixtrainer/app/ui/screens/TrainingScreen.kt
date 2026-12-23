@@ -139,13 +139,23 @@ fun TrainingScreen(
             }
         }
 
+        if (state.referenceHidden) {
+            Text(
+                text = "The balanced mix stays hidden until you answer.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
         ComparisonControls(
             referenceLabel = state.referenceLabel,
+            referenceEnabled = !state.referenceHidden,
             processedLabel = state.processedLabel,
             activePath = state.activePath,
             onSelectPath = viewModel::switchTo,
             canSubmit = state.selectedIndex != null && !state.revealAnswer,
-            revealAnswer = state.revealAnswer,
+            // A question that failed to load cannot be answered, only skipped.
+            canContinue = state.revealAnswer || state.loadFailed,
             onSubmit = viewModel::submit,
             onNext = {
                 if (state.summary != null) onFinished() else viewModel.nextQuestion()
@@ -233,11 +243,12 @@ private fun AnswerGrid(
 @Composable
 private fun ComparisonControls(
     referenceLabel: String,
+    referenceEnabled: Boolean,
     processedLabel: String,
     activePath: ComparisonPath,
     onSelectPath: (ComparisonPath) -> Unit,
     canSubmit: Boolean,
-    revealAnswer: Boolean,
+    canContinue: Boolean,
     onSubmit: () -> Unit,
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
@@ -250,6 +261,7 @@ private fun ComparisonControls(
             label = referenceLabel,
             active = activePath == ComparisonPath.A,
             onClick = { onSelectPath(ComparisonPath.A) },
+            enabled = referenceEnabled,
             modifier = Modifier.weight(1f),
         )
         ComparisonButton(
@@ -259,11 +271,11 @@ private fun ComparisonControls(
             modifier = Modifier.weight(1f),
         )
         Button(
-            onClick = if (revealAnswer) onNext else onSubmit,
-            enabled = revealAnswer || canSubmit,
+            onClick = if (canContinue) onNext else onSubmit,
+            enabled = canContinue || canSubmit,
             modifier = Modifier.weight(1f),
         ) {
-            Text(if (revealAnswer) "Next" else "Done")
+            Text(if (canContinue) "Next" else "Done")
         }
     }
 }
@@ -274,9 +286,11 @@ private fun ComparisonButton(
     active: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     Button(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier,
         colors = if (active) {
             ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
