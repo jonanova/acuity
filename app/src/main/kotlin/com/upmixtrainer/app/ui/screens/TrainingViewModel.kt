@@ -207,8 +207,6 @@ class TrainingViewModel(
                 val presentation = activeController.nextQuestion(::load)
 
                 if (presentation == null) {
-                    // Statistics are written here rather than by the caller,
-                    // so a session cannot finish without being recorded.
                     recordSession(activeController.summaries())
                     // Over: another press must not record it again.
                     controller = null
@@ -446,10 +444,13 @@ class TrainingViewModel(
         if (playingWhenLeft) audioEngine.start(audioEngine.sampleRate)
     }
 
+    /** Leaves the session. Ended early, it still counts as far as it went. */
     fun stop() {
         // A question that arrived after this would start playing on its own.
         loading?.cancel()
         audioEngine.stop()
+        // One that ran to its end is saved already, and has no controller.
+        controller?.let { recordSession(it.summaries()) }
         controller = null
         _state.update { it.copy(isPlaying = false, summary = null) }
     }
