@@ -12,6 +12,7 @@ import com.upmixtrainer.media.ProgramMaterial
 import com.upmixtrainer.media.UnsupportedMaterialException
 import com.upmixtrainer.training.AnswerResult
 import com.upmixtrainer.training.CategoryRegistry
+import com.upmixtrainer.training.Exercise
 import com.upmixtrainer.training.LevelDefinition
 import com.upmixtrainer.training.Question
 import com.upmixtrainer.training.RenderedComparison
@@ -30,6 +31,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -80,8 +82,12 @@ class TrainingViewModel(
     val state: StateFlow<TrainingUiState> = _state.asStateFlow()
 
     private var controller: TrainingSessionController? = null
+
+    // The question on screen, with what it takes to play its answers again. The
+    // controller may already be ahead, in another category.
     private var currentQuestion: Question? = null
     private var currentLevel: LevelDefinition? = null
+    private var currentExercise: Exercise? = null
     private var questionShownAt: Long = 0
 
     /** The next question being prepared; rendering a mix check takes about a second. */
@@ -92,6 +98,10 @@ class TrainingViewModel(
 
     /** The answer last asked for by ear, so a slow render cannot replace a later choice. */
     private var auditioned: Double? = null
+
+    /** False while the app is out of sight, when nothing may start playing. */
+    private val onScreen = MutableStateFlow(true)
+    private var playingWhenLeft = false
 
     /** Handed the summaries when a session ends, so statistics can be saved. */
     private var recordSession: (List<SessionSummary>) -> Unit = {}
@@ -149,6 +159,8 @@ class TrainingViewModel(
 
         recordSession = onSessionRecorded
 
+        // A question still loading belongs to the session this one replaces.
+        loading?.cancel()
         controller = TrainingSessionController(
             plan = plan,
             pool = MaterialPool(trainable),
@@ -189,14 +201,19 @@ class TrainingViewModel(
                     // Statistics are written here rather than by the caller,
                     // so a session cannot finish without being recorded.
                     recordSession(activeController.summaries())
-                    // The answer stays revealed: hiding it again would offer
-                    // Done for a question already answered, not the way out.
+                    // Over: another press must not record it again.
+                    controller = null
                     _state.update { it.copy(summary = activeController.summary()) }
                     return@launch
                 }
 
+                // Out of sight, the question waits for the listener to return.
+                onScreen.first { it }
+
+                val exercise = presentation.exercise
                 currentQuestion = presentation.question
                 currentLevel = presentation.level
+                currentExercise = exercise
                 questionShownAt = System.currentTimeMillis()
 
                 // Tracks in a pool may differ in sample rate, and the output
@@ -226,12 +243,13 @@ class TrainingViewModel(
                     audioEngine.setEffect(presentation.question.effect)
                 }
 
-                val exercise = activeController.exercise
+                // "First or Second" asks which one is changed; names would tell.
+                val named = !presentation.question.isDiscrimination
                 _state.update {
                     it.copy(
                         categoryTitle = presentation.categoryTitle,
-                        referenceLabel = exercise.referenceLabel,
-                        processedLabel = exercise.processedLabel,
+                        referenceLabel = if (named) exercise.referenceLabel else "A",
+                        processedLabel = if (named) exercise.processedLabel else "B",
                         referenceHidden = withheld,
                         level = presentation.question.level,
                         trial = presentation.trial,
@@ -348,6 +366,7 @@ class TrainingViewModel(
     private fun audition(value: Double) {
         val activeController = controller ?: return
         val level = currentLevel ?: return
+        val exercise = currentExercise ?: return
 
         // Mix check renders each answer as its own mix. The choice is noted
         // first, because rendering takes a moment and the last tap has to win.
@@ -366,7 +385,7 @@ class TrainingViewModel(
             return
         }
 
-        audioEngine.setEffect(activeController.effectFor(value, level))
+        audioEngine.setEffect(activeController.effectFor(value, level, exercise))
         switchTo(ComparisonPath.B)
     }
 
@@ -378,12 +397,31 @@ class TrainingViewModel(
         _state.update { it.copy(warning = null) }
     }
 
+    /**
+     * The app went out of sight. Releasing the track keeps us from holding the
+     * low-latency path while the listener is elsewhere.
+     */
+    fun leaveScreen() {
+        playingWhenLeft = audioEngine.isRunning
+        onScreen.value = false
+        audioEngine.stop()
+    }
+
+    /**
+     * The app is back. A question that was ready meanwhile appears and plays;
+     * otherwise the one on screen goes on from where it stopped, on the same path.
+     */
+    fun returnToScreen() {
+        onScreen.value = true
+        if (playingWhenLeft) audioEngine.start(audioEngine.sampleRate)
+    }
+
     fun stop() {
         // A question that arrived after this would start playing on its own.
         loading?.cancel()
         audioEngine.stop()
         controller = null
-        _state.update { it.copy(isPlaying = false) }
+        _state.update { it.copy(isPlaying = false, summary = null) }
     }
 
     override fun onCleared() {

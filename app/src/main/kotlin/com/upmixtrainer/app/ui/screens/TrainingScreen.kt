@@ -23,6 +23,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +58,9 @@ fun TrainingScreen(
     // leaving the session, which is not what it means anywhere else on the
     // platform.
     BackHandler(onBack = onFinished)
+
+    // Next after the last question ends the session, so it also leaves it.
+    LaunchedEffect(state.summary) { if (state.summary != null) onFinished() }
 
     Column(
         modifier = modifier
@@ -157,9 +161,7 @@ fun TrainingScreen(
             // A question that failed to load cannot be answered, only skipped.
             canContinue = state.revealAnswer || state.loadFailed,
             onSubmit = viewModel::submit,
-            onNext = {
-                if (state.summary != null) onFinished() else viewModel.nextQuestion()
-            },
+            onNext = viewModel::nextQuestion,
         )
 
         StatusStrip(

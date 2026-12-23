@@ -291,15 +291,16 @@ class TrainingSessionController(
     /**
      * Builds the processing for an arbitrary option, used to audition the
      * correct answer and the listener's own answer after feedback (FR-5).
+     *
+     * Pass the [exercise] of the question on screen where the next question may
+     * already be loading, or may have failed to: the current one is then ahead.
      */
-    fun effectFor(value: Double, level: LevelDefinition): StereoEffect {
-        val exercise = currentExercise ?: exercise
-        return exercise.createEffect(
+    fun effectFor(value: Double, level: LevelDefinition, exercise: Exercise = this.exercise): StereoEffect =
+        exercise.createEffect(
             value,
             level,
             compensateLevel = config.compensateLevel && exercise.levelCompensationAvailable,
         )
-    }
 
     fun answerMatch(value: Double, responseTimeMs: Long): AnswerResult {
         val categoryId = requireNotNull(currentCategoryId) { "No question in flight" }
