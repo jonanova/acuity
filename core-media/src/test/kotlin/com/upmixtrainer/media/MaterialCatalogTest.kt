@@ -86,7 +86,7 @@ class BuiltInSignalProviderTest {
     private val provider = BuiltInSignalProvider(durationSeconds = 1)
 
     @Test
-    fun `lists the whole generated library`() = runBlocking {
+    fun `lists the whole built in library`() = runBlocking {
         assertEquals(BuiltInSignalProvider.SIGNALS.size, provider.list().size)
         assertTrue("the library should cover several material types", provider.list().size >= 5)
     }
@@ -99,7 +99,8 @@ class BuiltInSignalProviderTest {
 
     @Test
     fun `loads normalised loopable pink noise`() = runBlocking {
-        val reference = BuiltInSignalProvider.SIGNALS.first()
+        val reference = BuiltInSignalProvider.SIGNALS
+            .first { it.externalId == BuiltInSignalProvider.PINK_NOISE_STEREO }
         val material = provider.load(reference, 48_000)
 
         assertEquals(48_000, material.loop.sampleRate)

@@ -123,7 +123,8 @@ Good to know:
 
 ## Programme material
 
-You supply the music. Load five to ten tracks you know well; each question
+You supply the music; a small [built-in set](#recordings) covers you until you
+do. Load five to ten tracks you know well; each question
 picks one **at random** and starts it at a point where the effect can actually
 be heard.
 
@@ -132,6 +133,24 @@ for twenty questions starts recognising the passage rather than the processing.
 `MaterialPool` never plays the same track twice in a row, and
 `ProgramMaterialCache` keeps decoded audio in memory so rotation does not cause
 a gap between questions.
+
+### Recordings
+
+The built-in set is six excerpts of real recordings, plus pink noise that the
+app generates.
+
+| Title | Artist | Licence | Source |
+| --- | --- | --- | --- |
+| Piano: Goldberg Variation 1 (Bach) | Kimiko Ishizaka | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freemusicarchive.org/music/Kimiko_Ishizaka/The_Open_Goldberg_Variations/KIMIKO_ISHIZAKA_-_Goldberg_Variations_BWV_988_-_02_-_Variatio_1_a_1_Clav__44k-24b/) |
+| Speech: Psalm 23 (World English Bible) | Stefan Schmelz, LibriVox | [Public domain](https://creativecommons.org/publicdomain/mark/1.0/) | [source](https://archive.org/details/psalms_selections_librivox) |
+| Choir: Agnus Dei II (Animuccia) | The Tudor Consort | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | [source](https://freemusicarchive.org/music/The_Tudor_Consort/Giovanni_Animuccia_Missa_Victimae_Paschali_Laudes/20_Agnus_Dei_II/) |
+| Band: Ready For the King | Troy Sustarsic | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/troy-sustarsic/lord-youre-amazing/ready-for-the-king/) |
+| Band: In Your Hands | Lee Wastler | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/lee-wastler/come-to-jesus/in-your-hands/) |
+| Dense mix: Shout Of Praise | Troy Sustarsic | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/troy-sustarsic/lord-youre-amazing/shout-of-praise/) |
+
+The recordings are short excerpts, converted to 48 kHz and level-matched. The
+artists do not endorse this app. These licences cover the recordings, not the
+source code.
 
 ### Content-aware starting points
 

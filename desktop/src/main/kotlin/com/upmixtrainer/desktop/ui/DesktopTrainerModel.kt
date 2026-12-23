@@ -141,7 +141,7 @@ data class DesktopUiState(
     val showPreferences: Boolean = false,
     val inSession: Boolean = false,
     val tracks: List<MaterialReference> = emptyList(),
-    /** True when training will fall back to the generated library. */
+    /** True when training will fall back to the built-in set. */
     val usingFallbackMaterial: Boolean = false,
     val missingTrackCount: Int = 0,
     val categoryId: String = "cat03-band-id",
@@ -243,7 +243,7 @@ data class DesktopUiState(
     val helpSectionId: String? = null,
     val busy: Boolean = false,
 ) {
-    /** Always startable: with no files the generated library is used. */
+    /** Always startable: with no files the built-in set is used. */
     val canStart: Boolean get() = !busy
 
     /**
@@ -590,7 +590,7 @@ class DesktopTrainerModel(
     fun startSession() {
         val current = _state.value
 
-        // With no files loaded, train on the generated library rather than
+        // With no files loaded, train on the built-in set rather than
         // refusing to start. It is a worse diet than real music, but a trainer
         // that does nothing until you find files is worse still.
         val pool = current.tracks.ifEmpty { BuiltInSignalProvider.FALLBACK_POOL }

@@ -95,7 +95,7 @@ private fun StartHeader(state: DesktopUiState) {
         Column(horizontalAlignment = Alignment.End) {
             val trackCount = state.tracks.size
             val source = if (trackCount == 0) {
-                "the built-in generated set"
+                "the built-in set"
             } else {
                 "$trackCount of your own tracks"
             }

@@ -4,7 +4,7 @@ import android.content.Context
 import com.upmixtrainer.media.BuiltInSignalProvider
 import com.upmixtrainer.media.MaterialReference
 
-/** Persists which of the generated tracks are included in the training pool. */
+/** Persists which of the built-in tracks are included in the training pool. */
 class BuiltInTrackSelectionStore(context: Context) {
 
     private val preferences =

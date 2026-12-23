@@ -7,10 +7,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /**
- * The generated library has to be good enough to train on, because for a new
- * user it is the only material there is.
+ * The built-in set has to be good enough to train on, because for a new user it
+ * is the only material there is.
  */
 class BuiltInMaterialTest {
 
@@ -18,11 +19,94 @@ class BuiltInMaterialTest {
     private val sampleRate = 48_000
 
     @Test
-    fun `the fallback pool has five distinct items`() {
-        val pool = BuiltInSignalProvider.FALLBACK_POOL
-        assertEquals(5, pool.size)
-        assertEquals(5, pool.map { it.externalId }.distinct().size)
+    fun `the fallback pool is the six recordings and stereo pink noise`() {
+        val pool = BuiltInSignalProvider.FALLBACK_POOL.map { it.externalId }
+        assertEquals(7, pool.size)
+        assertEquals(7, pool.distinct().size)
+        assertEquals(
+            listOf("solo-instrument", "speech", "choir", "full-band", "full-band-2", "dense-mix"),
+            pool.take(6),
+        )
+        assertEquals(RECORDINGS.map { it.externalId }, pool.take(6))
+        assertEquals(BuiltInSignalProvider.PINK_NOISE_STEREO, pool.last())
     }
+
+    @Test
+    fun `the library ends with both kinds of pink noise`() {
+        assertEquals(
+            RECORDINGS.map { it.externalId } +
+                listOf(BuiltInSignalProvider.PINK_NOISE_STEREO, BuiltInSignalProvider.PINK_NOISE_MONO),
+            BuiltInSignalProvider.SIGNALS.map { it.externalId },
+        )
+    }
+
+    @Test
+    fun `every recording loads as it is described`() = runBlocking {
+        for (recording in RECORDINGS) {
+            val reference = BuiltInSignalProvider.SIGNALS.first { it.externalId == recording.externalId }
+            // A different target rate: recordings keep their own.
+            val material = provider.load(reference, 44_100)
+            val metadata = material.metadata
+            val wav = readWav(resource(recording.file).readBytes())
+            val seconds = wav.samples.size / 2 / 48_000.0
+
+            assertEquals(recording.title, 48_000, material.loop.sampleRate)
+            assertEquals(recording.title, 48_000, metadata.sampleRate)
+            assertEquals(recording.title, seconds, metadata.durationMs / 1000.0, 0.1)
+            assertEquals(recording.title, seconds, reference.durationMs / 1000.0, 0.1)
+            assertEquals(recording.title, recording.channels, metadata.channelCount)
+            assertEquals(recording.title, recording.channels, wav.channels)
+            assertEquals(recording.title, reference.title)
+            assertEquals(recording.artist, reference.artist)
+            assertEquals(recording.artist, metadata.artist)
+            assertEquals(recording.sourceUrl, metadata.source)
+            assertEquals("${recording.licence}, ${recording.licenceUrl}", metadata.licence)
+            assertEquals(recording.kind, metadata.kind)
+            assertEquals(recording.difficulty, metadata.difficulty)
+
+            val frames = material.loop.loopFrames
+            val block = FloatArray(frames * 2)
+            material.loop.read(block, frames)
+            assertTrue("${recording.title} produced non-finite audio", block.all { it.isFinite() })
+            assertEquals(
+                "${recording.title} is not at the common level",
+                Loudness.DEFAULT_TARGET_DBFS_RMS,
+                Loudness.rmsDbfs(block, frames),
+                2.0,
+            )
+
+            val analysis = material.analysis!!
+            assertTrue(analysis.bestStarts(MaterialPreference.BROADBAND).isNotEmpty())
+            if (recording.channels == 1) {
+                for (i in 0 until frames) assertEquals(block[i * 2], block[i * 2 + 1], 0f)
+            } else {
+                val stereo = analysis.segments.map { it.stereoRatio }.average()
+                assertTrue("${recording.title} stereo ratio was only $stereo", stereo > 0.05)
+            }
+        }
+    }
+
+    @Test
+    fun `speech is the only mono recording`() {
+        assertEquals(listOf("speech"), RECORDINGS.filter { it.channels == 1 }.map { it.externalId })
+    }
+
+    @Test
+    fun `every file in the list is bundled and nothing else is`() {
+        val bundled = File(resource(RECORDINGS.first().file).toURI()).parentFile.list()!!
+        assertEquals(RECORDINGS.map { it.file }.sorted(), bundled.sorted())
+    }
+
+    @Test
+    fun `a missing recording is reported to the listener`() {
+        val missing = RECORDINGS.first().copy(file = "nothing.wav")
+        val error = runCatching { readRecording(missing) }.exceptionOrNull()
+        assertTrue(error is UnsupportedMaterialException)
+        assertTrue((error as UnsupportedMaterialException).userFacingMessage.contains(missing.title))
+    }
+
+    private fun resource(file: String) =
+        requireNotNull(javaClass.getResource("/recordings/$file")) { "$file is not bundled" }
 
     @Test
     fun `the library covers the material types the specification asks for`() = runBlocking {
@@ -33,6 +117,7 @@ class BuiltInMaterialTest {
             MaterialKind.DENSE_MIX,
             MaterialKind.SPEECH,
             MaterialKind.PINK_NOISE,
+            MaterialKind.CHOIR,
         )) {
             assertTrue("missing $required", kinds.contains(required))
         }
@@ -99,12 +184,14 @@ class BuiltInMaterialTest {
     }
 
     @Test
-    fun `speech-like material puts its energy in the voice band`() = runBlocking {
+    fun `speech puts its energy in the voice band`() = runBlocking {
         val speech = provider.load(
             BuiltInSignalProvider.SIGNALS.first { it.externalId == BuiltInSignalProvider.SPEECH },
             sampleRate,
         )
         val block = FloatArray(16_384 * 2)
+        // The reading opens with a pause, so measure where a question would start.
+        speech.loop.seek(speech.analysis!!.bestStarts(MaterialPreference.BROADBAND).first())
         speech.loop.read(block, 16_384)
 
         fun bandLevel(low: Double, high: Double): Double {
@@ -132,10 +219,21 @@ class BuiltInMaterialTest {
     }
 
     @Test
-    fun `every item records a licence`() = runBlocking {
-        for (reference in provider.list()) {
+    fun `every recording is credited and licensed for redistribution`() {
+        val allowed = setOf("CC0 1.0", "Public domain", "CC BY 3.0", "CC BY 4.0")
+        for (recording in RECORDINGS) {
+            assertTrue("${recording.title} has no artist", recording.artist.isNotBlank())
+            assertTrue("${recording.title} has no source", recording.sourceUrl.startsWith("https://"))
+            assertTrue("${recording.title} has no licence link", recording.licenceUrl.startsWith("https://"))
+            assertTrue("${recording.title}: ${recording.licence}", recording.licence in allowed)
+        }
+    }
+
+    @Test
+    fun `every generated item is free of third-party rights`() = runBlocking {
+        val recorded = RECORDINGS.map { it.externalId }.toSet()
+        for (reference in provider.list().filter { it.externalId !in recorded }) {
             val licence = provider.load(reference, sampleRate).metadata.licence
-            assertTrue("${reference.title} has no licence", licence.isNotBlank())
             assertTrue(
                 "${reference.title} should be free of third-party rights",
                 licence.contains("no third-party rights"),
@@ -143,4 +241,3 @@ class BuiltInMaterialTest {
         }
     }
 }
-

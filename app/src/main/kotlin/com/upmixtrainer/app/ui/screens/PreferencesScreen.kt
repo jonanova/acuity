@@ -90,8 +90,8 @@ fun PreferencesScreen(
         if (state.tracks.isEmpty()) {
             item {
                 InfoNote(
-                    "No tracks loaded. Training falls back to a built-in generated set: " +
-                        "solo instrument, speech, full band, dense mix and pink noise.",
+                    "No tracks loaded. Training falls back to the built-in set: piano, " +
+                        "speech, a choir, two bands, a dense mix and pink noise.",
                 )
             }
         } else {
@@ -113,13 +113,17 @@ fun PreferencesScreen(
                             .background(AcuityColours.Accent),
                     )
                     Spacer(Modifier.width(11.dp))
-                    Text(
-                        track.title,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            track.title,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        track.artist?.let {
+                            Text(it, fontSize = 11.sp, color = AcuityColours.Muted)
+                        }
+                    }
                     Box(
                         Modifier
                             .clip(RoundedCornerShape(6.dp))

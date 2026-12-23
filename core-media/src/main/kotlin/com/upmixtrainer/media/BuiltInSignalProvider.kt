@@ -4,20 +4,21 @@ import com.upmixtrainer.dsp.LoopBuffer
 import com.upmixtrainer.dsp.Loudness
 import com.upmixtrainer.dsp.MaterialAnalysis
 import com.upmixtrainer.dsp.PinkNoise
-import com.upmixtrainer.dsp.SyntheticMaterial
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Material that ships with the app and needs no files, no permissions and no
- * network.
+ * network: the [RECORDINGS], and pink noise generated on demand.
  *
- * It exists so the trainer works the moment it is installed. It is generated
- * rather than bundled because commercial recordings are copyrighted, and a
- * track being free to download does not make it free to redistribute inside an
- * application.
+ * It exists so the trainer works the moment it is installed. Only recordings
+ * whose licences allow redistribution are bundled, because a track being free
+ * to download does not make it free to redistribute inside an application.
  *
  * It is a fallback rather than the intended diet. Training on music you know
- * well is what makes the skill transfer to real work, and synthetic material
- * cannot teach you how a real mix fails.
+ * well is what makes the skill transfer to real work.
+ *
+ * @param durationSeconds length of the pink noise; a recording has its own.
  */
 class BuiltInSignalProvider(
     private val durationSeconds: Int = 12,
@@ -33,64 +34,61 @@ class BuiltInSignalProvider(
     override suspend fun load(reference: MaterialReference, targetSampleRate: Int): ProgramMaterial {
         require(reference.providerId == id) { "Not built-in material: ${reference.externalId}" }
 
-        val (samples, kind, difficulty) = when (reference.externalId) {
-            PINK_NOISE_STEREO -> Triple(
-                PinkNoise.stereoBuffer(durationSeconds * targetSampleRate, 1, 2)
-                    .also { Loudness.normaliseInPlace(it) },
-                MaterialKind.PINK_NOISE,
-                MaterialDifficulty.EASY,
-            )
-
-            PINK_NOISE_MONO -> Triple(
-                PinkNoise.stereoBuffer(durationSeconds * targetSampleRate, 1, 1)
-                    .also { Loudness.normaliseInPlace(it) },
-                MaterialKind.PINK_NOISE,
-                MaterialDifficulty.EASY,
-            )
-
-            SOLO_INSTRUMENT -> Triple(
-                SyntheticMaterial.soloInstrument(targetSampleRate, durationSeconds),
-                MaterialKind.SOLO_INSTRUMENT,
-                MaterialDifficulty.EASY,
-            )
-
-            FULL_BAND -> Triple(
-                SyntheticMaterial.fullBand(targetSampleRate, durationSeconds),
-                MaterialKind.FULL_BAND,
-                MaterialDifficulty.MEDIUM,
-            )
-
-            DENSE_MIX -> Triple(
-                SyntheticMaterial.denseMix(targetSampleRate, durationSeconds),
-                MaterialKind.DENSE_MIX,
-                MaterialDifficulty.HARD,
-            )
-
-            SPEECH -> Triple(
-                SyntheticMaterial.speech(targetSampleRate, durationSeconds),
-                MaterialKind.SPEECH,
-                MaterialDifficulty.MEDIUM,
-            )
-
-            else -> throw UnsupportedMaterialException(
-                "Unknown built-in item: ${reference.externalId}",
-            )
+        return withContext(Dispatchers.IO) {
+            val recording = RECORDINGS.firstOrNull { it.externalId == reference.externalId }
+            when {
+                recording != null -> recorded(recording)
+                reference.externalId == PINK_NOISE_STEREO -> pinkNoise(reference, targetSampleRate, 2)
+                reference.externalId == PINK_NOISE_MONO -> pinkNoise(reference, targetSampleRate, 1)
+                else -> throw UnsupportedMaterialException(
+                    "Unknown built-in item: ${reference.externalId}",
+                )
+            }
         }
+    }
 
-        return ProgramMaterial(
-            metadata = MaterialMetadata(
-                id = reference.externalId,
-                title = reference.title,
-                source = displayName,
-                licence = "Generated at runtime; no third-party rights",
-                kind = kind,
-                difficulty = difficulty,
-                durationMs = durationSeconds * 1000L,
-                sampleRate = targetSampleRate,
-                channelCount = 2,
+    /** Keeps its own sample rate, as the listener's files do. */
+    private fun recorded(recording: Recording): ProgramMaterial {
+        val wav = readRecording(recording)
+        val frames = wav.samples.size / 2
+        return material(
+            wav.samples,
+            MaterialMetadata(
+                id = recording.externalId,
+                title = recording.title,
+                artist = recording.artist,
+                source = recording.sourceUrl,
+                licence = "${recording.licence}, ${recording.licenceUrl}",
+                kind = recording.kind,
+                difficulty = recording.difficulty,
+                durationMs = frames * 1000L / wav.sampleRate,
+                sampleRate = wav.sampleRate,
+                channelCount = wav.channels,
             ),
-            loop = LoopBuffer(samples, targetSampleRate),
-            analysis = MaterialAnalysis.analyse(samples, targetSampleRate),
+        )
+    }
+
+    private fun pinkNoise(reference: MaterialReference, sampleRate: Int, seeds: Int) = material(
+        PinkNoise.stereoBuffer(durationSeconds * sampleRate, 1, seeds),
+        MaterialMetadata(
+            id = reference.externalId,
+            title = reference.title,
+            source = displayName,
+            licence = "Generated at runtime; no third-party rights",
+            kind = MaterialKind.PINK_NOISE,
+            difficulty = MaterialDifficulty.EASY,
+            durationMs = durationSeconds * 1000L,
+            sampleRate = sampleRate,
+            channelCount = 2,
+        ),
+    )
+
+    private fun material(samples: FloatArray, metadata: MaterialMetadata): ProgramMaterial {
+        Loudness.normaliseInPlace(samples)
+        return ProgramMaterial(
+            metadata = metadata,
+            loop = LoopBuffer(samples, metadata.sampleRate),
+            analysis = MaterialAnalysis.analyse(samples, metadata.sampleRate),
         )
     }
 
@@ -99,35 +97,44 @@ class BuiltInSignalProvider(
         const val PINK_NOISE_STEREO = "pink-stereo"
         const val PINK_NOISE_MONO = "pink-mono"
         const val SOLO_INSTRUMENT = "solo-instrument"
-        const val FULL_BAND = "full-band"
-        const val DENSE_MIX = "dense-mix"
         const val SPEECH = "speech"
+        const val CHOIR = "choir"
+        const val FULL_BAND = "full-band"
+        const val FULL_BAND_2 = "full-band-2"
+        const val DENSE_MIX = "dense-mix"
 
-        private fun reference(externalId: String, title: String) =
-            MaterialReference(PROVIDER_ID, externalId, title)
+        private val pinkStereo =
+            MaterialReference(PROVIDER_ID, PINK_NOISE_STEREO, "Pink noise (decorrelated stereo)")
+        private val pinkMono =
+            MaterialReference(PROVIDER_ID, PINK_NOISE_MONO, "Pink noise (mono, phantom centre)")
 
-        /**
-         * The fallback set.
-         *
-         * Ordered from easiest to hardest, because that is also the order in
-         * which a listener should meet them.
-         */
-        val SIGNALS: List<MaterialReference> = listOf(
-            reference(SOLO_INSTRUMENT, "Solo instrument (synthesised)"),
-            reference(SPEECH, "Speech-like (synthesised)"),
-            reference(FULL_BAND, "Full band (synthesised)"),
-            reference(DENSE_MIX, "Dense mix (synthesised)"),
-            reference(PINK_NOISE_STEREO, "Pink noise (decorrelated stereo)"),
-            reference(PINK_NOISE_MONO, "Pink noise (mono, phantom centre)"),
-        )
+        private val recorded: List<MaterialReference> = RECORDINGS.map {
+            MaterialReference(PROVIDER_ID, it.externalId, it.title, it.artist, it.durationMs)
+        }
 
-        /** The five-item default pool used when the listener has supplied nothing. */
-        val FALLBACK_POOL: List<MaterialReference> = listOf(
-            reference(SOLO_INSTRUMENT, "Solo instrument (synthesised)"),
-            reference(SPEECH, "Speech-like (synthesised)"),
-            reference(FULL_BAND, "Full band (synthesised)"),
-            reference(DENSE_MIX, "Dense mix (synthesised)"),
-            reference(PINK_NOISE_STEREO, "Pink noise (decorrelated stereo)"),
-        )
+        /** Everything built in: the recordings, then the pink noise. */
+        val SIGNALS: List<MaterialReference> = recorded + pinkStereo + pinkMono
+
+        /** The default pool used when the listener has supplied nothing. */
+        val FALLBACK_POOL: List<MaterialReference> = recorded + pinkStereo
+    }
+}
+
+internal fun readRecording(recording: Recording): Wav {
+    fun broken(cause: Throwable? = null) = UnsupportedMaterialException(
+        "The built-in track \"${recording.title}\" is missing or damaged. " +
+            "Reinstalling the app should restore it.",
+        cause,
+    )
+
+    // The class path, so the same line works in the desktop jar and in the APK.
+    val stream = BuiltInSignalProvider::class.java.getResourceAsStream("/recordings/${recording.file}")
+        ?: throw broken()
+    return try {
+        readWav(stream.use { it.readBytes() })
+    } catch (e: java.io.IOException) {
+        throw broken(e)
+    } catch (e: IllegalArgumentException) {
+        throw broken(e)
     }
 }

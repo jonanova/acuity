@@ -66,7 +66,7 @@ fun StartScreen(
                 )
                 Spacer(Modifier.height(4.dp))
                 val source = if (state.tracks.isEmpty()) {
-                    "Playing the built-in generated set"
+                    "Playing the built-in set"
                 } else {
                     "Playing ${state.tracks.size} of your own tracks"
                 }

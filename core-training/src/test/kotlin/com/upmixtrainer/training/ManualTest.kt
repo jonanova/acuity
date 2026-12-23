@@ -1,5 +1,6 @@
 package com.upmixtrainer.training
 
+import com.upmixtrainer.media.RECORDINGS
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -136,6 +137,19 @@ class ManualTest {
                         row.size,
                     )
                 }
+            }
+        }
+    }
+
+    @Test
+    fun `the manual credits every bundled recording`() {
+        val text = Manual.section("about")!!.blocks
+            .filterIsInstance<ManualBlock.Bullets>()
+            .flatMap { it.items }
+        for (recording in RECORDINGS) {
+            val entry = text.single { it.startsWith(recording.title) }
+            for (part in listOf(recording.artist, recording.licence, recording.licenceUrl, recording.sourceUrl)) {
+                assertTrue("${recording.title} is not credited with $part", entry.contains(part))
             }
         }
     }
