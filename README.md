@@ -59,7 +59,7 @@ measured on a real phone.
 | Training categories | 20 of 26 implemented, 6 catalogued as planned |
 | Mix check (which part of a generated mix is wrong, and which way) | Implemented and unit tested |
 | Windows desktop app (.exe) | Implemented, runs |
-| Android app | Builds only without two unused files that do not compile (`DataStoreTrainerStore.kt`, `CsvExporter.kt`); no controls yet for Feedback ring-out and Mix balance; not yet run on a physical device |
+| Android app | Not yet run on a physical device. Builds only with `-Pandroid.overrideVersionCheck=true` on Gradle 8.5, and without two unused files that do not compile (`DataStoreTrainerStore.kt`, `CsvExporter.kt`). Still missing: controls for Feedback ring-out and Mix balance, and correct marking of two-interval questions |
 | CSV export, localisation | Started; the apps do not use them yet |
 | Binaural categories | Not started |
 
@@ -178,10 +178,12 @@ These are tracked as work, not as finished features:
   glitches, routing, Bluetooth behaviour and headset unplug are all unverified.
   This is the largest remaining risk, and the desktop harness does not reduce
   it.
-- No persistence: levels and scores reset when the app restarts.
+- On Android, an assessment that is ended early is not saved. Finished ones keep
+  their levels and scores.
 - Six categories are catalogued but not implemented, including all three that
   need binaural rendering.
 - Neither UI has automated interaction tests; both are verified by building,
   launching and unit-testing the logic behind them.
-- No localisation beyond English strings.
+- Both apps are in English only. The Android project has translation files for six
+  other languages, but the app does not read them.
 
