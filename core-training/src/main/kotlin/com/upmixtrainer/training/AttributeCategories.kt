@@ -170,7 +170,9 @@ abstract class AmountAttributeExercise : Exercise {
                     index < 6 -> MaterialDifficulty.MEDIUM
                     else -> MaterialDifficulty.HARD
                 },
-                name = levelName(values),
+                // From there on only one amount is asked about; see intervalValue.
+                name = if (index + 1 < discriminationFromLevel) levelName(values)
+                else "Which of two has it, ${formatValue(values.min())}",
             )
         }
     }
@@ -241,8 +243,8 @@ class ReverberantExercise : AmountAttributeExercise() {
         listOf(4.0, 8.0, 14.0, 22.0),
         listOf(3.0, 6.0, 10.0, 16.0),
         listOf(2.5, 4.5, 7.0, 11.0),
-        listOf(2.0, 3.5, 5.5, 8.0),
-        listOf(1.5, 2.5, 4.0, 6.0),
+        listOf(2.5, 4.0, 6.0, 8.0),
+        listOf(2.0, 3.0, 4.5, 6.0),
     )
 
     override fun levelName(values: List<Double>): String =
@@ -279,18 +281,17 @@ class NoisyExercise : AmountAttributeExercise() {
     override val materialPreference: MaterialPreference = MaterialPreference.QUIET_MOMENTS
 
     override val ladder: List<List<Double>> = listOf(
-        listOf(24.0, 36.0),
-        listOf(24.0, 30.0, 36.0),
-        listOf(27.0, 33.0, 39.0, 45.0),
-        listOf(30.0, 36.0, 42.0, 48.0),
-        listOf(33.0, 39.0, 45.0, 51.0),
-        listOf(36.0, 42.0, 48.0, 54.0),
-        // The last rungs tighten the spacing rather than going quieter. More
-        // than about 60 dB below the programme, broadband noise is at or under
-        // the threshold of audibility, which would make the question
-        // unanswerable rather than merely hard.
-        listOf(39.0, 44.0, 49.0, 54.0),
-        listOf(42.0, 46.0, 50.0, 54.0),
+        // Harder means closer together, not quieter: at an ordinary volume
+        // noise much more than 40 dB down is under the threshold of hearing or
+        // the noise of the room. OneVolumeTest holds the ladder to that.
+        listOf(18.0, 36.0),
+        listOf(18.0, 27.0, 36.0),
+        listOf(18.0, 24.0, 30.0, 36.0),
+        listOf(21.0, 26.0, 31.0, 36.0),
+        listOf(24.0, 28.0, 32.0, 36.0),
+        listOf(24.0, 27.0, 30.0, 33.0, 36.0),
+        listOf(39.0, 42.0),
+        listOf(42.0, 45.0),
     )
 
     override fun levelName(values: List<Double>): String =
@@ -325,14 +326,16 @@ class HumExercise : AmountAttributeExercise() {
     private val fundamentalHz = 50.0
 
     override val ladder: List<List<Double>> = listOf(
-        listOf(18.0, 30.0),
-        listOf(18.0, 24.0, 30.0),
-        listOf(21.0, 27.0, 33.0, 39.0),
-        listOf(24.0, 30.0, 36.0, 42.0),
-        listOf(27.0, 33.0, 39.0, 45.0),
-        listOf(30.0, 36.0, 42.0, 48.0),
-        listOf(33.0, 39.0, 45.0, 51.0),
-        listOf(36.0, 42.0, 48.0, 54.0),
+        // Closer together rather than quieter, as with noise, and louder than
+        // noise: hearing is far less sensitive down where hum lives.
+        listOf(9.0, 24.0),
+        listOf(9.0, 16.0, 24.0),
+        listOf(9.0, 14.0, 19.0, 24.0),
+        listOf(12.0, 16.0, 20.0, 24.0),
+        listOf(15.0, 18.0, 21.0, 24.0),
+        listOf(12.0, 15.0, 18.0, 21.0, 24.0),
+        listOf(24.0, 27.0),
+        listOf(27.0, 30.0),
     )
 
     override fun levelName(values: List<Double>): String =

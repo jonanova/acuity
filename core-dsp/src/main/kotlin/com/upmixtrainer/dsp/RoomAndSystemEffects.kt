@@ -128,6 +128,8 @@ class OpenMicsEffect(
     /** Total open microphones, including the one actually being used. */
     val micCount: Int,
     seed: Int = 0,
+    /** Everything the extra mics pick up, up or down, in dB. */
+    spillDb: Double = 0.0,
 ) : StereoEffect {
 
     override val name: String = "open-mics-$micCount"
@@ -146,7 +148,7 @@ class OpenMicsEffect(
 
     /** How far down each spill mic sits: further away, so quieter. */
     private val gainsDb = DoubleArray(maxOf(0, micCount - 1)) { index ->
-        -4.0 - (delaysMs[index] / 30.0) * 7.0
+        spillDb - 4.0 - (delaysMs[index] / 30.0) * 7.0
     }
 
     private var sampleRate = 0

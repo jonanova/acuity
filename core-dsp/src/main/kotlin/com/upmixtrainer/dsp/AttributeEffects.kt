@@ -88,7 +88,8 @@ class HumEffect(
     var humLevelDb: Double,
     /** 50 Hz in Europe, 60 Hz in North America. */
     var fundamentalHz: Double = 50.0,
-    private val harmonics: Int = 4,
+    /** Ten reach 500 Hz: small speakers play nothing of the lowest few. */
+    private val harmonics: Int = 10,
 ) : StereoEffect {
 
     override val name: String = "hum-${fundamentalHz}Hz-${humLevelDb}dB"
