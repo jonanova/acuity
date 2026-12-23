@@ -34,6 +34,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.Surface
 import java.io.File
 
@@ -144,6 +145,13 @@ class TestScreen(val width: Int, val height: Int, store: TrainerStore) : AutoClo
     private fun allNodes(): List<SemanticsNode> {
         fun below(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::below)
         return owners.flatMap { below(it.rootSemanticsNode) }
+    }
+
+    /** The colour of one pixel of the picture, as ARGB. */
+    fun colourAt(x: Int, y: Int): Int = Bitmap().use { pixel ->
+        pixel.allocN32Pixels(1, 1)
+        surface.readPixels(pixel, x, y)
+        pixel.getColor(0, 0)
     }
 
     fun savePicture(file: File) {

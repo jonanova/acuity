@@ -3,45 +3,23 @@ package com.upmixtrainer.desktop
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import com.upmixtrainer.desktop.ui.Destination
 import com.upmixtrainer.dsp.ComparisonPath
 import com.upmixtrainer.dsp.PlotGeometry
 import com.upmixtrainer.training.CategoryRegistry
 import com.upmixtrainer.training.Exercise
-import com.upmixtrainer.training.TrainerSettings
-import com.upmixtrainer.training.TrainerStore
-import com.upmixtrainer.training.TrainingStatistics
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
-import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import kotlin.math.pow
 
 /** The session screen as a listener uses it: what is where, and what a click and the next key do. */
-class SessionScreenTest {
-
-    @get:Rule
-    val folder = TemporaryFolder()
-
-    private lateinit var screen: TestScreen
-    private val state get() = screen.state
-
-    @Before
-    fun useSilentDevice() = SilentDevice.use()
-
-    @After
-    fun closeScreen() {
-        if (::screen.isInitialized) screen.close()
-    }
+class SessionScreenTest : ScreenTest() {
 
     @Test
     fun `Enter confirms after the answer was clicked`() {
@@ -179,7 +157,7 @@ class SessionScreenTest {
         assertNull(state.selectedIndex)
 
         // Answered with a control, so there is nothing to select at all.
-        for (exercise in listOf("live-feedback-notch", MIX_BALANCE)) {
+        for (exercise in listOf(FEEDBACK_NOTCH, MIX_BALANCE)) {
             start(exercise)
             screen.press(Key.One)
             assertNull(exercise, state.selectedIndex)
@@ -413,8 +391,6 @@ class SessionScreenTest {
         }
     }
 
-    private fun answers(): List<SemanticsNode> = screen.nodes()
-        .filter { it.isButton && it.parent?.config?.contains(SemanticsActions.ScrollToIndex) == true }
 
     /** The faders of Mix balance, without the output level below them. */
     private fun faders(): List<SemanticsNode> =
@@ -507,35 +483,9 @@ class SessionScreenTest {
         fail("Tab does not reach the control")
     }
 
-    private fun click(node: SemanticsNode) = screen.click(node.boundsInRoot.center)
-
-    private fun find(text: String): SemanticsNode? = screen.nodes().firstOrNull { text in it.texts }
-
-    private fun button(text: String): SemanticsNode =
-        checkNotNull(screen.nodes().firstOrNull { it.isButton && text in it.texts }) { "no button \"$text\"" }
-
-    private fun start(id: String, level: Int = 1, width: Int = 1240, height: Int = 900) {
-        open(id, level, width, height)
-        screen.act { screen.model.startSession() }
-    }
-
-    private fun open(id: String, level: Int = 1, width: Int = 1240, height: Int = 900) {
-        closeScreen()
-        val store = TrainerStore(folder.newFolder())
-        store.saveSettings(TrainerSettings(rotationMode = "FOCUS", categoryId = id, questionCount = 50))
-        store.saveStatistics(TrainingStatistics().recordLevel(id, level))
-        screen = TestScreen(width, height, store)
-    }
-
     private companion object {
-        const val DYNAMICS = "cat13-dynamics"
-        const val MIX_BALANCE = "live-mix-balance"
-
         /** The one name all answers share in [nameOf]. */
         const val ANSWERS = "Answers"
-
-        /** As large as the window becomes for a session, and about the smallest useful one. */
-        val SIZES = listOf(1240 to 900, 1100 to 700)
 
         val MAIN_BUTTONS = setOf("Confirm answer", "Commit notch", "Commit mix", "Next trial", "Try again")
 

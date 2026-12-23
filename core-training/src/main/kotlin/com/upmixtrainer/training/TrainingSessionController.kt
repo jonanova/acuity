@@ -291,20 +291,6 @@ class TrainingSessionController(
         return material
     }
 
-    /**
-     * Builds the processing for an arbitrary option, used to audition the
-     * correct answer and the listener's own answer after feedback (FR-5).
-     *
-     * Pass the [exercise] of the question on screen where the next question may
-     * already be loading, or may have failed to: the current one is then ahead.
-     */
-    fun effectFor(value: Double, level: LevelDefinition, exercise: Exercise = this.exercise): StereoEffect =
-        exercise.createEffect(
-            value,
-            level,
-            compensateLevel = config.compensateLevel && exercise.levelCompensationAvailable,
-        )
-
     fun answerMatch(value: Double, responseTimeMs: Long): AnswerResult {
         val categoryId = requireNotNull(currentCategoryId) { "No question in flight" }
         val result = engineFor(categoryId).answerMatch(value, responseTimeMs)
@@ -324,25 +310,31 @@ class TrainingSessionController(
     }
 
     /**
-     * Effect for auditioning an answer after the reveal.
+     * Effect for auditioning an answer to [question] after the reveal (FR-5):
+     * the correct one or the listener's own.
      *
-     * Both the chosen and the correct value are supplied, because in some
-     * categories the answer is a correction and the interesting thing to hear
-     * is whether it worked on the actual fault.
+     * The question comes along because in some categories the answer is a
+     * correction, and the interesting thing to hear is whether it worked on the
+     * actual fault. In a two-interval question the answer is the number of a
+     * presentation. Taken as a setting it was a compression ratio of 0, or noise
+     * as loud as the programme, so there it is always the version asked about.
      *
-     * [exercise] is the one of the question on screen, as for [effectFor].
+     * Pass the [exercise] of the question on screen where the next question may
+     * already be loading, or may have failed to: the current one is then ahead.
      */
     fun auditionEffectFor(
-        chosenValue: Double,
-        correctValue: Double,
+        value: Double,
+        question: Question,
         level: LevelDefinition,
         exercise: Exercise = this.exercise,
-    ): StereoEffect = exercise.createAuditionEffect(
-        chosenValue,
-        correctValue,
-        level,
-        compensateLevel = config.compensateLevel && exercise.levelCompensationAvailable,
-    )
+    ): StereoEffect {
+        val compensateLevel = config.compensateLevel && exercise.levelCompensationAvailable
+        // Built anew, although the question has one: the audio thread is using that.
+        if (question.isDiscrimination) {
+            return exercise.createEffect(exercise.intervalValue(level), level, compensateLevel)
+        }
+        return exercise.createAuditionEffect(value, question.correctValue ?: value, level, compensateLevel)
+    }
 
     /** One summary per category that was actually trained. */
     fun summaries(): List<SessionSummary> =

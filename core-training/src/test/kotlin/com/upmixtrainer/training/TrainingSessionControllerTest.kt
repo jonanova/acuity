@@ -172,7 +172,7 @@ class TrainingSessionControllerTest {
         val presentation = controller.nextQuestion(::load)
         assertNotNull(presentation)
         for (option in presentation!!.question.options) {
-            val effect = controller.effectFor(option.value, presentation.level)
+            val effect = controller.auditionEffectFor(option.value, presentation.question, presentation.level)
             effect.prepare(REFERENCE_SAMPLE_RATE)
             val block = FloatArray(512 * 2) { 0.1f }
             effect.process(block, 512)

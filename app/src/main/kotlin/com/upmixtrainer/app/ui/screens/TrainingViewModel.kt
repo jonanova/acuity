@@ -367,6 +367,7 @@ class TrainingViewModel(
         val activeController = controller ?: return
         val level = currentLevel ?: return
         val exercise = currentExercise ?: return
+        val question = currentQuestion ?: return
 
         // Mix check renders each answer as its own mix. The choice is noted
         // first, because rendering takes a moment and the last tap has to win.
@@ -385,7 +386,7 @@ class TrainingViewModel(
             return
         }
 
-        audioEngine.setEffect(activeController.effectFor(value, level, exercise))
+        audioEngine.setEffect(activeController.auditionEffectFor(value, question, level, exercise))
         switchTo(ComparisonPath.B)
     }
 

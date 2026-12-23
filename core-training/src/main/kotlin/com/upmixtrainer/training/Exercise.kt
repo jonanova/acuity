@@ -348,6 +348,15 @@ interface Exercise {
     ): StereoEffect = createEffect(value, level, compensateLevel)
 
     /**
+     * The setting a two-interval question at [level] is about.
+     *
+     * At threshold the amount is fixed by the rung; the question is only which
+     * interval carries it. Its options are numbers of intervals, never settings.
+     */
+    fun intervalValue(level: LevelDefinition): Double =
+        level.optionValues.minByOrNull { kotlin.math.abs(it) } ?: level.optionValues.first()
+
+    /**
      * Two-interval forced choice: both presentations are offered and the
      * listener says which one carries the change (task type T3, FR-8).
      *
@@ -362,9 +371,6 @@ interface Exercise {
         compensateLevel: Boolean,
         random: Random,
     ): Question {
-        // At threshold the amount is fixed by the rung; the question is only
-        // which interval carries it.
-        val value = level.optionValues.minByOrNull { kotlin.math.abs(it) } ?: level.optionValues.first()
         val swapped = random.nextBoolean()
 
         return Question(
@@ -376,7 +382,7 @@ interface Exercise {
             ),
             // The processed path is the second presentation unless swapped.
             correctIndex = if (swapped) 0 else 1,
-            effect = createEffect(value, level, compensateLevel),
+            effect = createEffect(intervalValue(level), level, compensateLevel),
             level = level.level,
             materialDifficulty = level.materialDifficulty,
             presentationSwapped = swapped,

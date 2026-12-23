@@ -26,12 +26,6 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.util.concurrent.Executors
-import javax.sound.sampled.AudioFileFormat
-import javax.sound.sampled.AudioFormat
-import javax.sound.sampled.AudioInputStream
-import javax.sound.sampled.AudioSystem
-import kotlin.math.PI
-import kotlin.math.sin
 
 /**
  * What the listener can still do when a question cannot be loaded, on the real
@@ -231,17 +225,6 @@ class FailedQuestionTest {
         withTimeout(30_000) { model.state.first(ready) }
     }
 
-    /** A steady tone with whole cycles in every block, so that each block has the same level. */
-    private fun tone(name: String, sampleRate: Int = 48_000): File {
-        val bytes = ByteArray(sampleRate * 2 * 4)
-        for (i in 0 until bytes.size / 2) {
-            val value = (8_000 * sin(2 * PI * 10 * (i / 2) / 512)).toInt()
-            bytes[i * 2] = value.toByte()
-            bytes[i * 2 + 1] = (value shr 8).toByte()
-        }
-        val file = File(folder.root, name)
-        val format = AudioFormat(sampleRate.toFloat(), 16, 2, true, false)
-        AudioSystem.write(AudioInputStream(bytes.inputStream(), format, bytes.size / 4L), AudioFileFormat.Type.WAVE, file)
-        return file
-    }
+    private fun tone(name: String, sampleRate: Int = 48_000): File =
+        writeSteadyTone(File(folder.root, name), sampleRate)
 }

@@ -1207,13 +1207,14 @@ class DesktopTrainerModel(
             return
         }
         // Coming back to B after the answer is revealed resumes whichever
-        // version was last auditioned, rather than silently reverting.
-        if (state.revealAnswer && state.audition == AuditionTarget.CHOSEN) {
-            auditionChosen()
-        } else if (state.revealAnswer) {
-            auditionCorrect()
-        } else {
+        // version was last auditioned, rather than silently reverting. The two
+        // presentations of a two-interval question stay what they were.
+        if (!state.revealAnswer || state.isDiscrimination) {
             switchTo(ComparisonPath.B)
+        } else if (state.audition == AuditionTarget.CHOSEN) {
+            auditionChosen()
+        } else {
+            auditionCorrect()
         }
     }
 
@@ -1481,7 +1482,7 @@ class DesktopTrainerModel(
         val activeController = controller ?: return
         val level = currentLevel ?: return
         val exercise = currentExercise ?: return
-        val question = currentQuestion
+        val question = currentQuestion ?: return
 
         // Mix balance compares two fader settings on one set of channels, so
         // "hear the correct answer" means the reference balance rather than a
@@ -1524,7 +1525,7 @@ class DesktopTrainerModel(
         // was really there, and the difference between the two is the lesson.
         // Notching their guess while the system rings somewhere else only
         // demonstrates that the notch missed, which the score already said.
-        if (exercise is FeedbackNotchExercise && question?.isMatch == true) {
+        if (exercise is FeedbackNotchExercise && question.isMatch) {
             engine.setEffect(exercise.createRingAt(value, level))
             // The howl is stopped on commit, so asking to hear one is a
             // request for sound.
@@ -1540,8 +1541,7 @@ class DesktopTrainerModel(
             return
         }
 
-        val correct = question?.correctValue ?: value
-        engine.setEffect(activeController.auditionEffectFor(value, correct, level, exercise))
+        engine.setEffect(activeController.auditionEffectFor(value, question, level, exercise))
         engine.selectedPath = ComparisonPath.B
         _state.update { it.copy(activePath = ComparisonPath.B, audition = target) }
     }

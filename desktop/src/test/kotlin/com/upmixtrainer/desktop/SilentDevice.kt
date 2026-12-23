@@ -1,12 +1,15 @@
 package com.upmixtrainer.desktop
 
 import com.upmixtrainer.desktop.audio.PcmEncoder
+import java.io.File
 import java.lang.reflect.Proxy
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.LockSupport
+import javax.sound.sampled.AudioFileFormat
 import javax.sound.sampled.AudioFormat
+import javax.sound.sampled.AudioInputStream
 import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.DataLine
 import javax.sound.sampled.Line
@@ -14,6 +17,8 @@ import javax.sound.sampled.LineUnavailableException
 import javax.sound.sampled.Mixer
 import javax.sound.sampled.SourceDataLine
 import javax.sound.sampled.spi.MixerProvider
+import kotlin.math.PI
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
@@ -111,4 +116,20 @@ class SilentDevice : MixerProvider() {
             }
         } as T
     }
+}
+
+/**
+ * Two seconds of a steady tone with whole cycles in every block, so that each
+ * block has the same [SilentDevice.level].
+ */
+fun writeSteadyTone(file: File, sampleRate: Int = 48_000): File {
+    val bytes = ByteArray(sampleRate * 2 * 4)
+    for (i in 0 until bytes.size / 2) {
+        val value = (8_000 * sin(2 * PI * 10 * (i / 2) / 512)).toInt()
+        bytes[i * 2] = value.toByte()
+        bytes[i * 2 + 1] = (value shr 8).toByte()
+    }
+    val format = AudioFormat(sampleRate.toFloat(), 16, 2, true, false)
+    AudioSystem.write(AudioInputStream(bytes.inputStream(), format, bytes.size / 4L), AudioFileFormat.Type.WAVE, file)
+    return file
 }
