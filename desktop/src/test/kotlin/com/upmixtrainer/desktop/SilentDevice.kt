@@ -50,10 +50,17 @@ class SilentDevice : MixerProvider() {
         /** Sample rates at which the device cannot be opened. */
         val refusedRates: MutableSet<Int> = ConcurrentHashMap.newKeySet()
 
+        /** What opening it at one of the [refusedRates] throws. */
+        @Volatile
+        var refusal: () -> Exception = ::refused
+
+        private fun refused() = LineUnavailableException("refused")
+
         private val blockLevels = LinkedBlockingQueue<Double>(1_000)
 
         fun use() {
             refusedRates.clear()
+            refusal = ::refused
             System.setProperty(SourceDataLine::class.java.name, SilentDevice::class.java.name)
             val format = AudioFormat(48_000f, 24, 2, true, false)
             val line = AudioSystem.getLine(DataLine.Info(SourceDataLine::class.java, format))
@@ -79,7 +86,7 @@ class SilentDevice : MixerProvider() {
                 when (method) {
                     "open" -> {
                         val format = arguments[0] as AudioFormat
-                        if (format.sampleRate.toInt() in refusedRates) throw LineUnavailableException("refused")
+                        if (format.sampleRate.toInt() in refusedRates) throw refusal()
                         bits = format.sampleSizeInBits
                         null
                     }

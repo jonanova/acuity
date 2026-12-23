@@ -273,8 +273,10 @@ These are tracked as work, not as finished features:
   their levels and scores.
 - Six categories are catalogued but not implemented, including all three that
   need binaural rendering.
-- Neither UI has automated interaction tests; both are verified by building,
-  launching and unit-testing the logic behind them.
+- The Android UI has no working interaction tests: those in `app/src/androidTest`
+  do not compile. It is verified by building, launching and unit-testing the logic
+  behind it. The desktop tests use the session screen with mouse and keys, but
+  neither in a real window nor with a real sound device.
 - Both apps are in English only. The Android project has translation files for six
   other languages, but the app does not read them.
 

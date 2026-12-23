@@ -184,7 +184,6 @@ class ComparisonButtonsTest : ScreenTest() {
     private fun transport(): SemanticsNode =
         screen.nodes().first { it.isButton && it.texts.firstOrNull() in listOf("Pause", "Play") }
 
-
     /** The buttons with a coloured outline: what a listener sees as the one that plays. */
     private fun lit(): List<String> = comparisonButtons().filter { button ->
         val bounds = button.boundsInRoot

@@ -683,7 +683,7 @@ class DesktopTrainerModel(
         val previous = engine.sampleRate.takeIf { engine.isRunning }
         try {
             engine.start(sampleRate)
-        } catch (e: AudioOutputUnavailableException) {
+        } catch (e: Exception) {
             if (previous != null) runCatching { engine.start(previous) }
             throw e
         }
@@ -843,9 +843,9 @@ class DesktopTrainerModel(
                     retargetEngine(material, system.chain)
                 } else if (rendered != null) {
                     // The path comes first: a hidden reference must not be
-                    // selected at the moment it is loaded.
+                    // selected at the moment it is loaded. Both versions come
+                    // together, because the reference alone would be on B too.
                     engine.selectedPath = startPath
-                    retargetEngine(material, question.effect)
                     // The controller has already rendered this version, so
                     // nothing heavy runs here on the UI thread.
                     engine.renderCore.setSourcePair(
@@ -926,13 +926,18 @@ class DesktopTrainerModel(
                     )
                 }
 
-            } catch (e: UnsupportedMaterialException) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
                 // A track that fails after its session has ended is not news.
                 if (controller !== activeController) return@launch
-                _state.update { it.copy(message = e.userFacingMessage, busy = false, loadFailed = true) }
-            } catch (e: AudioOutputUnavailableException) {
-                if (controller !== activeController) return@launch
-                _state.update { it.copy(message = e.message, busy = false, loadFailed = true) }
+                // Whatever went wrong, the screen must not go on waiting for it.
+                val reason = when (e) {
+                    is UnsupportedMaterialException -> e.userFacingMessage
+                    is AudioOutputUnavailableException -> e.message
+                    else -> "The question could not be loaded."
+                }
+                _state.update { it.copy(message = reason, busy = false, loadFailed = true) }
             }
         }
     }

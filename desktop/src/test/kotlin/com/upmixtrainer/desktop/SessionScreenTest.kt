@@ -395,7 +395,6 @@ class SessionScreenTest : ScreenTest() {
         }
     }
 
-
     /** The faders of Mix balance, without the output level below them. */
     private fun faders(): List<SemanticsNode> =
         if (state.faderNames.isEmpty()) emptyList() else screen.nodes().filter { it.isSlider }.dropLast(1)

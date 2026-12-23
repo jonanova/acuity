@@ -75,6 +75,14 @@ class FailedQuestionTest {
         firstQuestionCanBeTriedAgain { SilentDevice.refusedRates.clear() }
     }
 
+    @Test
+    fun `a first question that fails in an unforeseen way can be tried again`() {
+        open(tone("tone.wav"))
+        SilentDevice.refusedRates += 48_000
+        SilentDevice.refusal = { IllegalStateException("unforeseen") }
+        firstQuestionCanBeTriedAgain { SilentDevice.refusedRates.clear() }
+    }
+
     private fun firstQuestionCanBeTriedAgain(repair: () -> Unit) {
         act { model.startSession() }
         assertNotNull(state.message)
@@ -109,6 +117,14 @@ class FailedQuestionTest {
     fun `the answered question stays usable after the output fails`() {
         open(tone("other rate.wav", sampleRate = 44_100), tone("tone.wav"))
         SilentDevice.refusedRates += 44_100
+        answeredQuestionSurvivesFailedLoads()
+    }
+
+    @Test
+    fun `the answered question stays usable after an unforeseen failure`() {
+        open(tone("other rate.wav", sampleRate = 44_100), tone("tone.wav"))
+        SilentDevice.refusedRates += 44_100
+        SilentDevice.refusal = { IllegalStateException("unforeseen") }
         answeredQuestionSurvivesFailedLoads()
     }
 
