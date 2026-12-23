@@ -15,7 +15,7 @@ dependency. Both front-ends are thin shells over them, so what you tune on
 Windows is what runs on the phone.
 
 - **`desktop`** - a Windows/macOS/Linux app for trying the training design
-  quickly. Packages to a real `.exe`.
+  quickly. Packages to a real `.exe`, or to a Mac app and `.dmg`.
 - **`app`** - the Android app.
 
 ### Try it on Windows first
@@ -26,7 +26,7 @@ gradle :desktop:run
 
 # Or build a native Windows app with a launcher exe
 gradle :desktop:createDistributable
-.\desktop\build\compose\binaries\main\app\UpmixTrainer\UpmixTrainer.exe
+.\dist\main\app\Acuity\Acuity.exe
 
 # Or build an installer
 gradle :desktop:packageExe
@@ -42,6 +42,57 @@ moves sensibly, and whether the answer plot reads clearly. **What it is not
 good for:** latency and audio-path measurements. Desktop Java audio has its own
 buffering and Windows may resample, so the latency targets must still be
 measured on a real phone.
+
+### Build it for the Mac
+
+Each system's package has to be built on that system, so this needs a Mac. You
+do not need to know Gradle, the build tool. Everything happens in the Terminal
+app.
+
+1. **Install Java 17.** On <https://adoptium.net/temurin/releases/?version=17>
+   choose macOS, JDK and, for Apple silicon (M1 or later), `aarch64`. Download
+   the `.pkg` file and open it. Do not use Homebrew's JDK: the app carries a copy
+   of the Java it was built with, and Homebrew's needs files that exist only on
+   your Mac.
+
+2. **Get Gradle 8.5.** Run these two lines once. They put Gradle into your home
+   folder and change nothing else.
+
+   ```bash
+   curl -L -o ~/gradle-8.5-bin.zip https://services.gradle.org/distributions/gradle-8.5-bin.zip
+   unzip -q ~/gradle-8.5-bin.zip -d ~
+   ```
+
+3. **Go to this project's folder.** Type `cd` and a space, drag the folder from
+   Finder into the Terminal window and press Return.
+
+4. **Build.** The first of the two builds makes the app, the second a disk image
+   to pass on. Each ends with `BUILD SUCCESSFUL`. The first run also downloads
+   the libraries it needs, so it takes longer.
+
+   ```bash
+   export JAVA_HOME=$(/usr/libexec/java_home -v 17)
+   ~/gradle-8.5/bin/gradle :desktop:createDistributable
+   ~/gradle-8.5/bin/gradle :desktop:packageDmg
+   ```
+
+| Command | Where the result lands |
+| --- | --- |
+| `:desktop:createDistributable` | `dist/macos/main/app/Acuity.app` |
+| `:desktop:packageDmg` | `dist/macos/main/dmg/Acuity-1.0.0.dmg` |
+
+Good to know:
+
+- A new build deletes the previous one of the same kind.
+- A package built on Apple silicon runs only on Apple silicon.
+- The app is not signed with an Apple Developer account, so macOS warns about it
+  on other Macs and does not open it at first. To open it anyway, try once, then
+  go to System Settings > Privacy & Security and choose "Open Anyway".
+- macOS may ask whether Terminal may control Finder. That only arranges the
+  window of the disk image, and the build normally goes on if you refuse.
+- If the build stops with `Minimum supported Gradle version is 8.7`, it has found
+  an Android SDK on your Mac. Add `-Pandroid.overrideVersionCheck=true` to the
+  end of the command.
 
 ## What works today
 
@@ -59,6 +110,7 @@ measured on a real phone.
 | Training categories | 20 of 26 implemented, 6 catalogued as planned |
 | Mix check (which part of a generated mix is wrong, and which way) | Implemented and unit tested |
 | Windows desktop app (.exe) | Implemented, runs |
+| Mac desktop app (.dmg) | Builds and starts on Apple silicon with macOS 15 |
 | Android app | Not yet run on a physical device. Builds only with `-Pandroid.overrideVersionCheck=true` on Gradle 8.5, and without two unused files that do not compile (`DataStoreTrainerStore.kt`, `CsvExporter.kt`). Still missing: controls for Feedback ring-out and Mix balance, and correct marking of two-interval questions |
 | CSV export, localisation | Started; the apps do not use them yet |
 | Binaural categories | Not started |
@@ -110,7 +162,7 @@ core-training/   Pure Kotlin. Exercise interface, level ladders, adaptive rule,
                  session engine, category rotation, listening hints, lifetime
                  statistics, and the 26-category registry.
 desktop/         Compose Desktop. JavaSound output, file decoding, and the
-                 Windows harness. Packages to an .exe.
+                 desktop harness. Packages to an .exe or a .dmg.
 app/             Android. AudioTrack engine, MediaCodec decoding, Compose UI.
 ```
 
@@ -153,22 +205,26 @@ rather than showing a misleading flat line.
 
 ## Building
 
-Requires JDK 17. The Android module additionally needs an Android SDK with
-API 34.
+Requires JDK 17 and Gradle 8.5. The Android module additionally needs an
+Android SDK with API 34.
 
 ```powershell
 # Core logic and the desktop harness; no Android SDK needed.
 gradle :core-dsp:test :core-training:test :core-media:test :desktop:test
 
-# The Windows app.
+# The desktop app, for the system you build on.
 gradle :desktop:createDistributable
 
-# The Android app. Needs sdk.dir in local.properties or ANDROID_HOME set.
-gradle :app:assembleDebug
+# The Android app. Needs sdk.dir in local.properties or ANDROID_HOME set. For now
+# it also needs DataStoreTrainerStore.kt and CsvExporter.kt moved out of app/src:
+# the app does not use them, and they do not compile.
+gradle :app:assembleDebug "-Pandroid.overrideVersionCheck=true"
 ```
 
 `settings.gradle.kts` skips the `:app` module when no SDK is present, so
-everything except the Android build runs on a machine with only a JDK.
+everything except the Android build runs on a machine with only a JDK. When an
+SDK is present, every command needs `"-Pandroid.overrideVersionCheck=true"`,
+because the Android plugin asks for Gradle 8.7.
 
 ## Known gaps
 
