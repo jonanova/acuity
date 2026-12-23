@@ -9,6 +9,7 @@ import com.upmixtrainer.desktop.ui.Destination
 import com.upmixtrainer.dsp.ComparisonPath
 import com.upmixtrainer.dsp.PlotGeometry
 import com.upmixtrainer.training.CategoryRegistry
+import com.upmixtrainer.training.Exercise
 import com.upmixtrainer.training.TrainerSettings
 import com.upmixtrainer.training.TrainerStore
 import com.upmixtrainer.training.TrainingStatistics
@@ -178,7 +179,7 @@ class SessionScreenTest {
         assertNull(state.selectedIndex)
 
         // Answered with a control, so there is nothing to select at all.
-        for (exercise in listOf("live-feedback-notch", "live-mix-balance")) {
+        for (exercise in listOf("live-feedback-notch", MIX_BALANCE)) {
             start(exercise)
             screen.press(Key.One)
             assertNull(exercise, state.selectedIndex)
@@ -187,22 +188,22 @@ class SessionScreenTest {
 
     @Test
     fun `an exercise without curves uses the full width`() {
-        var checked = 0
+        val checked = mutableSetOf<String>()
         for (exercise in CategoryRegistry.availableExercises) {
-            for ((width, height) in SIZES) {
-                start(exercise.id, width = width, height = height)
+            for (level in levelsToDraw(exercise)) for ((width, height) in SIZES) {
+                start(exercise.id, level, width, height)
                 if (state.curves.isNotEmpty()) continue
-                val where = "${exercise.id} at $width x $height"
-                val header = statusHeader()
-                assertEquals(where, (RAIL_WIDTH + width) / 2f, header.center.x, 1f)
-                assertEquals(where, header.center.x, answerArea().center.x, 1f)
-                assertEquals(where, header.center.x, button("Confirm answer").boundsInRoot.center.x, 1f)
-                assertEquals(where, 760f, header.width, 1f)
-                assertEquals(where, 760f, answerArea().width, 1f)
-                checked++
+                checked += exercise.id
+                val where = "${exercise.id} level $level at $width x $height"
+                assertOneColumn("$where, before answering")
+                screen.press(Key.One)
+                screen.press(Key.Enter)
+                assertTrue(where, state.revealAnswer)
+                assertOneColumn("$where, after answering")
             }
         }
-        assertTrue("$checked", checked >= 10)
+        assertTrue("$checked", checked.size >= 10)
+        assertTrue("$checked", MIX_BALANCE in checked)
     }
 
     @Test
@@ -231,12 +232,13 @@ class SessionScreenTest {
     @Test
     fun `the controls are inside the window`() {
         for (exercise in CategoryRegistry.availableExercises) {
-            // The level with the most answers needs the most room.
-            val level = exercise.levels.maxBy { it.optionValues.size }.level
-            for ((width, height) in SIZES) {
-                val where = "${exercise.id} at $width x $height"
+            for (level in levelsToDraw(exercise)) for ((width, height) in SIZES) {
+                val where = "${exercise.id} level $level at $width x $height"
                 start(exercise.id, level, width, height)
                 assertControlsFit("$where, before answering")
+                assertEquals(where, state.faderNames.size, faders().size)
+                for (fader in faders()) assertWhole("$where, before answering", fader)
+                val bank = faderSteps()
                 if (state.curves.isEmpty()) {
                     assertEquals(where, state.optionLabels.size, answers().size)
                     for (answer in answers()) assertWhole("$where, before answering", answer)
@@ -247,11 +249,18 @@ class SessionScreenTest {
                 screen.press(Key.Enter)
                 assertTrue(where, state.revealAnswer)
                 assertControlsFit("$where, after answering")
+                assertEquals("$where: the faders move apart", bank, faderSteps())
                 if (state.curves.isEmpty()) {
                     assertWhole("$where, after answering", checkNotNull(find("Not quite") ?: find("Correct")))
                 }
             }
         }
+    }
+
+    /** The level with the most answers or faders needs the most room. Mix balance is drawn with the fewest too. */
+    private fun levelsToDraw(exercise: Exercise): List<Int> {
+        val fullest = exercise.levels.maxBy { it.optionValues.size }.level
+        return if (exercise.id == MIX_BALANCE) listOf(1, fullest) else listOf(fullest)
     }
 
     @Test
@@ -407,14 +416,40 @@ class SessionScreenTest {
     private fun answers(): List<SemanticsNode> = screen.nodes()
         .filter { it.isButton && it.parent?.config?.contains(SemanticsActions.ScrollToIndex) == true }
 
-    private fun answerArea(): Rect = answers().map { it.boundsInRoot }.let { all ->
-        Rect(all.minOf { it.left }, all.minOf { it.top }, all.maxOf { it.right }, all.maxOf { it.bottom })
+    /** The faders of Mix balance, without the output level below them. */
+    private fun faders(): List<SemanticsNode> =
+        if (state.faderNames.isEmpty()) emptyList() else screen.nodes().filter { it.isSlider }.dropLast(1)
+
+    /** How far each fader is from the one above it. */
+    private fun faderSteps(): List<Float> =
+        faders().map { it.fullBounds.top }.zipWithNext { above, below -> below - above }
+
+    /** The box around all answers, or around all faders with their names and figures. */
+    private fun answerArea(): Rect {
+        val rows = faders().map { it.fullBounds.center.y }
+        val inRows = screen.nodes().filter { node ->
+            (node.isSlider || node.texts.isNotEmpty()) && node.fullBounds.left > RAIL_WIDTH &&
+                rows.any { it in node.fullBounds.top..node.fullBounds.bottom }
+        }
+        val all = (answers() + inRows).map { it.fullBounds }
+        return Rect(all.minOf { it.left }, all.minOf { it.top }, all.maxOf { it.right }, all.maxOf { it.bottom })
     }
 
     /** The card with level, trial and score: the box around its first label. */
     private fun statusHeader(): Rect {
         val label = checkNotNull(find("LEVEL"))
-        return generateSequence(label) { it.parent }.first { it.boundsInRoot.width > 300f }.boundsInRoot
+        return generateSequence(label) { it.parent }.first { it.fullBounds.width > 300f }.fullBounds
+    }
+
+    /** Status, answers and main button below each other in the middle, 760 dp wide. */
+    private fun assertOneColumn(where: String) {
+        val main = screen.nodes().first { it.isButton && nameOf(it) in MAIN_BUTTONS }
+        for (part in listOf(statusHeader(), answerArea(), main.fullBounds)) {
+            assertEquals(where, (RAIL_WIDTH + screen.width) / 2f, part.center.x, 1f)
+            assertEquals(where, 760f, part.width, 1f)
+        }
+        assertTrue(where, statusHeader().bottom < answerArea().top)
+        assertTrue(where, answerArea().bottom < main.fullBounds.top)
     }
 
     private fun assertControlsFit(where: String) {
@@ -494,6 +529,7 @@ class SessionScreenTest {
 
     private companion object {
         const val DYNAMICS = "cat13-dynamics"
+        const val MIX_BALANCE = "live-mix-balance"
 
         /** The one name all answers share in [nameOf]. */
         const val ANSWERS = "Answers"
@@ -501,10 +537,11 @@ class SessionScreenTest {
         /** As large as the window becomes for a session, and about the smallest useful one. */
         val SIZES = listOf(1240 to 900, 1100 to 700)
 
+        val MAIN_BUTTONS = setOf("Confirm answer", "Commit notch", "Commit mix", "Next trial", "Try again")
+
         /** What must never scroll: everything below the question, and the action bar. */
-        val FIXED_CONTROLS = setOf(
+        val FIXED_CONTROLS = MAIN_BUTTONS + setOf(
             "Pause", "Play", "A", "B", "Correct", "Yours", "1", "2",
-            "Confirm answer", "Commit notch", "Commit mix", "Next trial", "Try again",
             "Output", "Different track", "End session",
         )
 

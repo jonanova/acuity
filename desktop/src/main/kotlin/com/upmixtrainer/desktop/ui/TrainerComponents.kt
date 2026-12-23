@@ -700,24 +700,19 @@ fun FaderBank(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     // Where it should have been, drawn on the same track so the
-                    // gap is visible rather than needing arithmetic.
+                    // gap is visible rather than needing arithmetic. It takes the
+                    // height of the fader, so nothing moves when it appears.
                     val target = referencePositions?.getOrElse(index) { null }
                     if (target != null) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .height(28.dp),
-                        ) {
-                            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(28.dp)) {
-                                val usable = size.width - 20.dp.toPx()
-                                val x = 10.dp.toPx() + usable * (target / 100.0).toFloat()
-                                drawLine(
-                                    color = TrainerColours.Correct,
-                                    start = androidx.compose.ui.geometry.Offset(x, size.height * 0.2f),
-                                    end = androidx.compose.ui.geometry.Offset(x, size.height * 0.8f),
-                                    strokeWidth = 2.dp.toPx(),
-                                )
-                            }
+                        androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+                            val usable = size.width - 20.dp.toPx()
+                            val x = 10.dp.toPx() + usable * (target / 100.0).toFloat()
+                            drawLine(
+                                color = TrainerColours.Correct,
+                                start = androidx.compose.ui.geometry.Offset(x, 0f),
+                                end = androidx.compose.ui.geometry.Offset(x, size.height),
+                                strokeWidth = 2.dp.toPx(),
+                            )
                         }
                     }
                 }

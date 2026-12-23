@@ -862,6 +862,11 @@ class DesktopTrainerModel(
 
                 val exercise = presentation.exercise
                 val progress = presentation.progress
+                // Start in the middle of the range, so the listener sweeps
+                // toward the answer rather than being handed a starting point
+                // that hints at it. The range of a mix is in dB, not a sweep.
+                val sweepStart = question.matchRange?.takeIf { setup == null }
+                    ?.let { r -> kotlin.math.sqrt(r.start * r.endInclusive) }
                 _state.update {
                     it.copy(
                         categoryTitle = presentation.categoryTitle,
@@ -878,15 +883,10 @@ class DesktopTrainerModel(
                         correctToAdvance = progress.correctToAdvance,
                         wrongToRegress = progress.wrongToRegress,
                         atTopLevel = progress.atTopLevel,
-                        curves = if (presentation.question.isMatch &&
-                            presentation.question.matchRange != null
-                        ) {
-                            val start = presentation.question.matchRange!!.let { r ->
-                                kotlin.math.sqrt(r.start * r.endInclusive)
-                            }
-                            sweepCurves(start, SWEEP_PLOT_Q, null)
-                        } else {
-                            runCatching { exercise.responseCurves(presentation.level) }
+                        curves = when {
+                            setup != null -> emptyList()
+                            sweepStart != null -> sweepCurves(sweepStart, SWEEP_PLOT_Q, null)
+                            else -> runCatching { exercise.responseCurves(presentation.level) }
                                 .getOrDefault(emptyList())
                         },
                         optionLabels = presentation.question.options.map { o -> o.label },
@@ -901,12 +901,7 @@ class DesktopTrainerModel(
                         isDiscrimination = presentation.question.isDiscrimination,
                         isMatch = presentation.question.isMatch,
                         matchRange = presentation.question.matchRange ?: (100.0..10_000.0),
-                        // Start in the middle of the range, so the listener
-                        // sweeps toward the answer rather than being handed a
-                        // starting point that hints at it.
-                        matchValueHz = presentation.question.matchRange
-                            ?.let { r -> kotlin.math.sqrt(r.start * r.endInclusive) }
-                            ?: 1000.0,
+                        matchValueHz = sweepStart ?: 1000.0,
                         matchTargetHz = null,
                         faderNames = mixSetup?.channelNames ?: emptyList(),
                         faderPositions = mixSetup?.positions() ?: emptyList(),
