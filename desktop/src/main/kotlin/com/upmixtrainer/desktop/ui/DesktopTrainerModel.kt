@@ -750,6 +750,8 @@ class DesktopTrainerModel(
                     it.copy(
                         busy = false,
                         activePath = ComparisonPath.A,
+                        // The answer can come while the track loads, and light "Correct".
+                        audition = AuditionTarget.NONE,
                         isPaused = false,
                         nowPlaying = material.metadata.title,
                         takeChanges = activeController.takeChanges,

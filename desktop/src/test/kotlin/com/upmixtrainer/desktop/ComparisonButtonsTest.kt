@@ -95,6 +95,19 @@ class ComparisonButtonsTest : ScreenTest() {
         assertEquals(listOf("A", "Correct", "Yours"), comparisonButtons().map(::nameOf))
     }
 
+    @Test
+    fun `a different track that arrives after the answer lights one button`() {
+        start(DYNAMICS)
+        click(inRow("B"))
+        screen.press(Key.One)
+        screen.act {
+            screen.model.useDifferentTake()
+            screen.model.submit()
+        }
+        assertTrue(state.revealAnswer)
+        assertLit("Dynamics", "A")
+    }
+
     /** Answers until one is right, and checks the buttons after each wrong one. */
     private fun answerUntilRight(afterWrong: List<String>) {
         while (true) {
