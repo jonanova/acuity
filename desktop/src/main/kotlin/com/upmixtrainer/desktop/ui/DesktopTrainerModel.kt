@@ -53,6 +53,7 @@ import com.upmixtrainer.training.SessionSummary
 import com.upmixtrainer.training.TrainingSessionController
 import com.upmixtrainer.training.TrainingStatistics
 import com.upmixtrainer.training.distancePhrase
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -730,13 +731,7 @@ class DesktopTrainerModel(
         _state.update { it.copy(busy = true) }
         scope.launch {
             try {
-                val material = activeController.differentTake { reference ->
-                    if (reference.providerId == BuiltInSignalProvider.PROVIDER_ID) {
-                        builtIn.load(reference, SAMPLE_RATE)
-                    } else {
-                        provider.load(reference, SAMPLE_RATE)
-                    }
-                }
+                val material = activeController.differentTake(::load)
                 // A long file can still be decoding when the next question
                 // arrives or the session ends, and must not play over either.
                 if (controller !== activeController || currentQuestion !== question) return@launch
@@ -775,13 +770,7 @@ class DesktopTrainerModel(
 
         loading = scope.launch {
             try {
-                val presentation = activeController.nextQuestion { reference ->
-                    if (reference.providerId == BuiltInSignalProvider.PROVIDER_ID) {
-                        builtIn.load(reference, SAMPLE_RATE)
-                    } else {
-                        provider.load(reference, SAMPLE_RATE)
-                    }
-                }
+                val presentation = activeController.nextQuestion(::load)
 
                 if (presentation == null) {
                     engine.stop()
@@ -943,11 +932,32 @@ class DesktopTrainerModel(
                 }
 
             } catch (e: UnsupportedMaterialException) {
+                // A track that fails after its session has ended is not news.
+                if (controller !== activeController) return@launch
                 _state.update { it.copy(message = e.userFacingMessage, busy = false, loadFailed = true) }
             } catch (e: AudioOutputUnavailableException) {
+                if (controller !== activeController) return@launch
                 _state.update { it.copy(message = e.message, busy = false, loadFailed = true) }
             }
         }
+    }
+
+    /**
+     * Decodes a track. A locked or damaged file can fail in many ways, and to
+     * the listener they all mean the same: this one is no use, try the next.
+     */
+    private suspend fun load(reference: MaterialReference): ProgramMaterial = try {
+        if (reference.providerId == BuiltInSignalProvider.PROVIDER_ID) {
+            builtIn.load(reference, SAMPLE_RATE)
+        } else {
+            provider.load(reference, SAMPLE_RATE)
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: UnsupportedMaterialException) {
+        throw e
+    } catch (e: Exception) {
+        throw UnsupportedMaterialException("\"${reference.title}\" could not be read.", e)
     }
 
     /** Enter and the main button: answers the question, or moves on when there is none to answer. */

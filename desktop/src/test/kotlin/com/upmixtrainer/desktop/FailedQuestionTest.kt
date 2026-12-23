@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -18,6 +19,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -65,6 +67,14 @@ class FailedQuestionTest {
     }
 
     @Test
+    fun `a first question whose track cannot be opened can be tried again`() {
+        val track = tone("tone.wav")
+        open(track)
+        lock(track)
+        firstQuestionCanBeTriedAgain { track.setReadable(true) }
+    }
+
+    @Test
     fun `a first question without an audio output can be tried again`() {
         open(tone("tone.wav"))
         SilentDevice.refusedRates += 48_000
@@ -108,6 +118,45 @@ class FailedQuestionTest {
         answeredQuestionSurvivesFailedLoads()
     }
 
+    @Test
+    fun `a different track that cannot be opened leaves the question as it was`() {
+        val locked = tone("locked.wav")
+        open(locked, tone("tone.wav"))
+        lock(locked)
+        act { model.startSession() }
+        if (state.trial == 0) act { model.confirmOrContinue() }
+
+        act { model.useDifferentTake() }
+        assertEquals("\"locked\" could not be read.", state.message)
+        assertEquals("tone", state.nowPlaying)
+        assertFalse(state.canContinue)
+        answer()
+        assertEquals(1, state.answeredCount)
+    }
+
+    @Test
+    fun `a load that fails after its session ended does not touch the next session`() {
+        val track = tone("tone.wav")
+        open(track)
+        val away = File(folder.root, "away.wav")
+        track.renameTo(away)
+
+        runBlocking(ui) {
+            model.startSession()
+            // Queued behind the load, so by now the load is running. Its failure
+            // has to wait for this thread, and arrives in the next session.
+            launch {
+                Thread.sleep(200)
+                model.endSession()
+                away.renameTo(track)
+                model.startSession()
+            }
+        }
+        await { it.trial == 1 && !it.busy }
+        assertFalse(state.canContinue)
+        assertNull(state.message)
+    }
+
     /**
      * Of two tracks the pool never takes one twice in a row, so with one of them
      * unusable every other load fails. Some of those failures fall on a change
@@ -149,6 +198,12 @@ class FailedQuestionTest {
         store.saveStatistics(TrainingStatistics().recordLevel("dyn-level-match", 2))
         model = DesktopTrainerModel(CoroutineScope(SupervisorJob() + ui), engine, store = store)
         await { it.tracks.size == tracks.size }
+    }
+
+    /** Skips the test for a user, or on a system, that can read the file regardless. */
+    private fun lock(track: File) {
+        track.setReadable(false)
+        assumeFalse("this user can read every file", track.canRead())
     }
 
     private fun answer() = act {
