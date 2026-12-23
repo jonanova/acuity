@@ -301,6 +301,7 @@ private fun TrainingScreen(state: DesktopUiState, model: DesktopTrainerModel) {
                     processedLabel = state.processedLabel,
                     activePath = state.activePath,
                     enabled = !state.busy && state.comparisonAvailable,
+                    canSwitch = state.comparisonAvailable,
                     onSelect = model::switchTo,
                     revealAnswer = state.revealAnswer,
                     correctAnswerLabel = state.correctAnswerLabel,

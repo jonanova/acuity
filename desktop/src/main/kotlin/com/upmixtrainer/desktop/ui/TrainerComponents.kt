@@ -174,6 +174,8 @@ fun ComparisonControl(
     processedLabel: String,
     activePath: ComparisonPath,
     enabled: Boolean,
+    /** False while the other side is still hidden, when Space does nothing. */
+    canSwitch: Boolean,
     onSelect: (ComparisonPath) -> Unit,
     modifier: Modifier = Modifier,
     /** After answering, B splits into the correct answer and the listener's. */
@@ -255,7 +257,11 @@ fun ComparisonControl(
 
             Box(Modifier.size(8.dp).clip(CircleShape).background(dotColour))
             Spacer(Modifier.width(8.dp))
-            Text("$text   (Space to switch)", fontSize = 12.sp, color = TrainerColours.Muted)
+            Text(
+                if (canSwitch) "$text   (Space to switch)" else text,
+                fontSize = 12.sp,
+                color = TrainerColours.Muted,
+            )
         }
     }
 }

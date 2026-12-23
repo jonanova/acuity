@@ -624,9 +624,24 @@ class DesktopTrainerModel(
             profile = profile,
         )
 
+        // The last session may have ended on an open question. Until the first
+        // new one arrives there is nothing to show, choose or answer.
+        currentQuestion = null
         _state.update {
             it.copy(
-               destination = Destination.TRAIN,
+                revealAnswer = false,
+                selectedIndex = null,
+                categoryTitle = "",
+                instruction = "",
+                optionLabels = emptyList(),
+                optionBadges = emptyList(),
+                curves = emptyList(),
+                faderNames = emptyList(),
+                isMatch = false,
+                isDiscrimination = false,
+                timeLimitSeconds = null,
+                timedOut = false,
+                destination = Destination.TRAIN,
                 showPreferences = false,
                 inSession = true,
                 totalTrials = current.questionCount,
@@ -722,6 +737,7 @@ class DesktopTrainerModel(
                     )
                 }
             } catch (e: Exception) {
+                if (controller !== activeController || currentQuestion !== question) return@launch
                 _state.update { it.copy(busy = false, message = e.message) }
             }
         }
@@ -748,6 +764,9 @@ class DesktopTrainerModel(
                     val summaries = activeController.summaries()
                     persistStatistics(statistics.recordAll(summaries))
                     val summary = activeController.summary()
+                    // Recorded and over: a late track must not start playing,
+                    // and another Enter must not record the session again.
+                    controller = null
                     _state.update {
                         it.copy(
                             inSession = false,
@@ -1161,6 +1180,9 @@ class DesktopTrainerModel(
         val activeController = controller ?: return
         val question = currentQuestion ?: return
         if (_state.value.revealAnswer) return
+        // The controller moves on before the screen does, so an answer given
+        // now would be scored against a question nobody has seen.
+        if (loading?.isActive == true) return
 
         stopCountdown()
         val exercise = activeController.currentExercise ?: return
