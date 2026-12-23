@@ -117,8 +117,10 @@ class RenderCore(
         // B goes first. A swap already past its own read of B still cannot
         // attach a stale version, because it replaces B only if B is unchanged.
         processed.set(null)
-        pendingProcessed.set(null)
+        // Before the last atomic write, which is what makes this plain field
+        // visible to the audio thread.
         this.source = source
+        pendingProcessed.set(null)
     }
 
     /**
@@ -257,8 +259,10 @@ class RenderCore(
                     // Only while a pair is set: setSource drops B, and a version
                     // queued before that must not reappear.
                     // B is read before the queue is taken and replaced only if
-                    // still unchanged, so neither a new question nor a second
-                    // queued version can be overwritten or lost.
+                    // still unchanged, so a new question is never overwritten.
+                    // A queued version can still be lost: if a new pair is set
+                    // and a version queued for it between the two reads, the
+                    // exchange fails and the pair keeps the B it came with.
                     val current = processed.get()
                     val queued = pendingProcessed.getAndSet(null)
                     if (queued != null && current != null) processed.compareAndSet(current, queued)

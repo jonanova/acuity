@@ -240,7 +240,8 @@ private fun AnswerGrid(
  *
  * The two comparison buttons are the most used controls in the app, so they get
  * the largest touch targets and the clearest state. They are labelled with the
- * category's own words ("Flat" / "EQ") rather than "A" / "B".
+ * category's own words ("Flat" / "EQ"), except in two-interval questions: there
+ * they stay "A" / "B", because the words would give the answer away.
  */
 @Composable
 private fun ComparisonControls(
