@@ -29,7 +29,8 @@ dependencies {
     testImplementation(libs.junit)
 }
 
-val isMacOs = System.getProperty("os.name").startsWith("Mac")
+val osName: String = System.getProperty("os.name")
+val isMacOs = osName.startsWith("Mac")
 
 // Packaging deletes everything in its output folder first. macOS gets a folder
 // of its own, so that a Mac build never wipes a Windows build kept in dist/.
@@ -65,7 +66,7 @@ compose.desktop {
             }
 
             // No signing identity: the app carries only the automatic local
-            // signature, so macOS warns about it on any other Mac.
+            // signature, so macOS warns about copies it marks as downloaded.
             macOS {
                 iconFile.set(project.file("src/main/resources/icons/Acuity.icns"))
                 bundleID = "com.upmixtrainer.acuity"
@@ -83,9 +84,14 @@ compose.desktop {
  * looking for it.
  */
 val reportDistributionPath by tasks.registering {
+    val launcher = when {
+        isMacOs -> "Acuity.app"
+        osName.startsWith("Windows") -> "Acuity/Acuity.exe"
+        else -> "Acuity/bin/Acuity"
+    }
     val application = rootProject.layout.projectDirectory
         .dir("$packageDir/main/app")
-        .file(if (isMacOs) "Acuity.app" else "Acuity/Acuity.exe")
+        .file(launcher)
         .asFile
     doLast {
         logger.lifecycle("Application: $application")

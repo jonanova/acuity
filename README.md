@@ -63,10 +63,14 @@ app.
    unzip -q ~/gradle-8.5-bin.zip -d ~
    ```
 
-3. **Go to this project's folder.** Type `cd` and a space, drag the folder from
+3. **Get the code.** On <https://github.com/jonanova/acuity> press the green
+   "Code" button, choose "Download ZIP" and unpack the file. `git clone` works
+   as well.
+
+4. **Go to this project's folder.** Type `cd` and a space, drag the folder from
    Finder into the Terminal window and press Return.
 
-4. **Build.** The first of the two builds makes the app, the second a disk image
+5. **Build.** The first of the two builds makes the app, the second a disk image
    to pass on. Each ends with `BUILD SUCCESSFUL`. The first run also downloads
    the libraries it needs, so it takes longer.
 
@@ -85,9 +89,11 @@ Good to know:
 
 - A new build deletes the previous one of the same kind.
 - A package built on Apple silicon runs only on Apple silicon.
-- The app is not signed with an Apple Developer account, so macOS warns about it
-  on other Macs and does not open it at first. To open it anyway, try once, then
-  go to System Settings > Privacy & Security and choose "Open Anyway".
+- The app is not signed with an Apple Developer account. macOS therefore warns
+  about any copy it marks as downloaded, for example one that reached another Mac
+  through a browser or AirDrop, and does not open it at first. To open it anyway,
+  try once, then go to System Settings > Privacy & Security and choose "Open
+  Anyway".
 - macOS may ask whether Terminal may control Finder. That only arranges the
   window of the disk image, and the build normally goes on if you refuse.
 - If the build stops with `Minimum supported Gradle version is 8.7`, it has found
