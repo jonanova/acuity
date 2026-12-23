@@ -38,6 +38,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** Which answer path B plays once the question is answered. */
+enum class Audition { CORRECT, YOURS }
+
 /** Everything the training screen needs to draw itself. */
 data class TrainingUiState(
     val categoryTitle: String = "",
@@ -64,6 +67,8 @@ data class TrainingUiState(
      * "2". Null in every other question.
      */
     val activeSlot: Int? = null,
+    /** Which answer is playing. Null while the reference plays, and before the answer. */
+    val audition: Audition? = null,
     val isPlaying: Boolean = false,
     val materialTitle: String = "",
     val warning: String? = null,
@@ -104,9 +109,6 @@ class TrainingViewModel(
 
     /** For questions that render their own versions: the reference and those versions. */
     private var comparison: RenderedComparison? = null
-
-    /** The answer last asked for by ear, so a slow render cannot replace a later choice. */
-    private var auditioned: Double? = null
 
     /** False while the app is out of sight, when nothing may start playing. */
     private val onScreen = MutableStateFlow(true)
@@ -228,7 +230,6 @@ class TrainingViewModel(
                 val material = presentation.material
                 val rendered = presentation.comparison
                 comparison = rendered
-                auditioned = null
                 val withheld = rendered?.referenceWithheld == true
                 // "1" always comes first. Starting on the unchanged version
                 // would light its number, and that is the answer.
@@ -282,6 +283,7 @@ class TrainingViewModel(
                         feedback = null,
                         activePath = if (twoIntervals) ComparisonPath.A else startPath,
                         activeSlot = if (twoIntervals) FIRST else null,
+                        audition = null,
                         isPlaying = true,
                         materialTitle = material.metadata.title,
                     )
@@ -317,10 +319,10 @@ class TrainingViewModel(
         // A hidden reference stays hidden until the answer is in, however it
         // is asked for.
         if (comparison?.canHear(path, _state.value.revealAnswer) == false) return
-        // Going back to the reference drops a version that is still rendering.
-        if (path == ComparisonPath.A) auditioned = null
+        // Once it is answered B is the correct answer, whatever it played last.
+        if (path == ComparisonPath.B && _state.value.revealAnswer) return auditionCorrect()
         audioEngine.selectedPath = path
-        _state.update { it.copy(activePath = path) }
+        _state.update { it.copy(activePath = path, audition = null) }
     }
 
     /** Plays presentation [slot] of a two-interval question: 0 for "1", 1 for "2". */
@@ -358,6 +360,11 @@ class TrainingViewModel(
                 correctIndex = question.correctIndex,
                 revealAnswer = true,
                 referenceHidden = false,
+                // B becomes "Correct" at this moment. If it is playing, that
+                // button has to show it.
+                audition = Audition.CORRECT.takeIf { _ ->
+                    it.activePath == ComparisonPath.B && it.activeSlot == null
+                },
                 feedback = describe(result),
                 scorePercent = if (progress.answered == 0) 0.0
                 else progress.correct * 100.0 / progress.answered,
@@ -380,33 +387,32 @@ class TrainingViewModel(
         // Match questions carry their answer in matchTarget and may have no
         // options at all, so correctOption would throw on one.
         val value = question.correctValue ?: return
-        audition(value)
+        audition(value, Audition.CORRECT)
     }
 
     /** Auditions the listener's own answer. */
     fun auditionChosen() {
         val question = currentQuestion ?: return
         val selected = _state.value.selectedIndex ?: return
-        audition(question.options[selected].value)
+        audition(question.options[selected].value, Audition.YOURS)
     }
 
-    private fun audition(value: Double) {
+    private fun audition(value: Double, target: Audition) {
         val activeController = controller ?: return
         val level = currentLevel ?: return
         val exercise = currentExercise ?: return
         val question = currentQuestion ?: return
 
-        // Mix check renders each answer as its own mix. The choice is noted
-        // first, because rendering takes a moment and the last tap has to win.
+        // The state moves first: mix check renders each answer as its own mix,
+        // which takes a moment, and the last tap has to win.
+        _state.update { it.copy(activePath = ComparisonPath.B, audition = target) }
         val rendered = comparison
         if (rendered != null) {
-            auditioned = value
-            _state.update { it.copy(activePath = ComparisonPath.B) }
             viewModelScope.launch {
                 val version = withContext(Dispatchers.Default) { rendered.version(value) }
                 // Back on the thread that loads questions, and nothing below
                 // suspends, so a version cannot land in a later question.
-                if (comparison !== rendered || auditioned != value) return@launch
+                if (comparison !== rendered || _state.value.audition != target) return@launch
                 audioEngine.setProcessedSource(version)
                 audioEngine.selectedPath = ComparisonPath.B
             }
@@ -414,7 +420,7 @@ class TrainingViewModel(
         }
 
         audioEngine.setEffect(activeController.auditionEffectFor(value, question, level, exercise))
-        switchTo(ComparisonPath.B)
+        audioEngine.selectedPath = ComparisonPath.B
     }
 
     fun setOutputTrimDb(value: Double) {

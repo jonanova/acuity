@@ -137,13 +137,6 @@ fun TrainingScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            // "1" and "2" stay what they were, so both can be heard again as is.
-            if (state.activeSlot == null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = viewModel::auditionCorrect) { Text("Hear correct") }
-                    OutlinedButton(onClick = viewModel::auditionChosen) { Text("Hear yours") }
-                }
-            }
         }
 
         if (state.referenceHidden) {
@@ -154,16 +147,17 @@ fun TrainingScreen(
             )
         }
 
-        ComparisonControls(
-            state = state,
-            onSelectPath = viewModel::switchTo,
-            onSelectPresentation = viewModel::selectPresentation,
-            canSubmit = state.selectedIndex != null && !state.revealAnswer,
-            // A question that failed to load cannot be answered, only skipped.
-            canContinue = state.revealAnswer || state.loadFailed,
-            onSubmit = viewModel::submit,
-            onNext = viewModel::nextQuestion,
-        )
+        ComparisonControls(state, viewModel)
+
+        // A question that failed to load cannot be answered, only skipped.
+        val canContinue = state.revealAnswer || state.loadFailed
+        Button(
+            onClick = if (canContinue) viewModel::nextQuestion else viewModel::submit,
+            enabled = canContinue || state.selectedIndex != null,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(if (canContinue) "Next" else "Done")
+        }
 
         StatusStrip(
             level = state.level,
@@ -237,22 +231,20 @@ private fun AnswerGrid(
 }
 
 /**
- * The A/B pair plus the commit button.
+ * The versions to compare.
  *
- * The two comparison buttons are the most used controls in the app, so they get
- * the largest touch targets and the clearest state. They are labelled with the
- * category's own words ("Flat" / "EQ"), except in two-interval questions: there
- * they are "1" and "2", because the words would give the answer away.
+ * These are the most used controls in the app, so they get the largest touch
+ * targets and the clearest state. They are labelled with the category's own
+ * words ("Flat" / "EQ"), except in two-interval questions: there they are "1"
+ * and "2", because the words would give the answer away.
+ *
+ * After the answer the changed version is called "Correct", and a wrong answer
+ * is there to be heard beside it. A right one would sound the same.
  */
 @Composable
 private fun ComparisonControls(
     state: TrainingUiState,
-    onSelectPath: (ComparisonPath) -> Unit,
-    onSelectPresentation: (Int) -> Unit,
-    canSubmit: Boolean,
-    canContinue: Boolean,
-    onSubmit: () -> Unit,
-    onNext: () -> Unit,
+    model: TrainingViewModel,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -264,7 +256,7 @@ private fun ComparisonControls(
                 ComparisonButton(
                     label = "${slot + 1}",
                     active = state.activeSlot == slot,
-                    onClick = { onSelectPresentation(slot) },
+                    onClick = { model.selectPresentation(slot) },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -272,23 +264,24 @@ private fun ComparisonControls(
             ComparisonButton(
                 label = state.referenceLabel,
                 active = state.activePath == ComparisonPath.A,
-                onClick = { onSelectPath(ComparisonPath.A) },
+                onClick = { model.switchTo(ComparisonPath.A) },
                 enabled = !state.referenceHidden,
                 modifier = Modifier.weight(1f),
             )
             ComparisonButton(
-                label = state.processedLabel,
-                active = state.activePath == ComparisonPath.B,
-                onClick = { onSelectPath(ComparisonPath.B) },
+                label = if (state.revealAnswer) "Correct" else state.processedLabel,
+                active = state.activePath == ComparisonPath.B && state.audition != Audition.YOURS,
+                onClick = { model.switchTo(ComparisonPath.B) },
                 modifier = Modifier.weight(1f),
             )
-        }
-        Button(
-            onClick = if (canContinue) onNext else onSubmit,
-            enabled = canContinue || canSubmit,
-            modifier = Modifier.weight(1f),
-        ) {
-            Text(if (canContinue) "Next" else "Done")
+            if (state.revealAnswer && state.selectedIndex != state.correctIndex) {
+                ComparisonButton(
+                    label = "Yours",
+                    active = state.audition == Audition.YOURS,
+                    onClick = model::auditionChosen,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
     }
 }
