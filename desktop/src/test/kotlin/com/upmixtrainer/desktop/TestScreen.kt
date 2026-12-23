@@ -132,6 +132,12 @@ class TestScreen(val width: Int, val height: Int, store: TrainerStore) : AutoClo
         act { scene.sendPointerEvent(PointerEventType.Release, to) }
     }
 
+    /** Turns the mouse wheel over [at]; negative [steps] go towards the top. */
+    fun scroll(at: Offset, steps: Float) = act {
+        scene.sendPointerEvent(PointerEventType.Move, at)
+        scene.sendPointerEvent(PointerEventType.Scroll, at, scrollDelta = Offset(0f, steps))
+    }
+
     /** Presses a key as the window does it: what the screen does not use goes to the shortcuts. */
     fun press(key: Key) {
         for (type in listOf(KeyEventType.KeyDown, KeyEventType.KeyUp)) {

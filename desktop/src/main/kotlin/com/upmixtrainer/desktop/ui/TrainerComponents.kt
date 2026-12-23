@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import com.upmixtrainer.training.Palette
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.upmixtrainer.dsp.ComparisonPath
@@ -650,6 +651,8 @@ fun FaderBank(
     anchorChannel: Int,
     anchorName: String,
     toleranceDb: Double,
+    /** Added to the 2 dp between two rows. */
+    extraSpacing: Dp,
     onFaderChange: (Int, Double) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -680,7 +683,7 @@ fun FaderBank(
             val isAnchor = revealed && index == anchorChannel
             val withinTolerance = revealed && kotlin.math.abs(deviation ?: 0.0) <= toleranceDb
             Row(
-                Modifier.fillMaxWidth(),
+                Modifier.fillMaxWidth().padding(top = if (index == 0) 0.dp else extraSpacing),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -746,6 +749,9 @@ fun FaderBank(
                         },
                         modifier = Modifier.width(42.dp),
                     )
+                } else {
+                    // Or the faders would get shorter when the figures appear.
+                    Text("", Modifier.width(42.dp))
                 }
             }
         }

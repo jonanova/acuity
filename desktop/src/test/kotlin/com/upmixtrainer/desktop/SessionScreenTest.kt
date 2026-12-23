@@ -395,10 +395,6 @@ class SessionScreenTest : ScreenTest() {
         }
     }
 
-    /** The faders of Mix balance, without the output level below them. */
-    private fun faders(): List<SemanticsNode> =
-        if (state.faderNames.isEmpty()) emptyList() else screen.nodes().filter { it.isSlider }.dropLast(1)
-
     /** How far each fader is from the one above it. */
     private fun faderSteps(): List<Float> =
         faders().map { it.fullBounds.top }.zipWithNext { above, below -> below - above }
@@ -446,13 +442,6 @@ class SessionScreenTest : ScreenTest() {
                 )
             }
         }
-    }
-
-    private fun assertWhole(where: String, node: SemanticsNode) {
-        val window = Rect(0f, 0f, screen.width.toFloat(), screen.height.toFloat())
-        val bounds = node.fullBounds
-        assertEquals("$where: ${node.texts} is cut off", bounds, node.boundsInRoot)
-        assertEquals("$where: ${node.texts} is outside the window", bounds, bounds.intersect(window))
     }
 
     private fun assertOnlyPauseWorks() {

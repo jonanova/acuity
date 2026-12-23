@@ -61,6 +61,11 @@ private val DIGIT_KEYS = listOf(
  * click on itself: the answer was chosen again instead of confirmed. Only the
  * mouse gives the focus back. A control reached with Tab keeps it, and Enter
  * presses that control.
+ *
+ * Nothing below this may need the focus after a click: a text field would lose
+ * it at once. That the focus is given back after it was taken, not before, rests
+ * on internals of Compose 1.6.11, so `SessionScreenTest` has to pass on any other
+ * version.
  */
 @Composable
 internal fun Modifier.clicksLeaveNoFocus(): Modifier {

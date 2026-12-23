@@ -1,11 +1,13 @@
 package com.upmixtrainer.desktop
 
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import com.upmixtrainer.training.TrainerSettings
 import com.upmixtrainer.training.TrainerStore
 import com.upmixtrainer.training.TrainingStatistics
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
@@ -70,6 +72,17 @@ abstract class ScreenTest {
 
     protected fun answers(): List<SemanticsNode> = screen.nodes()
         .filter { it.isButton && it.parent?.config?.contains(SemanticsActions.ScrollToIndex) == true }
+
+    /** The faders of Mix balance, without the output level below them. */
+    protected fun faders(): List<SemanticsNode> =
+        if (state.faderNames.isEmpty()) emptyList() else screen.nodes().filter { it.isSlider }.dropLast(1)
+
+    protected fun assertWhole(where: String, node: SemanticsNode) {
+        val window = Rect(0f, 0f, screen.width.toFloat(), screen.height.toFloat())
+        val bounds = node.fullBounds
+        assertEquals("$where: ${node.texts} is cut off", bounds, node.boundsInRoot)
+        assertEquals("$where: ${node.texts} is outside the window", bounds, bounds.intersect(window))
+    }
 
     protected companion object {
         const val DYNAMICS = "cat13-dynamics"

@@ -39,13 +39,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -256,8 +259,13 @@ private fun QuestionColumn(
         //
         // With the status on top a low window cannot show all of it, and then
         // it is the end that has to be seen: the answers, later the verdict.
+        // Whoever has scrolled up is taken back there when one of them arrives.
+        val scroll = rememberScrollState()
+        LaunchedEffect(state.trial, state.revealAnswer) {
+            if (alone) scroll.scrollTo(0)
+        }
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState(), reverseScrolling = alone),
+            Modifier.weight(1f).verticalScroll(scroll, reverseScrolling = alone),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (alone) StatusHeader(state)
@@ -266,22 +274,28 @@ private fun QuestionColumn(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             ) {
                 Column(Modifier.padding(14.dp)) {
-                    Text(
-                        state.categoryTitle,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
+                    // Side by side: a line of its own for the link is height
+                    // that the faders and the verdict need.
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            state.categoryTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            onClick = model::openHelpForCurrentCategory,
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                            modifier = Modifier.height(24.dp),
+                        ) {
+                            Text("What should I listen for?", fontSize = 11.sp)
+                        }
+                    }
                     Text(
                         state.instruction,
                         style = MaterialTheme.typography.bodySmall,
                         color = TrainerColours.Muted,
                     )
-                    TextButton(
-                        onClick = model::openHelpForCurrentCategory,
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-                    ) {
-                        Text("What should I listen for?", fontSize = 11.sp)
-                    }
                 }
             }
 
@@ -309,6 +323,10 @@ private fun QuestionColumn(
                     anchorChannel = state.anchorChannel,
                     anchorName = state.anchorName,
                     toleranceDb = state.matchTolerance,
+                    extraSpacing = faderSpacing(
+                        with(LocalDensity.current) { scroll.viewportSize.toDp() },
+                        state.faderNames.size,
+                    ),
                     onFaderChange = model::setFader,
                 )
             } else if (state.isMatch) {
@@ -392,6 +410,19 @@ private fun QuestionColumn(
     }
 }
 
+/**
+ * What to add between the faders in a scrolling part of this [height]: 40 dp
+ * from one to the next, or less where the verdict would not fit below them.
+ *
+ * The verdict has its room from the start, or the faders would move under the
+ * listener's eyes at the moment they show how far off they are.
+ */
+private fun faderSpacing(height: Dp, faders: Int): Dp {
+    val besideFaders = 352.dp // Status, instruction and verdict, with a line for a new level.
+    val spare = height - besideFaders - 22.dp * faders
+    return (spare / (faders - 1)).coerceIn(0.dp, 18.dp)
+}
+
 /** Answers the question, goes to the next one, or tries again after [ProblemMessage]. */
 @Composable
 private fun CommitButton(state: DesktopUiState, model: DesktopTrainerModel) {
@@ -439,44 +470,52 @@ private fun TrainingActionBar(state: DesktopUiState, model: DesktopTrainerModel)
             .padding(horizontal = 26.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column {
-            Text(
-                "Space A/B  -  P play/pause  -  1-9 pick an answer  -  Enter confirm/next",
-                fontSize = 10.sp,
-                color = TrainerColours.Muted,
-            )
-            Text(
-                "Now playing: ${state.nowPlaying}   -   ${state.outputDescription}",
-                fontSize = 10.sp,
-                color = ShellColours.Dim,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        // All that End session leaves.
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            // As wide as the text, but a long name must not push the buttons out. The
+            // lines of 24 sp that Material sets would be too high for the bar.
+            Column(Modifier.weight(1f, fill = false)) {
+                Text(
+                    "Space A/B  -  P play/pause  -  1-9 pick an answer  -  Enter confirm/next",
+                    fontSize = 10.sp,
+                    lineHeight = 14.sp,
+                    color = TrainerColours.Muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    "Now playing: ${state.nowPlaying}   -   ${state.outputDescription}",
+                    fontSize = 10.sp,
+                    lineHeight = 14.sp,
+                    color = ShellColours.Dim,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.width(18.dp))
+
+            // Swapping unsuitable material is a repair, not a shortcut: the
+            // question and its answer are untouched, so this cannot be used to
+            // hunt for an easier one.
+            Row(
+                Modifier
+                    .height(ShellMetrics.ControlHeight)
+                    .clip(RoundedCornerShape(7.dp))
+                    .border(1.dp, ShellColours.Outline, RoundedCornerShape(7.dp))
+                    .clickable(enabled = state.canChangeTake) {
+                        model.useDifferentTake()
+                    }
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    if (state.takeChanges > 0) "Different track (${state.takeChanges})" else "Different track",
+                    fontSize = 11.5.sp,
+                    color = if (state.canChangeTake) ShellColours.Body else Color(0xFF4A535F),
+                )
+            }
         }
         Spacer(Modifier.width(18.dp))
-
-        // Swapping unsuitable material is a repair, not a shortcut: the
-        // question and its answer are untouched, so this cannot be used to
-        // hunt for an easier one.
-        Row(
-            Modifier
-                .height(ShellMetrics.ControlHeight)
-                .clip(RoundedCornerShape(7.dp))
-                .border(1.dp, ShellColours.Outline, RoundedCornerShape(7.dp))
-                .clickable(enabled = state.canChangeTake) {
-                    model.useDifferentTake()
-                }
-                .padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                if (state.takeChanges > 0) "Different track (${state.takeChanges})" else "Different track",
-                fontSize = 11.5.sp,
-                color = if (state.canChangeTake) ShellColours.Body else Color(0xFF4A535F),
-            )
-        }
-
-        Spacer(Modifier.weight(1f))
         Row(
             Modifier
                 .height(ShellMetrics.ControlHeight)
