@@ -1,6 +1,7 @@
 package com.upmixtrainer.desktop
 
 import com.upmixtrainer.desktop.media.DesktopFileProvider
+import com.upmixtrainer.desktop.media.readUpTo
 import com.upmixtrainer.dsp.Loudness
 import com.upmixtrainer.media.MaterialCapability
 import com.upmixtrainer.media.MaterialPool
@@ -10,12 +11,14 @@ import com.upmixtrainer.training.BandIdExercise
 import com.upmixtrainer.training.SessionConfig
 import com.upmixtrainer.training.TrainingSessionController
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.InputStream
 import javax.sound.sampled.AudioFileFormat
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioInputStream
@@ -121,6 +124,34 @@ class DesktopFileProviderTest {
         val material = provider.load(reference, 48_000)
         // maxSeconds is 5 for this provider.
         assertTrue("decoded ${material.loop.frames} frames", material.loop.frames <= 5 * 48_000 + 1)
+    }
+
+    /** Hands out [reads] one by one, then ends. An empty one is a read that returned 0. */
+    private fun decoder(vararg reads: ByteArray) = object : InputStream() {
+        private val left = ArrayDeque(reads.toList())
+        override fun read(): Int = error("only block reads are used")
+        override fun read(target: ByteArray, offset: Int, length: Int): Int {
+            val next = left.removeFirstOrNull() ?: return -1
+            next.copyInto(target, offset)
+            return next.size
+        }
+    }
+
+    @Test
+    fun `a decoder that sometimes has nothing ready is read to its end`() {
+        // The Vorbis decoder does this at the start and between blocks.
+        val nothing = ByteArray(0)
+        val stream = decoder(nothing, nothing, byteArrayOf(1, 2), nothing, byteArrayOf(3, 4))
+        assertArrayEquals(byteArrayOf(1, 2, 3, 4), readUpTo(100, stream))
+    }
+
+    @Test(timeout = 10_000)
+    fun `a decoder that never has anything ready does not hang the app`() {
+        val stuck = object : InputStream() {
+            override fun read(): Int = error("only block reads are used")
+            override fun read(target: ByteArray, offset: Int, length: Int): Int = 0
+        }
+        assertEquals(0, readUpTo(100, stuck).size)
     }
 
     @Test
