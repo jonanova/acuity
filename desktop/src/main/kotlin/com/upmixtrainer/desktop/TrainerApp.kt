@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -27,6 +28,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalMinimumInteractiveComponentEnforcement
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -34,13 +38,18 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.upmixtrainer.desktop.ui.ComparisonControl
@@ -73,6 +82,7 @@ import com.upmixtrainer.training.CategoryRegistry
 import com.upmixtrainer.training.CategoryStatus
 import com.upmixtrainer.training.RotationMode
 import com.upmixtrainer.training.TrainingMode
+import kotlin.math.ceil
 
 @Composable
 fun TrainerApp(model: DesktopTrainerModel, onPickFolder: () -> Unit, onPickFiles: () -> Unit) {
@@ -86,7 +96,8 @@ fun TrainerApp(model: DesktopTrainerModel, onPickFolder: () -> Unit, onPickFiles
         color = MaterialTheme.colorScheme.background,
         contentColor = MaterialTheme.colorScheme.onBackground,
     ) {
-        Column(Modifier.fillMaxSize()) {
+        // Title bar and rail included: the way back from the manual is a click as well.
+        Column(Modifier.fillMaxSize().clicksLeaveNoFocus()) {
             AcuityTopBar(
                 mode = state.sessionMode,
                 onModeChange = model::setSessionMode,
@@ -106,6 +117,7 @@ fun TrainerApp(model: DesktopTrainerModel, onPickFolder: () -> Unit, onPickFiles
                     when (state.destination) {
                         Destination.PROGRESS -> StatisticsScreen(
                             statistics = state.statistics,
+                            mixCheckScores = state.mixCheckScores,
                             storeLocation = state.storeLocation,
                             onClearAll = model::clearStatistics,
                             onClearCategory = model::clearCategoryStatistics,
@@ -158,70 +170,136 @@ private fun TrainingScreen(state: DesktopUiState, model: DesktopTrainerModel) {
     // bar sits on the bottom edge. End session lands where Start session was,
     // which is where the hand already is.
     Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.weight(1f).padding(20.dp),
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
+        Box(
+            Modifier.weight(1f).fillMaxWidth().padding(20.dp),
+            contentAlignment = Alignment.TopCenter,
         ) {
-        // Left: the plot, which is where the answer is chosen.
-        Column(
-            Modifier.weight(1.1f),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            StatusHeader(state)
+            when {
+                state.categoryTitle.isEmpty() -> FirstQuestionPending(state, model)
 
-            if (state.curves.isNotEmpty()) {
-                ResponsePlot(
-                    curves = state.curves,
-                    selectedIndex = state.selectedIndex,
-                    correctIndex = state.correctIndex,
-                    revealAnswer = state.revealAnswer,
-                    onSelect = model::select,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                // Nothing to draw, so no half of the window is kept for it.
+                state.curves.isEmpty() -> Compact {
+                    QuestionColumn(state, model, Modifier.widthIn(max = 760.dp))
+                }
+
+                else -> Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                    // Left: the plot, which is where the answer is chosen.
+                    Column(
+                        Modifier.weight(1.1f),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        StatusHeader(state)
+                        ResponsePlot(
+                            curves = state.curves,
+                            selectedIndex = state.selectedIndex,
+                            correctIndex = state.correctIndex,
+                            revealAnswer = state.revealAnswer,
+                            onSelect = model::select,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    QuestionColumn(state, model, Modifier.weight(1f))
+                }
             }
         }
+        TrainingActionBar(state, model)
+    }
+}
 
-        // Right: instruction, answers, comparison and commit.
+/** Stands in for the question until there is a first one: it is loading, or it could not be loaded. */
+@Composable
+private fun FirstQuestionPending(state: DesktopUiState, model: DesktopTrainerModel) {
+    Column(
+        Modifier.widthIn(max = 760.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (state.busy) {
+            Text(
+                "Loading the first question\u2026",
+                color = TrainerColours.Muted,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        } else {
+            ProblemMessage(state)
+            CommitButton(state, model)
+        }
+    }
+}
+
+/**
+ * Takes out height that only looks like space.
+ *
+ * Material sets the smallest print in lines of 24 sp and gives every control
+ * room for a finger. With everything in one column that pushed the status out of
+ * the window as soon as a verdict arrived.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Compact(content: @Composable () -> Unit) = CompositionLocalProvider(
+    LocalTextStyle provides LocalTextStyle.current.copy(lineHeight = TextUnit.Unspecified),
+    LocalMinimumInteractiveComponentEnforcement provides false,
+    content = content,
+)
+
+/** Instruction, answers, comparison and commit. Without a plot beside it, the status comes first. */
+@Composable
+private fun QuestionColumn(
+    state: DesktopUiState,
+    model: DesktopTrainerModel,
+    modifier: Modifier = Modifier,
+) {
+    val alone = state.curves.isEmpty()
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // The upper part scrolls, the controls below it do not. A verdict
+        // banner carrying a long hint can easily be taller than the space
+        // left for it, and an unscrolled column has nowhere to put the
+        // overflow: the commit button ended up drawn on top of the output
+        // slider. Letting the explanation scroll keeps the controls where
+        // the hand expects them however much text arrives.
+        //
+        // With the status on top a low window cannot show all of it, and then
+        // it is the end that has to be seen: the answers, later the verdict.
+        // Whoever has scrolled up is taken back there when one of them arrives.
+        val scroll = rememberScrollState()
+        LaunchedEffect(state.trial, state.revealAnswer) {
+            if (alone) scroll.scrollTo(0)
+        }
         Column(
-            Modifier.weight(1f),
+            Modifier.weight(1f).verticalScroll(scroll, reverseScrolling = alone),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // The upper part scrolls, the controls below it do not. A verdict
-            // banner carrying a long hint can easily be taller than the space
-            // left for it, and an unscrolled column has nowhere to put the
-            // overflow: the commit button ended up drawn on top of the output
-            // slider. Letting the explanation scroll keeps the controls where
-            // the hand expects them however much text arrives.
-            Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
+            if (alone) StatusHeader(state)
+
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             ) {
                 Column(Modifier.padding(14.dp)) {
-                    Text(
-                        state.categoryTitle,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
+                    // Side by side: a line of its own for the link is height
+                    // that the faders and the verdict need.
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            state.categoryTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            onClick = model::openHelpForCurrentCategory,
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                            modifier = Modifier.height(24.dp),
+                        ) {
+                            Text("What should I listen for?", fontSize = 11.sp)
+                        }
+                    }
                     Text(
                         state.instruction,
                         style = MaterialTheme.typography.bodySmall,
                         color = TrainerColours.Muted,
                     )
-                    TextButton(
-                        onClick = model::openHelpForCurrentCategory,
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-                    ) {
-                        Text("What should I listen for?", fontSize = 11.sp)
-                    }
                 }
             }
 
-            state.message?.let {
-                Text(it, color = TrainerColours.Wrong, style = MaterialTheme.typography.bodySmall)
-            }
+            ProblemMessage(state)
 
             if (state.timeLimitSeconds != null && !state.revealAnswer) {
                 CountdownBar(
@@ -245,6 +323,10 @@ private fun TrainingScreen(state: DesktopUiState, model: DesktopTrainerModel) {
                     anchorChannel = state.anchorChannel,
                     anchorName = state.anchorName,
                     toleranceDb = state.matchTolerance,
+                    extraSpacing = faderSpacing(
+                        with(LocalDensity.current) { scroll.viewportSize.toDp() },
+                        state.faderNames.size,
+                    ),
                     onFaderChange = model::setFader,
                 )
             } else if (state.isMatch) {
@@ -273,33 +355,33 @@ private fun TrainingScreen(state: DesktopUiState, model: DesktopTrainerModel) {
                 hint = state.hint,
                 levelChangeMessage = state.levelChangeMessage,
             )
+        }
 
-            }
-
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.Top,
-            ) {
-                TransportButton(
-                    isPaused = state.isPaused,
-                    enabled = state.inSession && !state.busy,
-                    onToggle = model::togglePause,
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            TransportButton(
+                isPaused = state.isPaused,
+                enabled = state.inSession && !state.busy,
+                onToggle = model::togglePause,
+            )
+            if (state.isDiscrimination) {
+                DiscriminationControl(
+                    modifier = Modifier.weight(1f),
+                    activeSlot = model.activeSlot(),
+                    enabled = !state.busy,
+                    onSelectSlot = model::selectPresentation,
                 )
-                if (state.isDiscrimination) {
-                    DiscriminationControl(
-                        modifier = Modifier.weight(1f),
-                        activeSlot = model.activeSlot(),
-                        enabled = !state.busy,
-                        onSelectSlot = model::selectPresentation,
-                    )
-                } else {
+            } else {
                 ComparisonControl(
                     modifier = Modifier.weight(1f),
                     referenceLabel = state.referenceLabel,
                     processedLabel = state.processedLabel,
                     activePath = state.activePath,
                     enabled = !state.busy && state.comparisonAvailable,
+                    canSwitch = state.comparisonAvailable,
                     onSelect = model::switchTo,
                     revealAnswer = state.revealAnswer,
                     correctAnswerLabel = state.correctAnswerLabel,
@@ -308,42 +390,65 @@ private fun TrainingScreen(state: DesktopUiState, model: DesktopTrainerModel) {
                     onAuditionCorrect = model::auditionCorrect,
                     onAuditionChosen = model::auditionChosen,
                 )
-                }
-            }
-
-            Button(
-                onClick = if (state.revealAnswer) model::nextQuestion else model::submit,
-                enabled = state.revealAnswer || state.isMatch || state.selectedIndex != null,
-                modifier = Modifier.fillMaxWidth().height(50.dp),
-            ) {
-                Text(
-                    when {
-                        state.revealAnswer -> "Next trial"
-                        state.faderNames.isNotEmpty() -> "Commit mix"
-                        state.isMatch -> "Commit notch"
-                        else -> "Confirm answer"
-                    },
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text("Output ${state.outputTrimDb.toInt()} dB", fontSize = 11.sp, color = TrainerColours.Muted)
-                Slider(
-                    value = state.outputTrimDb.toFloat(),
-                    onValueChange = { model.setOutputTrimDb(it.toDouble()) },
-                    valueRange = -40f..6f,
-                    modifier = Modifier.width(200.dp),
-                )
-            }
-
             }
         }
-        TrainingActionBar(state, model)
+
+        CommitButton(state, model)
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("Output ${state.outputTrimDb.toInt()} dB", fontSize = 11.sp, color = TrainerColours.Muted)
+            Slider(
+                value = state.outputTrimDb.toFloat(),
+                onValueChange = { model.setOutputTrimDb(it.toDouble()) },
+                valueRange = -40f..6f,
+                modifier = Modifier.width(200.dp),
+            )
+        }
+    }
+}
+
+/**
+ * What to add between the faders in a scrolling part of this [height]: 40 dp
+ * from one to the next, or less where the verdict would not fit below them.
+ *
+ * The verdict has its room from the start, or the faders would move under the
+ * listener's eyes at the moment they show how far off they are.
+ */
+private fun faderSpacing(height: Dp, faders: Int): Dp {
+    val besideFaders = 352.dp // Status, instruction and verdict, with a line for a new level.
+    val spare = height - besideFaders - 22.dp * faders
+    return (spare / (faders - 1)).coerceIn(0.dp, 18.dp)
+}
+
+/** Answers the question, goes to the next one, or tries again after [ProblemMessage]. */
+@Composable
+private fun CommitButton(state: DesktopUiState, model: DesktopTrainerModel) {
+    Button(
+        onClick = model::confirmOrContinue,
+        enabled = state.canContinue || state.isMatch || state.selectedIndex != null,
+        modifier = Modifier.fillMaxWidth().height(50.dp),
+    ) {
+        Text(
+            when {
+                state.loadFailed -> "Try again"
+                state.revealAnswer -> "Next trial"
+                state.faderNames.isNotEmpty() -> "Commit mix"
+                state.isMatch -> "Commit notch"
+                else -> "Confirm answer"
+            },
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+@Composable
+private fun ProblemMessage(state: DesktopUiState) {
+    state.message?.let {
+        Text(it, color = TrainerColours.Wrong, style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -365,48 +470,52 @@ private fun TrainingActionBar(state: DesktopUiState, model: DesktopTrainerModel)
             .padding(horizontal = 26.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column {
-            Text(
-                "Space A/B  -  P play/pause  -  1-9 pick an answer  -  Enter confirm/next",
-                fontSize = 10.sp,
-                color = TrainerColours.Muted,
-            )
-            Text(
-                "Now playing: ${state.nowPlaying}   -   ${state.outputDescription}",
-                fontSize = 10.sp,
-                color = ShellColours.Dim,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        // All that End session leaves.
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            // As wide as the text, but a long name must not push the buttons out. The
+            // lines of 24 sp that Material sets would be too high for the bar.
+            Column(Modifier.weight(1f, fill = false)) {
+                Text(
+                    "Space A/B  -  P play/pause  -  1-9 pick an answer  -  Enter confirm/next",
+                    fontSize = 10.sp,
+                    lineHeight = 14.sp,
+                    color = TrainerColours.Muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    "Now playing: ${state.nowPlaying}   -   ${state.outputDescription}",
+                    fontSize = 10.sp,
+                    lineHeight = 14.sp,
+                    color = ShellColours.Dim,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.width(18.dp))
+
+            // Swapping unsuitable material is a repair, not a shortcut: the
+            // question and its answer are untouched, so this cannot be used to
+            // hunt for an easier one.
+            Row(
+                Modifier
+                    .height(ShellMetrics.ControlHeight)
+                    .clip(RoundedCornerShape(7.dp))
+                    .border(1.dp, ShellColours.Outline, RoundedCornerShape(7.dp))
+                    .clickable(enabled = state.canChangeTake) {
+                        model.useDifferentTake()
+                    }
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    if (state.takeChanges > 0) "Different track (${state.takeChanges})" else "Different track",
+                    fontSize = 11.5.sp,
+                    color = if (state.canChangeTake) ShellColours.Body else Color(0xFF4A535F),
+                )
+            }
         }
         Spacer(Modifier.width(18.dp))
-
-        // Swapping unsuitable material is a repair, not a shortcut: the
-        // question and its answer are untouched, so this cannot be used to
-        // hunt for an easier one.
-        Row(
-            Modifier
-                .height(ShellMetrics.ControlHeight)
-                .clip(RoundedCornerShape(7.dp))
-                .border(1.dp, ShellColours.Outline, RoundedCornerShape(7.dp))
-                .clickable(enabled = !state.revealAnswer && !state.busy) {
-                    model.useDifferentTake()
-                }
-                .padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                if (state.takeChanges > 0) "Different track (${state.takeChanges})" else "Different track",
-                fontSize = 11.5.sp,
-                color = if (state.revealAnswer || state.busy) {
-                    Color(0xFF4A535F)
-                } else {
-                    ShellColours.Body
-                },
-            )
-        }
-
-        Spacer(Modifier.weight(1f))
         Row(
             Modifier
                 .height(ShellMetrics.ControlHeight)
@@ -526,13 +635,23 @@ private fun StatusHeader(state: DesktopUiState) {
  */
 @Composable
 private fun AnswerGrid(state: DesktopUiState, model: DesktopTrainerModel) {
+    // Beside a plot there can be two dozen answers, which scroll in a fixed place.
+    // Without one there are few: they share the whole width, three to a row at
+    // most, and take the height they need.
+    val alone = state.curves.isEmpty()
+    val count = state.optionLabels.size
+    val rows = ceil(count / 3f).toInt()
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 165.dp),
+        columns = if (alone) {
+            GridCells.Fixed(ceil(count / rows.toFloat()).toInt())
+        } else {
+            GridCells.Adaptive(minSize = 165.dp)
+        },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxWidth().height(160.dp),
+        modifier = Modifier.fillMaxWidth().height(if (alone) (rows * 60 - 8).dp else 160.dp),
     ) {
-        items(count = state.optionLabels.size) { index ->
+        items(count) { index ->
             val isCorrect = state.revealAnswer && index == state.correctIndex
             val isWrongChoice = state.revealAnswer &&
                 index == state.selectedIndex &&

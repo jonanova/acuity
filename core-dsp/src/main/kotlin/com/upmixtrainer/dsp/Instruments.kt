@@ -7,7 +7,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * Additive synthesis for the built-in mix.
+ * Additive synthesis for the generated mix.
  *
  * An earlier version made every part from band-limited noise bursts. That is
  * cheap to write and sounds it: noise through a band-pass has no harmonic

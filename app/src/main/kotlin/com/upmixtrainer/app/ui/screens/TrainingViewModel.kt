@@ -8,11 +8,14 @@ import com.upmixtrainer.dsp.ResponseCurve
 import com.upmixtrainer.media.MaterialCatalog
 import com.upmixtrainer.media.MaterialPool
 import com.upmixtrainer.media.MaterialReference
+import com.upmixtrainer.media.ProgramMaterial
 import com.upmixtrainer.media.UnsupportedMaterialException
 import com.upmixtrainer.training.AnswerResult
 import com.upmixtrainer.training.CategoryRegistry
+import com.upmixtrainer.training.Exercise
 import com.upmixtrainer.training.LevelDefinition
 import com.upmixtrainer.training.Question
+import com.upmixtrainer.training.RenderedComparison
 import com.upmixtrainer.training.SessionConfig
 import com.upmixtrainer.training.SessionSummary
 import com.upmixtrainer.training.TrainingMode
@@ -21,11 +24,17 @@ import com.upmixtrainer.training.ListeningProfile
 import com.upmixtrainer.training.SessionPlan
 import com.upmixtrainer.training.TrainingStatistics
 import com.upmixtrainer.training.TrainingSessionController
+import com.upmixtrainer.training.distancePhrase
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Everything the training screen needs to draw itself. */
 data class TrainingUiState(
@@ -33,6 +42,8 @@ data class TrainingUiState(
     val instructionKey: String = "instruction_generic",
     val referenceLabel: String = "A",
     val processedLabel: String = "B",
+    /** Whether the reference may not be heard yet, because this level hides it until the answer. */
+    val referenceHidden: Boolean = false,
     val level: Int = 1,
     val trial: Int = 0,
     val totalTrials: Int = 20,
@@ -48,6 +59,8 @@ data class TrainingUiState(
     val isPlaying: Boolean = false,
     val materialTitle: String = "",
     val warning: String? = null,
+    /** Whether the last question could not be loaded, so the listener has to be able to ask for another. */
+    val loadFailed: Boolean = false,
     val summary: SessionSummary? = null,
     val mode: TrainingMode = TrainingMode.TEST,
 )
@@ -69,9 +82,26 @@ class TrainingViewModel(
     val state: StateFlow<TrainingUiState> = _state.asStateFlow()
 
     private var controller: TrainingSessionController? = null
+
+    // The question on screen, with what it takes to play its answers again. The
+    // controller may already be ahead, in another category.
     private var currentQuestion: Question? = null
     private var currentLevel: LevelDefinition? = null
+    private var currentExercise: Exercise? = null
     private var questionShownAt: Long = 0
+
+    /** The next question being prepared; rendering a mix check takes about a second. */
+    private var loading: Job? = null
+
+    /** For questions that render their own versions: the reference and those versions. */
+    private var comparison: RenderedComparison? = null
+
+    /** The answer last asked for by ear, so a slow render cannot replace a later choice. */
+    private var auditioned: Double? = null
+
+    /** False while the app is out of sight, when nothing may start playing. */
+    private val onScreen = MutableStateFlow(true)
+    private var playingWhenLeft = false
 
     /** Handed the summaries when a session ends, so statistics can be saved. */
     private var recordSession: (List<SessionSummary>) -> Unit = {}
@@ -79,8 +109,8 @@ class TrainingViewModel(
     /**
      * Starts a session over a pool of tracks.
      *
-     * Each question draws a different track at a random offset, so the listener
-     * cannot answer from familiarity with one passage.
+     * Each question draws a different track that suits the exercise, so the
+     * listener cannot answer from familiarity with one passage.
      */
     fun startSession(
         categoryId: String,
@@ -129,6 +159,8 @@ class TrainingViewModel(
 
         recordSession = onSessionRecorded
 
+        // A question still loading belongs to the session this one replaces.
+        loading?.cancel()
         controller = TrainingSessionController(
             plan = plan,
             pool = MaterialPool(trainable),
@@ -157,40 +189,68 @@ class TrainingViewModel(
 
     fun nextQuestion() {
         val activeController = controller ?: return
+        // Two questions prepared at once would show one and score the other.
+        if (loading?.isActive == true) return
+        _state.update { it.copy(loadFailed = false) }
 
-        viewModelScope.launch {
+        loading = viewModelScope.launch {
             try {
-                val presentation = activeController.nextQuestion { reference ->
-                    catalog.provider(reference.providerId).load(reference, DEFAULT_SAMPLE_RATE)
-                }
+                val presentation = activeController.nextQuestion(::load)
 
                 if (presentation == null) {
                     // Statistics are written here rather than by the caller,
                     // so a session cannot finish without being recorded.
                     recordSession(activeController.summaries())
-                    _state.update {
-                        it.copy(summary = activeController.summary(), revealAnswer = false)
-                    }
+                    // Over: another press must not record it again.
+                    controller = null
+                    _state.update { it.copy(summary = activeController.summary()) }
                     return@launch
                 }
 
+                // Out of sight, the question waits for the listener to return.
+                onScreen.first { it }
+
+                val exercise = presentation.exercise
                 currentQuestion = presentation.question
                 currentLevel = presentation.level
+                currentExercise = exercise
                 questionShownAt = System.currentTimeMillis()
 
                 // Tracks in a pool may differ in sample rate, and the output
                 // follows the material rather than resampling it.
                 val material = presentation.material
+                val rendered = presentation.comparison
+                comparison = rendered
+                auditioned = null
+                val withheld = rendered?.referenceWithheld == true
+                val startPath = if (withheld) ComparisonPath.B else ComparisonPath.A
+
+                // The path comes first: a hidden reference must not be selected
+                // at the moment it is loaded.
+                audioEngine.selectedPath = startPath
                 if (!audioEngine.isRunning || audioEngine.sampleRate != material.metadata.sampleRate) {
                     audioEngine.start(material.metadata.sampleRate)
                 }
-                audioEngine.setSource(material.loop)
-                audioEngine.setEffect(presentation.question.effect)
-                audioEngine.selectedPath = ComparisonPath.A
+                if (rendered != null) {
+                    // The controller has already rendered this version, so
+                    // nothing heavy runs here on the UI thread.
+                    audioEngine.setSourcePair(
+                        rendered.reference.loop,
+                        rendered.version(presentation.question.correctOption.value),
+                    )
+                } else {
+                    audioEngine.setSource(material.loop)
+                    audioEngine.setEffect(presentation.question.effect)
+                }
 
-                val exercise = activeController.exercise
+                // "First or Second" asks which one is changed; names would tell.
+                val named = !presentation.question.isDiscrimination
                 _state.update {
                     it.copy(
+                        categoryTitle = presentation.categoryTitle,
+                        referenceLabel = if (named) exercise.referenceLabel else "A",
+                        processedLabel = if (named) exercise.processedLabel else "B",
+                        referenceHidden = withheld,
                         level = presentation.question.level,
                         trial = presentation.trial,
                         totalTrials = presentation.totalTrials,
@@ -202,15 +262,31 @@ class TrainingViewModel(
                         correctIndex = null,
                         revealAnswer = false,
                         feedback = null,
-                        activePath = ComparisonPath.A,
+                        activePath = startPath,
                         isPlaying = true,
                         materialTitle = material.metadata.title,
                     )
                 }
             } catch (e: UnsupportedMaterialException) {
-                _state.update { it.copy(warning = e.userFacingMessage) }
+                // A track that fails after its session has ended is not news.
+                if (controller !== activeController) return@launch
+                _state.update { it.copy(warning = e.userFacingMessage, loadFailed = true) }
             }
         }
+    }
+
+    /**
+     * Decodes a track. A deleted or damaged file can fail in many ways, and to
+     * the listener they all mean the same: this one is no use, try the next.
+     */
+    private suspend fun load(reference: MaterialReference): ProgramMaterial = try {
+        catalog.provider(reference.providerId).load(reference, DEFAULT_SAMPLE_RATE)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: UnsupportedMaterialException) {
+        throw e
+    } catch (e: Exception) {
+        throw UnsupportedMaterialException("\"${reference.title}\" could not be read.", e)
     }
 
     fun select(index: Int) {
@@ -219,6 +295,11 @@ class TrainingViewModel(
     }
 
     fun switchTo(path: ComparisonPath) {
+        // A hidden reference stays hidden until the answer is in, however it
+        // is asked for.
+        if (comparison?.canHear(path, _state.value.revealAnswer) == false) return
+        // Going back to the reference drops a version that is still rendering.
+        if (path == ComparisonPath.A) auditioned = null
         audioEngine.selectedPath = path
         _state.update { it.copy(activePath = path) }
     }
@@ -235,6 +316,9 @@ class TrainingViewModel(
         val question = currentQuestion ?: return
         val selected = _state.value.selectedIndex ?: return
         if (_state.value.revealAnswer) return
+        // The controller moves on before the screen does, so an answer given
+        // now would be scored against a question nobody has seen.
+        if (loading?.isActive == true) return
 
         val result = activeController.answer(
             chosenIndex = selected,
@@ -246,6 +330,7 @@ class TrainingViewModel(
             it.copy(
                 correctIndex = question.correctIndex,
                 revealAnswer = true,
+                referenceHidden = false,
                 feedback = describe(result),
                 scorePercent = if (progress.answered == 0) 0.0
                 else progress.correct * 100.0 / progress.answered,
@@ -259,8 +344,7 @@ class TrainingViewModel(
         if (result.answered.isCorrect) return "Correct: $correct"
 
         val chosen = result.answered.chosenOption.label
-        val error = String.format("%.1f", result.errorInUnit)
-        return "Correct: $correct. You chose $chosen, out by $error ${result.errorUnit}."
+        return "Correct: $correct. You chose $chosen${result.distancePhrase}."
     }
 
     /** Auditions the correct answer for comparison with what the listener picked (FR-5). */
@@ -282,7 +366,27 @@ class TrainingViewModel(
     private fun audition(value: Double) {
         val activeController = controller ?: return
         val level = currentLevel ?: return
-        audioEngine.setEffect(activeController.effectFor(value, level))
+        val exercise = currentExercise ?: return
+        val question = currentQuestion ?: return
+
+        // Mix check renders each answer as its own mix. The choice is noted
+        // first, because rendering takes a moment and the last tap has to win.
+        val rendered = comparison
+        if (rendered != null) {
+            auditioned = value
+            _state.update { it.copy(activePath = ComparisonPath.B) }
+            viewModelScope.launch {
+                val version = withContext(Dispatchers.Default) { rendered.version(value) }
+                // Back on the thread that loads questions, and nothing below
+                // suspends, so a version cannot land in a later question.
+                if (comparison !== rendered || auditioned != value) return@launch
+                audioEngine.setProcessedSource(version)
+                audioEngine.selectedPath = ComparisonPath.B
+            }
+            return
+        }
+
+        audioEngine.setEffect(activeController.auditionEffectFor(value, question, level, exercise))
         switchTo(ComparisonPath.B)
     }
 
@@ -294,10 +398,31 @@ class TrainingViewModel(
         _state.update { it.copy(warning = null) }
     }
 
+    /**
+     * The app went out of sight. Releasing the track keeps us from holding the
+     * low-latency path while the listener is elsewhere.
+     */
+    fun leaveScreen() {
+        playingWhenLeft = audioEngine.isRunning
+        onScreen.value = false
+        audioEngine.stop()
+    }
+
+    /**
+     * The app is back. A question that was ready meanwhile appears and plays;
+     * otherwise the one on screen goes on from where it stopped, on the same path.
+     */
+    fun returnToScreen() {
+        onScreen.value = true
+        if (playingWhenLeft) audioEngine.start(audioEngine.sampleRate)
+    }
+
     fun stop() {
+        // A question that arrived after this would start playing on its own.
+        loading?.cancel()
         audioEngine.stop()
         controller = null
-        _state.update { it.copy(isPlaying = false) }
+        _state.update { it.copy(isPlaying = false, summary = null) }
     }
 
     override fun onCleared() {

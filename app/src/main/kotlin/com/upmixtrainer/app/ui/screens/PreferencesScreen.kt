@@ -87,11 +87,12 @@ fun PreferencesScreen(
             )
         }
 
-        if (state.tracks.isEmpty()) {
+        if (state.ownTracks.isEmpty()) {
             item {
                 InfoNote(
-                    "No tracks loaded. Training falls back to a built-in generated set: " +
-                        "solo instrument, speech, full band, dense mix and pink noise.",
+                    "No tracks loaded. Training falls back to the built-in set: speech, " +
+                        "voice and guitar, a funk groove, two bands, an electronic track " +
+                        "and a dense mix.",
                 )
             }
         } else {
@@ -113,20 +114,27 @@ fun PreferencesScreen(
                             .background(AcuityColours.Accent),
                     )
                     Spacer(Modifier.width(11.dp))
-                    Text(
-                        track.title,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Box(
-                        Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .clickable { onRemoveTrack(track) }
-                            .padding(10.dp),
-                    ) {
-                        Text("\u2715", fontSize = 13.sp, color = AcuityColours.Dim)
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            track.title,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        track.artist?.let {
+                            Text(it, fontSize = 11.sp, color = AcuityColours.Muted)
+                        }
+                    }
+                    // Built-in tracks are part of the app and cannot be removed.
+                    if (track in state.ownTracks) {
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable { onRemoveTrack(track) }
+                                .padding(10.dp),
+                        ) {
+                            Text("\u2715", fontSize = 13.sp, color = AcuityColours.Dim)
+                        }
                     }
                 }
             }

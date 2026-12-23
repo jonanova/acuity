@@ -1,6 +1,8 @@
 package com.upmixtrainer.training
 
+import com.upmixtrainer.media.RECORDINGS
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -138,6 +140,54 @@ class ManualTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun `the manual credits every bundled recording`() {
+        val text = Manual.section("about")!!.blocks
+            .filterIsInstance<ManualBlock.Bullets>()
+            .flatMap { it.items }
+        for (recording in RECORDINGS) {
+            val entry = text.single { it.startsWith(recording.title) }
+            for (part in listOf(recording.artist, recording.licence, recording.licenceUrl, recording.sourceUrl)) {
+                assertTrue("${recording.title} is not credited with $part", entry.contains(part))
+            }
+        }
+    }
+
+    @Test
+    fun `texts about the credits name the section as the contents list does`() {
+        val pointer = "under ${Manual.section("about")!!.title}"
+        val material = Manual.section("material")!!.blocks
+            .filterIsInstance<ManualBlock.Paragraph>()
+            .joinToString(" ") { it.text }
+
+        assertTrue(AppInfo.MATERIAL_NOTICE.contains(pointer))
+        assertTrue(material.contains(pointer))
+    }
+
+    @Test
+    fun `the manual's examples of which exercise uses which recording are true`() {
+        val material = Manual.section("material")!!.blocks
+            .filterIsInstance<ManualBlock.Paragraph>()
+            .joinToString(" ") { it.text }
+
+        assertTrue(material.contains("noise and hum on speech and on voice with guitar"))
+        for (id in listOf("attr-noisy", "attr-hum")) {
+            assertTrue(id, MaterialChoice.builtInFor(id)!!.containsAll(listOf("speech", "voice-guitar")))
+        }
+        assertTrue(material.contains("width never on a mono one"))
+        val mono = RECORDINGS.filter { it.channels == 1 }.map { it.externalId }
+        assertTrue(MaterialChoice.builtInFor("cat08-width")!!.none { it in mono })
+    }
+
+    @Test
+    fun `no text promises pink noise in the built-in set`() {
+        val material = Manual.section("material")!!.blocks
+            .filterIsInstance<ManualBlock.Paragraph>()
+            .joinToString(" ") { it.text }
+
+        for (text in listOf(material, AppInfo.MATERIAL_NOTICE)) assertFalse(text, text.contains("pink", true))
     }
 
     @Test

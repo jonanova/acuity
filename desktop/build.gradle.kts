@@ -29,12 +29,19 @@ dependencies {
     testImplementation(libs.junit)
 }
 
+val osName: String = System.getProperty("os.name")
+val isMacOs = osName.startsWith("Mac")
+
+// Packaging deletes everything in its output folder first. macOS gets a folder
+// of its own, so that a Mac build never wipes a Windows build kept in dist/.
+val packageDir = if (isMacOs) "dist/macos" else "dist"
+
 compose.desktop {
     application {
         mainClass = "com.upmixtrainer.desktop.MainKt"
 
         nativeDistributions {
-            targetFormats(TargetFormat.Exe, TargetFormat.Msi)
+            targetFormats(TargetFormat.Exe, TargetFormat.Msi, TargetFormat.Dmg)
             packageName = "Acuity"
             packageVersion = "1.0.0"
             description = "Critical listening trainer"
@@ -45,7 +52,7 @@ compose.desktop {
             // path changes under any shortcut, pinned taskbar entry or open
             // Explorer window. Keeping it in dist/ makes the path stable for
             // the whole life of the checkout.
-            outputBaseDir.set(rootProject.layout.projectDirectory.dir("dist"))
+            outputBaseDir.set(rootProject.layout.projectDirectory.dir(packageDir))
 
             windows {
                 // Multi-resolution icon, generated into resources so the window,
@@ -56,6 +63,15 @@ compose.desktop {
                 // A stable UUID keeps upgrades replacing the install rather
                 // than stacking up beside it.
                 upgradeUuid = "8E3A1C52-0B6E-4F2D-9A17-4C0D5E6F7A81"
+            }
+
+            // No signing identity: the app carries only the automatic local
+            // signature, so macOS warns about copies it marks as downloaded.
+            macOS {
+                iconFile.set(project.file("src/main/resources/icons/Acuity.icns"))
+                bundleID = "com.upmixtrainer.acuity"
+                dockName = "Acuity"
+                appCategory = "public.app-category.music"
             }
         }
     }
@@ -68,11 +84,17 @@ compose.desktop {
  * looking for it.
  */
 val reportDistributionPath by tasks.registering {
-    val appDir = rootProject.layout.projectDirectory
-        .dir("dist/main/app/Acuity")
+    val launcher = when {
+        isMacOs -> "Acuity.app"
+        osName.startsWith("Windows") -> "Acuity/Acuity.exe"
+        else -> "Acuity/bin/Acuity"
+    }
+    val application = rootProject.layout.projectDirectory
+        .dir("$packageDir/main/app")
+        .file(launcher)
         .asFile
     doLast {
-        logger.lifecycle("Application: ${appDir.resolve("Acuity.exe")}")
+        logger.lifecycle("Application: $application")
     }
 }
 

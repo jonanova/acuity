@@ -1,5 +1,7 @@
 package com.upmixtrainer.training
 
+import com.upmixtrainer.media.RECORDINGS
+
 /** A piece of manual content. */
 sealed interface ManualBlock {
     data class Paragraph(val text: String) : ManualBlock
@@ -206,13 +208,6 @@ object Manual {
                 "Name before you choose. Say out loud what you heard - boxy, thin, harsh - " +
                     "before looking at the options. Choosing first makes you rationalise; " +
                     "naming first makes you listen.",
-            ),
-            h("Use pink noise when you are stuck"),
-            p(
-                "Pink noise contains every frequency at once, so nothing is hidden and no " +
-                    "musical part distracts you. If a band keeps escaping you on music, " +
-                    "switch to pink noise from the built-in library, learn it there, then " +
-                    "go back to music.",
             ),
             tip(
                 "Twenty focused minutes beats two distracted hours. Critical listening " +
@@ -576,6 +571,25 @@ object Manual {
                 "Mixing is a judgement, and the tolerance reflects that; what the " +
                 "exercise can tell you reliably is when something is missing.",
         ),
+        CategoryGuide(
+            "live-mix-check",
+            "Hearing which part of a mix is wrong: the vocals, the instruments, the drums or the reverb.",
+            listOf(
+                "The singer first: can you follow every word without leaning in?",
+                "Kick and snare: do they push the song, or poke out of it?",
+                "Bass, guitar and keys: do they carry the singer or crowd them?",
+                "The gaps: what is left in the air just after a word or a snare hit stops?",
+            ),
+            "Calling a distant vocal too quiet when it is really too wet. Both push the " +
+                "singer back, but only reverb blurs the ends of the words.",
+            "Decide the part first and the direction second. Every version is matched in " +
+                "loudness, so a louder vocal also makes everything else a little quieter: " +
+                "judge parts against each other, never the total.\n\n" +
+                "The last two levels hide the balanced mix until you answer, because a real " +
+                "mix has nothing to compare against. The balance taught here puts vocals at " +
+                "about -3, instruments at -5.5, drums at -7.5 and reverb at -14 LU against " +
+                "the whole mix. It is a common starting point and not a law: genres differ.",
+        ),
     )
 
     private fun guideSection(guide: CategoryGuide): ManualSection {
@@ -621,9 +635,10 @@ object Manual {
         title = "Choosing programme material",
         blocks = listOf(
             p(
-                "The app ships with a generated library - a solo instrument, speech, a " +
-                    "full band, a dense mix and pink noise - so it works immediately. That " +
-                    "library is a starting point, not a destination.",
+                "The app ships with a built-in set - seven short excerpts of real " +
+                    "recordings (speech, voice and guitar, a funk groove, two bands, an " +
+                    "electronic track and a dense mix) - so it works immediately. That set " +
+                    "is a starting point, not a destination.",
             ),
             h("Use your own music"),
             p(
@@ -639,20 +654,28 @@ object Manual {
                 "Five to ten is the useful range. With fewer you start recognising the " +
                     "passage instead of the processing.",
             ),
+            h("Which track a question uses"),
+            p(
+                "Each question picks a track at random. Your own tracks are used for every " +
+                    "exercise, except Mix balance and Mix check, which build their own mixes. " +
+                    "Of the built-in recordings, each exercise uses only those on which its " +
+                    "effect can be heard: noise and hum on speech and on voice with guitar, for " +
+                    "example, and width never on a mono one.",
+            ),
             h("Where questions start in a track"),
             p(
-                "Each question picks a track at random and starts at a point where the " +
-                    "effect can actually be heard. A compressor is inaudible on a sustained " +
-                    "pad and a 16 kHz filter is inaudible on a bass solo, so each file is " +
-                    "analysed once and a suitable passage chosen rather than a purely " +
-                    "random one.",
+                "Each question starts at a point where the effect can actually be heard. " +
+                    "A compressor is inaudible on a sustained pad and a 16 kHz filter is " +
+                    "inaudible on a bass solo, so each file is analysed once and a " +
+                    "suitable passage chosen rather than a purely random one.",
             ),
             h("A note on copyright"),
             p(
-                "The built-in material is generated by the app, so it carries no " +
-                    "third-party rights. Commercial recordings are not redistributable even " +
-                    "when they are free to download, which is why none are bundled. " +
-                    "Anything you load stays on your machine.",
+                "The built-in recordings are shared under licences that allow " +
+                    "redistribution, and are credited under About and disclaimer. A " +
+                    "recording being free to download does not make it free to " +
+                    "redistribute, which is why no others are bundled. Anything you load " +
+                    "stays on your machine.",
             ),
         ),
     )
@@ -711,6 +734,16 @@ object Manual {
             p(AppInfo.ACCURACY_NOTICE),
             h("Material and privacy"),
             p(AppInfo.MATERIAL_NOTICE),
+            p(
+                "The recordings are short excerpts, converted to 48 kHz and level-matched. " +
+                    "The artists do not endorse this app.",
+            ),
+            ManualBlock.Bullets(
+                RECORDINGS.map {
+                    "${it.title}, by ${it.artist}. Licence: ${it.licence} (${it.licenceUrl}). " +
+                        "Source: ${it.sourceUrl}"
+                },
+            ),
             h("Warranty"),
             p(AppInfo.WARRANTY_NOTICE),
         ),

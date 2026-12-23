@@ -97,6 +97,74 @@ class MaterialAnalysisTest {
         }
     }
 
+    /** Pink noise at [levelDbfs], without a gap in it. */
+    private fun dense(seconds: Int, levelDbfs: Double = -20.0): FloatArray =
+        PinkNoise.stereoBuffer(sampleRate * seconds, leftSeed = 1, rightSeed = 2)
+            .also { Loudness.normaliseInPlace(it, targetDbfsRms = levelDbfs) }
+
+    /** The same, silent for the last three tenths of every second. */
+    private fun withPauses(seconds: Int): FloatArray = dense(seconds).also { samples ->
+        for (i in samples.indices) if (i / 2 % sampleRate > sampleRate * 7 / 10) samples[i] = 0f
+    }
+
+    @Test
+    fun `a noise exercise starts where the programme pauses`() {
+        val half = sampleRate * 16
+        for (pausesFirst in listOf(true, false)) {
+            val samples =
+                if (pausesFirst) concat(withPauses(16), dense(16)) else concat(dense(16), withPauses(16))
+            val starts = MaterialAnalysis.analyse(samples, sampleRate)
+                .bestStarts(MaterialPreference.QUIET_MOMENTS)
+
+            assertTrue("no usable start points found", starts.isNotEmpty())
+            for (start in starts) {
+                assertEquals("start $start, boundary $half", pausesFirst, start < half)
+            }
+        }
+    }
+
+    @Test
+    fun `without a pause a noise exercise starts in a quieter passage, not in the fullest`() {
+        val samples = concat(dense(16, levelDbfs = -17.0), dense(16, levelDbfs = -27.0))
+        val starts = MaterialAnalysis.analyse(samples, sampleRate).bestStarts(MaterialPreference.QUIET_MOMENTS)
+        for (start in starts) assertTrue("start $start is in the loud half", start >= sampleRate * 16)
+    }
+
+    @Test
+    fun `a noise exercise still needs a programme that can be heard`() {
+        val samples = concat(dense(16), dense(16, levelDbfs = -44.0))
+        val starts = MaterialAnalysis.analyse(samples, sampleRate).bestStarts(MaterialPreference.QUIET_MOMENTS)
+        for (start in starts) assertTrue("start $start is all but silent", start < sampleRate * 16)
+    }
+
+    @Test
+    fun `a noise exercise does not start in the silence around a song`() {
+        // Silence before and after the song, in seconds.
+        for ((before, after) in listOf(2.0 to 0.0, 3.8 to 0.0, 5.0 to 5.0)) {
+            val samples = concat(
+                silence((before * sampleRate).toInt()),
+                dense(40),
+                silence((after * sampleRate).toInt()),
+            )
+            val analysis = MaterialAnalysis.analyse(samples, sampleRate)
+            for (start in analysis.bestStarts(MaterialPreference.QUIET_MOMENTS)) {
+                val silent = (start until start + analysis.segmentFrames).count { samples[it * 2] == 0f }
+                assertTrue(
+                    "with $before s before and $after s after, start $start is silent for $silent frames",
+                    silent < analysis.segmentFrames / 2,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `silence scores zero for every exercise`() {
+        val silent = MaterialAnalysis.analyse(silence(sampleRate * 4), sampleRate).segments.single()
+        for (preference in MaterialPreference.entries) {
+            assertEquals("$preference", 0.0, silent.scoreFor(preference), 0.0)
+        }
+    }
+
     @Test
     fun `broadband material scores higher spectral spread than a bass tone`() {
         val frames = sampleRate * 6

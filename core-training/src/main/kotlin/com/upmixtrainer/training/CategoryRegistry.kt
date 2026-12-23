@@ -55,7 +55,8 @@ data class CategoryEntry(
  * tasks.
  *
  * Registering a category here is the only wiring an implementer has to do
- * (FR-1): the catalogue screen, the session engine and persistence all read
+ * (FR-1), apart from a line in [MaterialChoice] for one that plays tracks from
+ * the pool: the catalogue screen, the session engine and persistence all read
  * from this list.
  */
 object CategoryRegistry {
@@ -97,6 +98,7 @@ object CategoryRegistry {
         // nightly decision for anyone running a system.
         available(24, "Distortion & clipping", "How far into clipping the system is driven", CategoryFamily.DYNAMICS, DistortionExercise()),
         available(25, "Level match", "Level difference, and which way", CategoryFamily.DYNAMICS, LevelMatchExercise()),
+        available(26, "Mix check", "Which part of the mix is wrong, and which way", CategoryFamily.LIVE, MixCheckExercise()),
     )
 
     /** Live-sound exercises. */

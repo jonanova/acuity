@@ -275,6 +275,9 @@ class NoisyExercise : AmountAttributeExercise() {
     override val instructionKey: String = "instruction_noisy"
     override val processedLabel: String = "Noisy"
 
+    // A full passage hides the noise; the gaps in the programme show it.
+    override val materialPreference: MaterialPreference = MaterialPreference.QUIET_MOMENTS
+
     override val ladder: List<List<Double>> = listOf(
         listOf(24.0, 36.0),
         listOf(24.0, 30.0, 36.0),
@@ -314,6 +317,9 @@ class HumExercise : AmountAttributeExercise() {
     override val titleKey: String = "category_hum_title"
     override val instructionKey: String = "instruction_hum"
     override val processedLabel: String = "Hum"
+
+    // As with noise: hum is heard in the gaps.
+    override val materialPreference: MaterialPreference = MaterialPreference.QUIET_MOMENTS
 
     /** European mains. North American material would use 60 Hz. */
     private val fundamentalHz = 50.0

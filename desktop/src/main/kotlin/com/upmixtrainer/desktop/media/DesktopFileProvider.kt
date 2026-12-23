@@ -15,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.UnsupportedAudioFileException
@@ -150,18 +151,8 @@ class DesktopFileProvider(
                 val channels = pcm.format.channels
                 val maxFrames = sampleRate * maxSeconds
 
-                val raw = ByteArrayOutputStream()
-                val chunk = ByteArray(CHUNK_BYTES)
                 val frameBytes = channels * 2
-                val maxBytes = maxFrames * frameBytes
-
-                while (raw.size() < maxBytes) {
-                    val read = pcm.read(chunk, 0, min(chunk.size, maxBytes - raw.size()))
-                    if (read <= 0) break
-                    raw.write(chunk, 0, read)
-                }
-
-                val bytes = raw.toByteArray()
+                val bytes = readUpTo(maxFrames * frameBytes, pcm)
                 val frames = bytes.size / frameBytes
                 if (frames == 0) {
                     throw UnsupportedMaterialException("\"${file.name}\" contained no audio.")
@@ -202,10 +193,34 @@ class DesktopFileProvider(
     companion object {
         const val PROVIDER_ID = "desktop-files"
         const val DEFAULT_MAX_SECONDS = 60
-        private const val CHUNK_BYTES = 16 * 1024
         private const val DEFAULT_SAMPLE_RATE = 48_000f
 
         val SUPPORTED_EXTENSIONS = setOf("wav", "aiff", "aif", "au", "mp3", "ogg", "flac")
     }
+}
+
+private const val CHUNK_BYTES = 16 * 1024
+
+/** Far more than the few empty reads a decoder needs to collect its next block. */
+private const val MAX_EMPTY_READS = 1_000
+
+/**
+ * Reads [stream] to its end, but no more than [maxBytes].
+ *
+ * Only a negative count is the end. The Vorbis decoder returns 0 while it
+ * collects its next block, which includes its very first reads. The limit on
+ * those keeps a broken decoder from hanging the app.
+ */
+internal fun readUpTo(maxBytes: Int, stream: InputStream): ByteArray {
+    val raw = ByteArrayOutputStream()
+    val chunk = ByteArray(CHUNK_BYTES)
+    var emptyReads = 0
+    while (raw.size() < maxBytes && emptyReads < MAX_EMPTY_READS) {
+        val read = stream.read(chunk, 0, min(chunk.size, maxBytes - raw.size()))
+        if (read < 0) break
+        if (read == 0) emptyReads += 1 else emptyReads = 0
+        raw.write(chunk, 0, read)
+    }
+    return raw.toByteArray()
 }
 

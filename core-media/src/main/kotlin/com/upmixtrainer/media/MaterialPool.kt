@@ -3,7 +3,8 @@ package com.upmixtrainer.media
 import kotlin.random.Random
 
 /**
- * A small set of tracks the listener supplies, drawn from at random.
+ * A small set of tracks, the listener's or the built-in ones, drawn from at
+ * random among those that suit the exercise on hand.
  *
  * Training on a rotating pool rather than one fixed track matters: a listener
  * who hears the same eight bars for twenty questions starts recognising the
@@ -35,22 +36,31 @@ class MaterialPool(
         private set
 
     /**
-     * Picks the next track, avoiding an immediate repeat when the pool has more
-     * than one entry.
+     * Picks the next track among those that [accept] lets through, avoiding an
+     * immediate repeat when there is more than one.
+     *
+     * When it lets none through the whole pool is used: the listener chose
+     * those tracks, and a poor one is better than no question.
      */
-    fun next(): MaterialReference {
-        val index = if (references.size == 1) {
-            0
-        } else {
-            // Draw from the other entries and map around the last index, which
-            // is uniform over the remaining tracks without a retry loop.
-            val draw = random.nextInt(references.size - 1)
-            if (draw >= lastIndex) draw + 1 else draw
+    fun next(accept: (MaterialReference) -> Boolean = { true }): MaterialReference {
+        val accepted = references.indices.filter { accept(references[it]) }
+        val index = when (accepted.size) {
+            0, references.size -> drawFromAll()
+            1 -> accepted.single()
+            else -> (accepted - lastIndex).random(random)
         }
         lastIndex = index
         val reference = references[index]
         current = reference
         return reference
+    }
+
+    private fun drawFromAll(): Int {
+        if (references.size == 1) return 0
+        // Draw from the other entries and map around the last index, which
+        // is uniform over the remaining tracks without a retry loop.
+        val draw = random.nextInt(references.size - 1)
+        return if (draw >= lastIndex) draw + 1 else draw
     }
 
     fun reset() {

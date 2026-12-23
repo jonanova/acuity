@@ -32,6 +32,24 @@ class DesktopAudioEngine(
 
     val renderCore = RenderCore(blockFrames)
 
+    private val testCore = RenderCore(blockFrames)
+
+    /**
+     * A signal for testing the output, heard instead of the programme.
+     *
+     * It has a render core of its own, so the programme in [renderCore] stands
+     * still meanwhile, and goes on from there when this is null again.
+     */
+    @Volatile
+    var testSignal: LoopBuffer? = null
+        set(value) {
+            if (value != null) {
+                testCore.setSource(value)
+                testCore.isPaused = false
+            }
+            field = value
+        }
+
     private var line: SourceDataLine? = null
     private var renderThread: Thread? = null
     private val running = AtomicBoolean(false)
@@ -59,6 +77,7 @@ class DesktopAudioEngine(
         this.bitsPerSample = format.sampleSizeInBits
 
         renderCore.prepare(sampleRate)
+        testCore.prepare(sampleRate)
         line = openLine
         openLine.start()
         running.set(true)
@@ -72,7 +91,7 @@ class DesktopAudioEngine(
             val bytes = ByteArray(PcmEncoder.byteCount(blockFrames, format.sampleSizeInBits))
 
             while (running.get()) {
-                renderCore.render(floats, blockFrames)
+                (if (testSignal == null) renderCore else testCore).render(floats, blockFrames)
                 PcmEncoder.encode(floats, bytes, format.sampleSizeInBits)
                 openLine.write(bytes, 0, bytes.size)
             }
@@ -134,6 +153,7 @@ class DesktopAudioEngine(
             close()
         }
         line = null
+        testSignal = null
     }
 
     fun setSource(loop: LoopBuffer) = renderCore.setSource(loop)
@@ -150,6 +170,7 @@ class DesktopAudioEngine(
         get() = renderCore.outputTrimDb
         set(value) {
             renderCore.outputTrimDb = value
+            testCore.outputTrimDb = value
         }
 
     /**
@@ -162,6 +183,7 @@ class DesktopAudioEngine(
         get() = renderCore.isPaused
         set(value) {
             renderCore.isPaused = value
+            testCore.isPaused = value
         }
 
     companion object {

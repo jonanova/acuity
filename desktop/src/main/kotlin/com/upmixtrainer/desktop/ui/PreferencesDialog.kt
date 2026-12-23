@@ -409,8 +409,8 @@ private fun MusicPage(
 
         Spacer(Modifier.height(14.dp))
         InfoNote(
-            "With no tracks loaded, training falls back to a built-in generated set: solo " +
-                "instrument, speech, full band, dense mix and pink noise.",
+            "With no tracks loaded, training falls back to the built-in set: speech, voice " +
+                "and guitar, a funk groove, two bands, an electronic track and a dense mix.",
         )
     }
 }

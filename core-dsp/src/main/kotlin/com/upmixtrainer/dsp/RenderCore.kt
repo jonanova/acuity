@@ -1,5 +1,6 @@
 package com.upmixtrainer.dsp
 
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -55,12 +56,17 @@ class RenderCore(
      * themselves and hand over two loops, which are read from the same position
      * so the comparison stays sample-locked.
      */
-    private var processedSource: AudioSource? = null
+    private val processed = AtomicReference<AudioSource?>(null)
     private var effect: StereoEffect = BypassEffect
 
-    /** Effect queued by the UI thread, picked up at the next block boundary. */
-    @Volatile
-    private var pendingEffect: StereoEffect? = null
+    /**
+     * Effect queued by the UI thread, picked up at the next block boundary.
+     * Taken and cleared in one step, so one queued meanwhile is not lost.
+     */
+    private val pendingEffect = AtomicReference<StereoEffect?>(null)
+
+    /** B version queued by the UI thread, applied by the same fade as [pendingEffect]. */
+    private val pendingProcessed = AtomicReference<AudioSource?>(null)
 
     @Volatile
     var selectedPath: ComparisonPath = ComparisonPath.A
@@ -110,8 +116,13 @@ class RenderCore(
     }
 
     fun setSource(source: AudioSource) {
+        // B goes first. A swap already past its own read of B still cannot
+        // attach a stale version, because it replaces B only if B is unchanged.
+        processed.set(null)
+        // Before the last atomic write, which is what makes this plain field
+        // visible to the audio thread.
         this.source = source
-        this.processedSource = null
+        pendingProcessed.set(null)
     }
 
     /**
@@ -121,10 +132,22 @@ class RenderCore(
      * because they are read at the same position.
      */
     fun setSourcePair(reference: AudioSource, processed: AudioSource) {
+        pendingProcessed.set(null)
         this.source = reference
-        this.processedSource = processed
+        this.processed.set(processed)
         effect = BypassEffect
-        pendingEffect = null
+        pendingEffect.set(null)
+    }
+
+    /**
+     * Queues a new B version for a pair set with [setSourcePair]; it is
+     * meaningless otherwise and is dropped. It must have the same length and
+     * material as the reference. The processed path fades out, the version is
+     * swapped at a block boundary and it fades back in, so the change does not
+     * click. A queued [setEffect] is applied by the same fade.
+     */
+    fun setProcessedSource(next: AudioSource) {
+        pendingProcessed.set(next)
     }
 
     /**
@@ -134,7 +157,7 @@ class RenderCore(
      */
     fun setEffect(next: StereoEffect) {
         if (sampleRate > 0) next.prepare(sampleRate)
-        pendingEffect = next
+        pendingEffect.set(next)
     }
 
     fun clearClipIndicator() {
@@ -170,7 +193,7 @@ class RenderCore(
             return
         }
 
-        val independent = processedSource
+        val independent = processed.get()
         val startPosition = activeSource.position
         activeSource.read(pathA, frames)
 
@@ -224,17 +247,24 @@ class RenderCore(
     private fun advanceSwapPhase() {
         when (swapPhase) {
             SwapPhase.IDLE ->
-                if (pendingEffect != null) {
+                if (pendingEffect.get() != null || pendingProcessed.get() != null) {
                     swapPhase = SwapPhase.FADING_OUT
                     duckCounter = duckFrames
                 }
 
             SwapPhase.FADING_OUT ->
                 if (duckCounter <= 0) {
-                    pendingEffect?.let {
-                        effect = it
-                        pendingEffect = null
-                    }
+                    pendingEffect.getAndSet(null)?.let { effect = it }
+                    // Only while a pair is set: setSource drops B, and a version
+                    // queued before that must not reappear.
+                    // B is read before the queue is taken and replaced only if
+                    // still unchanged, so a new question is never overwritten.
+                    // A queued version can still be lost: if a new pair is set
+                    // and a version queued for it between the two reads, the
+                    // exchange fails and the pair keeps the B it came with.
+                    val current = processed.get()
+                    val queued = pendingProcessed.getAndSet(null)
+                    if (queued != null && current != null) processed.compareAndSet(current, queued)
                     swapPhase = SwapPhase.FADING_IN
                     duckCounter = duckFrames
                 }
@@ -271,8 +301,12 @@ class RenderCore(
      * Hard safety limiter. It exists to protect the listener's hearing from a
      * runaway effect, not as a sound-design tool, so it is deliberately a brick
      * wall at [CEILING] rather than a look-ahead limiter.
+     *
+     * An effect that fails to produce a number is silent. Passed on, NaN stops
+     * the thread that writes to the sound device, and with it the session.
      */
     private fun limit(value: Double): Float {
+        if (value.isNaN()) return 0f
         if (abs(value) > CEILING) {
             clipped = true
             return (if (value > 0) CEILING else -CEILING).toFloat()

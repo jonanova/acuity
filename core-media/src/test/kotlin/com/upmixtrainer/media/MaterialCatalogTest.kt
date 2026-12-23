@@ -26,7 +26,7 @@ private class FakeBrowseOnlyProvider(
 
 class MaterialCatalogTest {
 
-    private val builtIn = BuiltInSignalProvider(durationSeconds = 1)
+    private val builtIn = BuiltInSignalProvider()
     private val streaming = FakeBrowseOnlyProvider()
     private val catalog = MaterialCatalog(listOf(builtIn, streaming))
 
@@ -83,50 +83,19 @@ class MaterialCatalogTest {
 
 class BuiltInSignalProviderTest {
 
-    private val provider = BuiltInSignalProvider(durationSeconds = 1)
+    private val provider = BuiltInSignalProvider()
 
     @Test
-    fun `lists the whole generated library`() = runBlocking {
+    fun `lists the whole built in library`() = runBlocking {
         assertEquals(BuiltInSignalProvider.SIGNALS.size, provider.list().size)
         assertTrue("the library should cover several material types", provider.list().size >= 5)
     }
 
     @Test
     fun `filters its list by query`() = runBlocking {
-        assertEquals(1, provider.list("decorrelated").size)
-        assertEquals(0, provider.list("guitar").size)
-    }
-
-    @Test
-    fun `loads normalised loopable pink noise`() = runBlocking {
-        val reference = BuiltInSignalProvider.SIGNALS.first()
-        val material = provider.load(reference, 48_000)
-
-        assertEquals(48_000, material.loop.sampleRate)
-        assertEquals(48_000, material.loop.frames)
-        assertEquals(
-            "material should be normalised to the common target",
-            com.upmixtrainer.dsp.Loudness.DEFAULT_TARGET_DBFS_RMS,
-            material.metadata.let { _ ->
-                val block = FloatArray(4096 * 2)
-                material.loop.read(block, 4096)
-                com.upmixtrainer.dsp.Loudness.rmsDbfs(block, 4096)
-            },
-            1.0,
-        )
-    }
-
-    @Test
-    fun `mono pink noise has a phantom centre and stereo does not`() = runBlocking {
-        val mono = provider.load(
-            BuiltInSignalProvider.SIGNALS.first { it.externalId == BuiltInSignalProvider.PINK_NOISE_MONO },
-            48_000,
-        )
-        val block = FloatArray(1024 * 2)
-        mono.loop.read(block, 1024)
-        for (i in 0 until 1024) {
-            assertEquals("mono signal must be identical in both channels", block[i * 2], block[i * 2 + 1], 1e-9f)
-        }
+        assertEquals(1, provider.list("psalm").size)
+        assertEquals(1, provider.list("guitar").size)
+        assertEquals(0, provider.list("harpsichord").size)
     }
 
     @Test

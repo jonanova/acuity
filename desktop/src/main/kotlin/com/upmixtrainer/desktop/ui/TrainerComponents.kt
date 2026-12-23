@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -30,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import com.upmixtrainer.training.Palette
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.upmixtrainer.dsp.ComparisonPath
@@ -174,9 +176,11 @@ fun ComparisonControl(
     processedLabel: String,
     activePath: ComparisonPath,
     enabled: Boolean,
+    /** False while the other side is still hidden, when Space does nothing. */
+    canSwitch: Boolean,
     onSelect: (ComparisonPath) -> Unit,
     modifier: Modifier = Modifier,
-    /** After answering, B splits into the correct answer and the listener's. */
+    /** After answering, B splits into the correct answer and the listener's, if that is another one. */
     revealAnswer: Boolean = false,
     correctAnswerLabel: String? = null,
     chosenAnswerLabel: String? = null,
@@ -213,15 +217,17 @@ fun ComparisonControl(
                     onClick = onAuditionCorrect,
                     modifier = Modifier.weight(1f),
                 )
-                PathButton(
-                    title = "Yours",
-                    subtitle = chosenAnswerLabel ?: "-",
-                    active = audition == AuditionTarget.CHOSEN,
-                    accent = TrainerColours.Wrong,
-                    enabled = enabled && chosenAnswerLabel != null,
-                    onClick = onAuditionChosen,
-                    modifier = Modifier.weight(1f),
-                )
+                if (chosenAnswerLabel != null) {
+                    PathButton(
+                        title = "Yours",
+                        subtitle = chosenAnswerLabel,
+                        active = audition == AuditionTarget.CHOSEN,
+                        accent = TrainerColours.Wrong,
+                        enabled = enabled,
+                        onClick = onAuditionChosen,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             } else {
                 PathButton(
                     title = "B",
@@ -255,11 +261,16 @@ fun ComparisonControl(
 
             Box(Modifier.size(8.dp).clip(CircleShape).background(dotColour))
             Spacer(Modifier.width(8.dp))
-            Text("$text   (Space to switch)", fontSize = 12.sp, color = TrainerColours.Muted)
+            Text(
+                if (canSwitch) "$text   (Space to switch)" else text,
+                fontSize = 12.sp,
+                color = TrainerColours.Muted,
+            )
         }
     }
 }
 
+/** One version in the row. It fills the row, so that no strip below it ignores a click. */
 @Composable
 private fun PathButton(
     title: String,
@@ -274,7 +285,7 @@ private fun PathButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier
-            .fillMaxWidth()
+            .fillMaxSize()
             .then(
                 if (active) Modifier.border(2.dp, accent, RoundedCornerShape(12.dp)) else Modifier,
             ),
@@ -497,6 +508,7 @@ fun DiscriminationControl(
     }
 }
 
+/** One presentation in the row, which it fills like a [PathButton]. */
 @Composable
 private fun SlotButton(
     title: String,
@@ -510,7 +522,7 @@ private fun SlotButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier
-            .fillMaxWidth()
+            .fillMaxSize()
             .then(
                 if (active) {
                     Modifier.border(2.dp, TrainerColours.Accent, RoundedCornerShape(12.dp))
@@ -639,6 +651,8 @@ fun FaderBank(
     anchorChannel: Int,
     anchorName: String,
     toleranceDb: Double,
+    /** Added to the 2 dp between two rows. */
+    extraSpacing: Dp,
     onFaderChange: (Int, Double) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -669,7 +683,7 @@ fun FaderBank(
             val isAnchor = revealed && index == anchorChannel
             val withinTolerance = revealed && kotlin.math.abs(deviation ?: 0.0) <= toleranceDb
             Row(
-                Modifier.fillMaxWidth(),
+                Modifier.fillMaxWidth().padding(top = if (index == 0) 0.dp else extraSpacing),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -694,24 +708,19 @@ fun FaderBank(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     // Where it should have been, drawn on the same track so the
-                    // gap is visible rather than needing arithmetic.
+                    // gap is visible rather than needing arithmetic. It takes the
+                    // height of the fader, so nothing moves when it appears.
                     val target = referencePositions?.getOrElse(index) { null }
                     if (target != null) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .height(28.dp),
-                        ) {
-                            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(28.dp)) {
-                                val usable = size.width - 20.dp.toPx()
-                                val x = 10.dp.toPx() + usable * (target / 100.0).toFloat()
-                                drawLine(
-                                    color = TrainerColours.Correct,
-                                    start = androidx.compose.ui.geometry.Offset(x, size.height * 0.2f),
-                                    end = androidx.compose.ui.geometry.Offset(x, size.height * 0.8f),
-                                    strokeWidth = 2.dp.toPx(),
-                                )
-                            }
+                        androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+                            val usable = size.width - 20.dp.toPx()
+                            val x = 10.dp.toPx() + usable * (target / 100.0).toFloat()
+                            drawLine(
+                                color = TrainerColours.Correct,
+                                start = androidx.compose.ui.geometry.Offset(x, 0f),
+                                end = androidx.compose.ui.geometry.Offset(x, size.height),
+                                strokeWidth = 2.dp.toPx(),
+                            )
                         }
                     }
                 }
@@ -740,6 +749,9 @@ fun FaderBank(
                         },
                         modifier = Modifier.width(42.dp),
                     )
+                } else {
+                    // Or the faders would get shorter when the figures appear.
+                    Text("", Modifier.width(42.dp))
                 }
             }
         }

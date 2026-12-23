@@ -5,6 +5,7 @@ import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
 import android.os.Process
+import com.upmixtrainer.dsp.AudioSource
 import com.upmixtrainer.dsp.ComparisonPath
 import com.upmixtrainer.dsp.LoopBuffer
 import com.upmixtrainer.dsp.RenderCore
@@ -118,6 +119,16 @@ class AudioEngine(
 
     fun setSource(loop: LoopBuffer) {
         renderCore.setSource(loop)
+    }
+
+    /** Plays two finished versions instead of deriving B from A with an effect. */
+    fun setSourcePair(reference: AudioSource, processed: AudioSource) {
+        renderCore.setSourcePair(reference, processed)
+    }
+
+    /** Fades to another B version of the pair set with [setSourcePair]. */
+    fun setProcessedSource(next: AudioSource) {
+        renderCore.setProcessedSource(next)
     }
 
     fun setEffect(effect: StereoEffect) {

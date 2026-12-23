@@ -50,6 +50,7 @@ class CategoryFamilyTest {
             setOf(
                 "live-feedback-notch",
                 "live-mix-balance",
+                "live-mix-check",
                 "live-room-modes",
                 "live-stage-wash",
             ),

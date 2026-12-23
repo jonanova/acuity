@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
@@ -48,7 +49,18 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var localFiles: LocalFileProvider
     private lateinit var catalog: MaterialCatalog
-    private val audioEngine = AudioEngine()
+
+    /**
+     * Owns the audio engine. It outlives this activity when the system recreates
+     * it, so an engine kept here would not be the one that is playing.
+     */
+    private val trainingModel: TrainingViewModel by viewModels {
+        object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                TrainingViewModel(AudioEngine(), catalog) as T
+        }
+    }
 
     private var availableTracks by mutableStateOf<List<MaterialReference>>(emptyList())
 
@@ -129,13 +141,6 @@ class MainActivity : ComponentActivity() {
                     AppViewModel(TrainerStore(filesDir)) as T
             },
         )
-        val trainingModel: TrainingViewModel = viewModel(
-            factory = object : ViewModelProvider.Factory {
-                @Suppress("UNCHECKED_CAST")
-                override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                    TrainingViewModel(audioEngine, catalog) as T
-            },
-        )
 
         val state by appModel.state.collectAsState()
 
@@ -192,7 +197,7 @@ class MainActivity : ComponentActivity() {
                             model = appModel,
                             onStart = {
                                 val pool = availableTracks.ifEmpty {
-                                    BuiltInSignalProvider.FALLBACK_POOL
+                                    BuiltInSignalProvider.SIGNALS
                                 }
                                 val categories = state.activeCategories
                                 val plan = if (categories.size == 1) {
@@ -230,11 +235,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        trainingModel.returnToScreen()
+    }
+
     override fun onStop() {
         super.onStop()
-        // Releasing the track on background keeps us from holding the audio
-        // focus and the low-latency path while the listener is elsewhere.
-        audioEngine.stop()
+        trainingModel.leaveScreen()
     }
 }
 

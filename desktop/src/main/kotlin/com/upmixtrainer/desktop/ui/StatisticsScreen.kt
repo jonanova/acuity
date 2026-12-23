@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.upmixtrainer.training.CategoryRegistry
 import com.upmixtrainer.training.CategoryStatistics
+import com.upmixtrainer.training.PartScore
 import com.upmixtrainer.training.TrainingStatistics
 
 /**
@@ -39,6 +40,7 @@ import com.upmixtrainer.training.TrainingStatistics
 @Composable
 fun StatisticsScreen(
     statistics: TrainingStatistics,
+    mixCheckScores: List<PartScore>,
     storeLocation: String,
     onClearAll: () -> Unit,
     onClearCategory: (String) -> Unit,
@@ -63,6 +65,10 @@ fun StatisticsScreen(
                 OutlinedButton(onClick = onClearAll) { Text("Reset all") }
             }
         }
+
+        // Above the early return: a practice run has a score to show here and
+        // still leaves the recorded count at zero.
+        if (mixCheckScores.isNotEmpty()) MixCheckCard(mixCheckScores)
 
         if (statistics.totalQuestions == 0) {
             Text(
@@ -110,6 +116,17 @@ fun StatisticsScreen(
         }
 
         StoreFooter(storeLocation)
+    }
+}
+
+/** Score per part of the last session that asked mix check questions. */
+@Composable
+private fun MixCheckCard(scores: List<PartScore>) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Last mix check", style = MaterialTheme.typography.titleSmall)
+            for (score in scores) Text(score.text, fontSize = 12.sp)
+        }
     }
 }
 

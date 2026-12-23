@@ -23,6 +23,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +58,9 @@ fun TrainingScreen(
     // leaving the session, which is not what it means anywhere else on the
     // platform.
     BackHandler(onBack = onFinished)
+
+    // Next after the last question ends the session, so it also leaves it.
+    LaunchedEffect(state.summary) { if (state.summary != null) onFinished() }
 
     Column(
         modifier = modifier
@@ -139,17 +143,25 @@ fun TrainingScreen(
             }
         }
 
+        if (state.referenceHidden) {
+            Text(
+                text = "The balanced mix stays hidden until you answer.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
         ComparisonControls(
             referenceLabel = state.referenceLabel,
+            referenceEnabled = !state.referenceHidden,
             processedLabel = state.processedLabel,
             activePath = state.activePath,
             onSelectPath = viewModel::switchTo,
             canSubmit = state.selectedIndex != null && !state.revealAnswer,
-            revealAnswer = state.revealAnswer,
+            // A question that failed to load cannot be answered, only skipped.
+            canContinue = state.revealAnswer || state.loadFailed,
             onSubmit = viewModel::submit,
-            onNext = {
-                if (state.summary != null) onFinished() else viewModel.nextQuestion()
-            },
+            onNext = viewModel::nextQuestion,
         )
 
         StatusStrip(
@@ -228,16 +240,18 @@ private fun AnswerGrid(
  *
  * The two comparison buttons are the most used controls in the app, so they get
  * the largest touch targets and the clearest state. They are labelled with the
- * category's own words ("Flat" / "EQ") rather than "A" / "B".
+ * category's own words ("Flat" / "EQ"), except in two-interval questions: there
+ * they stay "A" / "B", because the words would give the answer away.
  */
 @Composable
 private fun ComparisonControls(
     referenceLabel: String,
+    referenceEnabled: Boolean,
     processedLabel: String,
     activePath: ComparisonPath,
     onSelectPath: (ComparisonPath) -> Unit,
     canSubmit: Boolean,
-    revealAnswer: Boolean,
+    canContinue: Boolean,
     onSubmit: () -> Unit,
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
@@ -250,6 +264,7 @@ private fun ComparisonControls(
             label = referenceLabel,
             active = activePath == ComparisonPath.A,
             onClick = { onSelectPath(ComparisonPath.A) },
+            enabled = referenceEnabled,
             modifier = Modifier.weight(1f),
         )
         ComparisonButton(
@@ -259,11 +274,11 @@ private fun ComparisonControls(
             modifier = Modifier.weight(1f),
         )
         Button(
-            onClick = if (revealAnswer) onNext else onSubmit,
-            enabled = revealAnswer || canSubmit,
+            onClick = if (canContinue) onNext else onSubmit,
+            enabled = canContinue || canSubmit,
             modifier = Modifier.weight(1f),
         ) {
-            Text(if (revealAnswer) "Next" else "Done")
+            Text(if (canContinue) "Next" else "Done")
         }
     }
 }
@@ -274,9 +289,11 @@ private fun ComparisonButton(
     active: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     Button(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier,
         colors = if (active) {
             ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)

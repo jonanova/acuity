@@ -1,0 +1,123 @@
+package com.upmixtrainer.training
+
+import com.upmixtrainer.dsp.BypassEffect
+import com.upmixtrainer.dsp.LoopBuffer
+import com.upmixtrainer.dsp.MixPart
+import com.upmixtrainer.dsp.PartMix
+import com.upmixtrainer.dsp.StereoEffect
+import com.upmixtrainer.media.MaterialDifficulty
+import com.upmixtrainer.media.MaterialKind
+import com.upmixtrainer.media.MaterialMetadata
+import com.upmixtrainer.media.ProgramMaterial
+import kotlin.math.abs
+import kotlin.random.Random
+
+/** One wrong part and its direction. The code is what travels as an option value. */
+data class MixFault(val part: MixPart, val tooMuch: Boolean) {
+    /** Part ordinal + 1, negative for "too little". */
+    val code: Double get() = (part.ordinal + 1).toDouble() * if (tooMuch) 1.0 else -1.0
+
+    val label: String
+        get() = when {
+            part == MixPart.REVERB -> if (tooMuch) "Too much reverb" else "Too little reverb"
+            else -> "${part.label} too ${if (tooMuch) "loud" else "quiet"}"
+        }
+
+    companion object {
+        fun of(code: Double): MixFault =
+            MixFault(MixPart.values()[abs(code).toInt() - 1], code > 0.0)
+    }
+}
+
+/**
+ * Mix check: one part of a four-part mix is wrong; say which and which way.
+ *
+ * The listener compares a balanced mix with one in which a part is too loud or
+ * too quiet. Every version is matched in loudness, so the balance is the only
+ * clue. On the last two levels the balanced mix stays hidden until they have
+ * answered, as it would in real mixing.
+ */
+class MixCheckExercise : Exercise {
+
+    override val id: String = ID
+    override val titleKey: String = "category_mix_check_title"
+    override val instructionKey: String = "instruction_mix_check"
+    override val referenceLabel: String = "Balanced"
+    override val processedLabel: String = "Mix"
+    override val taskTypes: Set<TaskType> = setOf(TaskType.IDENTIFY)
+    override val scoringRule: ScoringRule = ScoringRule()
+
+    // Both versions are rendered from the parts, not derived by an effect.
+    override val suppliesOwnComparison: Boolean = true
+
+    // These answers have no distance: right or wrong.
+    override val errorUnit: String = ""
+
+    /** Fault size for vocals, instruments and drums, for reverb, and whether the balanced mix is hidden. */
+    private data class Rung(val name: String, val partDb: Double, val reverbDb: Double, val tooMuchOnly: Boolean, val hidden: Boolean)
+
+    private val rungs = listOf(
+        Rung("One part too loud", 9.0, 12.0, tooMuchOnly = true, hidden = false),
+        Rung("Too loud or too quiet", 9.0, 12.0, tooMuchOnly = false, hidden = false),
+        Rung("Moderate faults", 7.0, 10.0, tooMuchOnly = false, hidden = false),
+        Rung("Small faults", 5.0, 9.0, tooMuchOnly = false, hidden = false),
+        Rung("Fine faults", 3.5, 7.0, tooMuchOnly = false, hidden = false),
+        Rung("No reference", 7.0, 10.0, tooMuchOnly = false, hidden = true),
+        Rung("No reference, small faults", 5.0, 9.0, tooMuchOnly = false, hidden = true),
+    )
+
+    override val levels: List<LevelDefinition> = rungs.mapIndexed { index, rung ->
+        val faults = MixPart.values().flatMap { part ->
+            if (rung.tooMuchOnly) listOf(MixFault(part, true)) else listOf(MixFault(part, true), MixFault(part, false))
+        }
+        LevelDefinition(
+            level = index + 1,
+            optionValues = faults.map { it.code },
+            materialDifficulty = MaterialDifficulty.MEDIUM,
+            name = rung.name,
+        )
+    }
+
+    private fun rungFor(level: LevelDefinition): Rung = rungs.getOrElse(level.level - 1) { rungs.first() }
+
+    /** How far the faulty part is moved, in dB. Always positive. */
+    fun faultDb(part: MixPart, level: LevelDefinition): Double =
+        rungFor(level).let { if (part == MixPart.REVERB) it.reverbDb else it.partDb }
+
+    fun hidesReference(level: LevelDefinition): Boolean = rungFor(level).hidden
+
+    override fun formatValue(value: Double): String = MixFault.of(value).label
+
+    override fun error(chosen: Double, correct: Double): Double = if (chosen == correct) 0.0 else 1.0
+
+    override fun createEffect(value: Double, level: LevelDefinition, compensateLevel: Boolean): StereoEffect = BypassEffect
+
+    override fun renderComparison(question: Question, level: LevelDefinition, sampleRate: Int, random: Random): RenderedComparison? {
+        val mix = PartMix.create(random, sampleRate)
+        val reference = ProgramMaterial(METADATA.copy(sampleRate = sampleRate), loopOf(mix.render(), sampleRate))
+        return RenderedComparison(reference, hidesReference(level)) { code ->
+            val fault = MixFault.of(code)
+            val db = faultDb(fault.part, level) * if (fault.tooMuch) 1.0 else -1.0
+            loopOf(mix.render(mapOf(fault.part to db)), sampleRate)
+        }
+    }
+
+    // The default 50 ms crossfade would make the beat stumble at the loop point.
+    private fun loopOf(samples: FloatArray, sampleRate: Int) = LoopBuffer(samples, sampleRate, crossfadeMs = 10.0)
+
+    companion object {
+        const val ID = "live-mix-check"
+
+        private val METADATA = MaterialMetadata(
+            id = "mix-check",
+            title = "Generated mix",
+            source = "Acuity",
+            licence = "Generated at runtime; no third-party rights",
+            kind = MaterialKind.FULL_BAND,
+            difficulty = MaterialDifficulty.MEDIUM,
+            durationMs = 10_000,
+            sampleRate = 48_000,
+            channelCount = 2,
+        )
+    }
+}
