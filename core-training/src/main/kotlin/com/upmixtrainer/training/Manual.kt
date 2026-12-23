@@ -661,13 +661,20 @@ object Manual {
                 "Five to ten is the useful range. With fewer you start recognising the " +
                     "passage instead of the processing.",
             ),
+            h("Which track a question uses"),
+            p(
+                "Each question picks a track at random. Your own tracks are used for every " +
+                    "exercise, except Mix balance and Mix check, which build their own mixes. " +
+                    "Of the built-in recordings, each exercise uses only those on which its " +
+                    "effect can be heard: noise and hum on speech and on voice with guitar, for " +
+                    "example, and width never on a mono one.",
+            ),
             h("Where questions start in a track"),
             p(
-                "Each question picks a track at random and starts at a point where the " +
-                    "effect can actually be heard. A compressor is inaudible on a sustained " +
-                    "pad and a 16 kHz filter is inaudible on a bass solo, so each file is " +
-                    "analysed once and a suitable passage chosen rather than a purely " +
-                    "random one.",
+                "Each question starts at a point where the effect can actually be heard. " +
+                    "A compressor is inaudible on a sustained pad and a 16 kHz filter is " +
+                    "inaudible on a bass solo, so each file is analysed once and a " +
+                    "suitable passage chosen rather than a purely random one.",
             ),
             h("A note on copyright"),
             p(

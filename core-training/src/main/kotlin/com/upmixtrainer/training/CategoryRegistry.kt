@@ -55,7 +55,8 @@ data class CategoryEntry(
  * tasks.
  *
  * Registering a category here is the only wiring an implementer has to do
- * (FR-1): the catalogue screen, the session engine and persistence all read
+ * (FR-1), apart from a line in [MaterialChoice] for one that plays tracks from
+ * the pool: the catalogue screen, the session engine and persistence all read
  * from this list.
  */
 object CategoryRegistry {

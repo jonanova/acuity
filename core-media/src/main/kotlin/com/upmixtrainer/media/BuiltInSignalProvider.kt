@@ -16,7 +16,8 @@ import kotlinx.coroutines.withContext
  * to download does not make it free to redistribute inside an application.
  *
  * It is a fallback rather than the intended diet. Training on music you know
- * well is what makes the skill transfer to real work.
+ * well is what makes the skill transfer to real work. Not every item suits
+ * every question; the caller says which do, through [MaterialPool.next].
  *
  * @param durationSeconds length of the pink noise; a recording has its own.
  */

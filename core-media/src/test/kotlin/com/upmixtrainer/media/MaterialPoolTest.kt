@@ -59,6 +59,51 @@ class MaterialPoolTest {
     }
 
     @Test
+    fun `only accepted tracks are drawn, evenly and without an immediate repeat`() {
+        val accepted = setOf("track-1", "track-3", "track-6")
+        val pool = MaterialPool(references(6), Random(2026))
+        val draws = 30_000
+        val counts = mutableMapOf<String, Int>()
+        var previous: String? = null
+        repeat(draws) {
+            val id = pool.next { it.externalId in accepted }.externalId
+            assertNotEquals("the same track was played twice in a row", previous, id)
+            counts.merge(id, 1, Int::plus)
+            previous = id
+        }
+        assertEquals(accepted, counts.keys)
+        for ((id, count) in counts) assertEquals(id, draws / 3.0, count.toDouble(), draws * 0.03)
+    }
+
+    @Test
+    fun `an accepted track is as likely as any other after one that is not accepted`() {
+        val accepted = setOf("track-1", "track-2", "track-3")
+        val pool = MaterialPool(references(6), Random(11))
+        val rounds = 30_000
+        val counts = mutableMapOf<String, Int>()
+        repeat(rounds) {
+            pool.next { it.externalId == "track-6" }
+            counts.merge(pool.next { it.externalId in accepted }.externalId, 1, Int::plus)
+        }
+        assertEquals(accepted, counts.keys)
+        for ((id, count) in counts) assertEquals(id, rounds / 3.0, count.toDouble(), rounds * 0.03)
+    }
+
+    @Test
+    fun `a single accepted track is drawn every time`() {
+        val pool = MaterialPool(references(4), Random(3))
+        repeat(10) { assertEquals("track-2", pool.next { it.externalId == "track-2" }.externalId) }
+        assertEquals("track-2", pool.current?.externalId)
+    }
+
+    @Test
+    fun `a pool without an accepted track is used as a whole`() {
+        val restricted = MaterialPool(references(5), Random(8))
+        val open = MaterialPool(references(5), Random(8))
+        repeat(200) { assertEquals(open.next(), restricted.next { false }) }
+    }
+
+    @Test
     fun `duplicate files are collapsed`() {
         val duplicated = references(3) + references(3)
         assertEquals(3, MaterialPool(duplicated).size)

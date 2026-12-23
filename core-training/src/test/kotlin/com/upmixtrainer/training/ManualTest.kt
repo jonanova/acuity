@@ -166,6 +166,21 @@ class ManualTest {
     }
 
     @Test
+    fun `the manual's examples of which exercise uses which recording are true`() {
+        val material = Manual.section("material")!!.blocks
+            .filterIsInstance<ManualBlock.Paragraph>()
+            .joinToString(" ") { it.text }
+
+        assertTrue(material.contains("noise and hum on speech and on voice with guitar"))
+        for (id in listOf("attr-noisy", "attr-hum")) {
+            assertTrue(id, MaterialChoice.builtInFor(id)!!.containsAll(listOf("speech", "voice-guitar")))
+        }
+        assertTrue(material.contains("width never on a mono one"))
+        val mono = RECORDINGS.filter { it.channels == 1 }.map { it.externalId }
+        assertTrue(MaterialChoice.builtInFor("cat08-width")!!.none { it in mono })
+    }
+
+    @Test
     fun `troubleshooting covers the faults users actually hit`() {
         val text = Manual.section("troubleshooting")!!.blocks
             .filterIsInstance<ManualBlock.Heading>()

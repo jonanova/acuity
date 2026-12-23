@@ -107,7 +107,7 @@ Good to know:
 | DSP core (filters, EQ, pan, delay, width, compressor) | Implemented and unit tested |
 | A/B render engine (click-free switching, effect swap, limiter) | Implemented and unit tested |
 | Adaptive training framework (levels, sessions, scoring) | Implemented and unit tested |
-| Random rotation over a pool of tracks | Implemented and unit tested |
+| Random rotation over a pool of tracks, the built-in ones only where they suit the exercise | Implemented and unit tested |
 | Content-aware segment selection | Implemented and unit tested |
 | Mixed-category sessions with per-category ladders | Implemented and unit tested |
 | Listening hints after a wrong answer | Implemented and unit tested |
@@ -127,6 +127,13 @@ You supply the music; a small [built-in set](#recordings) covers you until you
 do. Load five to ten tracks you know well; each question
 picks one **at random** and starts it at a point where the effect can actually
 be heard.
+
+Your own tracks are used for every exercise, except Mix balance and Mix check,
+which build their own mixes. Of the built-in ones, each exercise uses only those
+on which its effect can be heard: noise and hum on speech and on voice with
+guitar, for example, and width never on a mono one. The table is in
+`MaterialChoice`, and `MaterialUsefulnessTest` checks it: it runs every effect
+over every built-in track and compares the audible change.
 
 Rotation is not a convenience feature. A listener who hears the same eight bars
 for twenty questions starts recognising the passage rather than the processing.
@@ -199,7 +206,8 @@ plain JVM, with no emulator and no device, and they run in a couple of seconds.
 
 ### Adding a training category
 
-Implement `Exercise` and register it in `CategoryRegistry`. Nothing else
+Implement `Exercise` and register it in `CategoryRegistry`. If it plays tracks
+from the pool, say in `MaterialChoice` which built-in ones suit it. Nothing else
 changes: the session engine, the answer plot and the UI shell all read from the
 registry. `CategoryRegistryTest` then checks the new category automatically for
 usable effects, unambiguous labels, unique badges and a sane level ladder.

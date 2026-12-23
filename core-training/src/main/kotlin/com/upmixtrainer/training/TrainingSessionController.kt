@@ -182,7 +182,7 @@ class TrainingSessionController(
             // Some exercises supply their own material because the user's music
             // cannot carry the question; see Exercise.buildMaterial.
             val generated = exercise.buildMaterial(REFERENCE_SAMPLE_RATE, random)
-            val reference = if (generated == null) pool.next() else null
+            val reference = if (generated == null) nextTrack(exercise) else null
             val material = generated ?: cache.getOrLoad(reference!!) { load(it) }
 
             // Start somewhere the exercise can actually be heard. A blind random
@@ -222,6 +222,9 @@ class TrainingSessionController(
         answeredCount += 1
         return result
     }
+
+    private fun nextTrack(exercise: Exercise): MaterialReference =
+        pool.next { MaterialChoice.accepts(exercise, it) }
 
     /**
      * Positions [material] at a passage that suits [exercise].
@@ -278,7 +281,7 @@ class TrainingSessionController(
         // new piece of material and must not run on the caller's UI thread.
         val material = withContext(Dispatchers.Default) {
             val generated = exercise.buildMaterial(REFERENCE_SAMPLE_RATE, random)
-            val reference = if (generated == null) pool.next() else null
+            val reference = if (generated == null) nextTrack(exercise) else null
             val loaded = generated ?: cache.getOrLoad(reference!!) { load(it) }
             if (reference != null) loadedReference = reference
             seekForExercise(loaded, exercise)

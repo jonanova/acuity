@@ -109,8 +109,8 @@ class TrainingViewModel(
     /**
      * Starts a session over a pool of tracks.
      *
-     * Each question draws a different track at a random offset, so the listener
-     * cannot answer from familiarity with one passage.
+     * Each question draws a different track that suits the exercise, so the
+     * listener cannot answer from familiarity with one passage.
      */
     fun startSession(
         categoryId: String,
