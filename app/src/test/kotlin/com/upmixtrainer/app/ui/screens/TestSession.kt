@@ -17,6 +17,7 @@ import com.upmixtrainer.training.TrainingStatistics
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -37,15 +38,18 @@ class TestSession private constructor(scope: CoroutineScope) {
     /** What was handed over to be saved, one entry for each time. */
     val recorded = mutableListOf<List<SessionSummary>>()
 
-    /** Starts at [level] and waits for the first question. */
-    suspend fun start(categoryId: String, level: Int = 1, questionCount: Int = 10) {
-        model.startSession(
-            plan = FocusPlan(categoryId),
-            materials = listOf(tracks.reference),
-            questionCount = questionCount,
-            statistics = TrainingStatistics().recordLevel(categoryId, level),
-            onSessionRecorded = { recorded += it },
-        )
+    /** Starts a session of ten questions at [level]. The first one is still loading then. */
+    fun begin(categoryId: String, level: Int = 1) = model.startSession(
+        plan = FocusPlan(categoryId),
+        materials = listOf(tracks.reference),
+        questionCount = 10,
+        statistics = TrainingStatistics().recordLevel(categoryId, level),
+        onSessionRecorded = { recorded += it },
+    )
+
+    /** Starts a session and waits for the first question. */
+    suspend fun start(categoryId: String, level: Int = 1) {
+        begin(categoryId, level)
         await { it.trial == 1 }
     }
 
@@ -65,6 +69,9 @@ class TestSession private constructor(scope: CoroutineScope) {
     suspend fun await(ready: (TrainingUiState) -> Boolean) {
         withTimeout(30_000) { model.state.first(ready) }
     }
+
+    /** Gives everything that is under way more time than it needs. */
+    suspend fun settle() = delay(300)
 
     val isPlaying: Boolean get() = engine.isRunning
 
