@@ -56,6 +56,9 @@ class TestScreen(val width: Int, val height: Int, store: TrainerStore) : AutoClo
     /** The side that is really playing, whatever the screen says. */
     val audiblePath: ComparisonPath get() = engine.selectedPath
 
+    /** Whether the sound device is open, silent or not. */
+    val isPlaying: Boolean get() = engine.isRunning
+
     private val owners = mutableListOf<SemanticsOwner>()
     private val surface = Surface.makeRasterN32Premul(width, height)
     private var frame = 0L

@@ -5,7 +5,6 @@ import com.upmixtrainer.desktop.audio.DesktopAudioEngine
 import com.upmixtrainer.desktop.media.DesktopFileProvider
 import com.upmixtrainer.training.TrainerSettings
 import com.upmixtrainer.training.TrainerStore
-import com.upmixtrainer.dsp.BypassEffect
 import com.upmixtrainer.dsp.ChannelCheck
 import com.upmixtrainer.dsp.ChannelCheckSignal
 import com.upmixtrainer.dsp.ComparisonPath
@@ -1598,16 +1597,11 @@ class DesktopTrainerModel(
             return
         }
         try {
-            if (!engine.isRunning) engine.start(SAMPLE_RATE)
-            engine.isPaused = false
-            engine.setSource(ChannelCheckSignal.build(check, engine.sampleRate))
-            engine.setEffect(BypassEffect)
-            engine.selectedPath = ComparisonPath.A
+            playTestSignal { ChannelCheckSignal.build(check, it) }
             engine.outputTrimDb = _state.value.outputTrimDb
             _state.update {
                 it.copy(
                     activeCheck = check,
-                    isPaused = false,
                     outputDescription = engine.outputDescription,
                     message = check.expectation,
                 )
@@ -1618,8 +1612,25 @@ class DesktopTrainerModel(
     }
 
     fun stopCheck() {
-        engine.stop()
+        endTestSignal()
         _state.update { it.copy(activeCheck = null, message = null) }
+    }
+
+    /** Plays a signal without any processing. An open question waits until [endTestSignal]. */
+    private fun playTestSignal(build: (sampleRate: Int) -> LoopBuffer) {
+        if (!engine.isRunning) engine.start(SAMPLE_RATE)
+        engine.testSignal = build(engine.sampleRate)
+        _state.update { it.copy(isPaused = false) }
+    }
+
+    /** Ends a channel check or a calibration. The question it interrupted goes on as it was. */
+    private fun endTestSignal() {
+        if (_state.value.inSession && currentQuestion != null) {
+            engine.testSignal = null
+            _state.update { it.copy(isPaused = engine.isPaused) }
+        } else {
+            engine.stop()
+        }
     }
 
     /**
@@ -1669,16 +1680,9 @@ class DesktopTrainerModel(
 
     private fun playReferenceNoise() {
         try {
-            if (!engine.isRunning) engine.start(SAMPLE_RATE)
-            engine.isPaused = false
-            engine.setSource(
-                ChannelCheckSignal.referenceNoise(
-                    engine.sampleRate,
-                    targetDbfsRms = ListeningProfile.REFERENCE_LEVEL_DBFS,
-                ),
-            )
-            engine.setEffect(BypassEffect)
-            engine.selectedPath = ComparisonPath.A
+            playTestSignal {
+                ChannelCheckSignal.referenceNoise(it, targetDbfsRms = ListeningProfile.REFERENCE_LEVEL_DBFS)
+            }
         } catch (e: AudioOutputUnavailableException) {
             _state.update { it.copy(message = e.message, calibration = null) }
         }
@@ -1686,19 +1690,15 @@ class DesktopTrainerModel(
 
     private fun playCalibrationTone(frequencyHz: Double, ear: Ear) {
         try {
-            if (!engine.isRunning) engine.start(SAMPLE_RATE)
-            engine.isPaused = false
-            engine.setSource(
+            playTestSignal {
                 ChannelCheckSignal.tone(
                     frequencyHz = frequencyHz,
-                    sampleRate = engine.sampleRate,
+                    sampleRate = it,
                     amplitude = decibelsToAmplitude(ListeningProfile.REFERENCE_LEVEL_DBFS),
                     leftEnabled = ear != Ear.RIGHT,
                     rightEnabled = ear != Ear.LEFT,
-                ),
-            )
-            engine.setEffect(BypassEffect)
-            engine.selectedPath = ComparisonPath.A
+                )
+            }
         } catch (e: AudioOutputUnavailableException) {
             _state.update { it.copy(message = e.message, calibration = null) }
         }
@@ -1806,7 +1806,7 @@ class DesktopTrainerModel(
     }
 
     private fun finishCalibration(state: CalibrationState) {
-        engine.stop()
+        endTestSignal()
 
         val leftRange = EarRange(
             lowestHz = state.leftLow ?: ListeningProfile.DEFAULT_LOW_HZ,
@@ -1849,7 +1849,7 @@ class DesktopTrainerModel(
     }
 
     fun cancelCalibration() {
-        engine.stop()
+        endTestSignal()
         _state.update { it.copy(calibration = null) }
     }
 
