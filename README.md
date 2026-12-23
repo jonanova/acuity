@@ -169,14 +169,15 @@ on a sustained pad however hard it is working, and a 16 kHz low-pass does
 nothing on a bass solo. Those questions are not hard, they are unanswerable.
 
 Each file is analysed once at import into overlapping segments measured for
-crest factor, transient density, spectral spread and stereo content. Each
-exercise declares what it needs:
+crest factor, transient density, spectral spread, stereo content and quiet
+moments. Each exercise declares what it needs:
 
 | Exercise | Preference | Needs |
 | --- | --- | --- |
 | Low-pass, high-pass, Band ID | `BROADBAND` | energy across the spectrum |
 | Pan, delay, width | `STEREO_RICH` | real stereo content, not near-mono |
 | Dynamics | `TRANSIENT_RICH` | peaks and decays for the compressor to act on |
+| Noise, hum | `QUIET_MOMENTS` | audible programme with pauses or quiet moments, where noise is not masked |
 
 Questions then start at a randomly chosen point from the best **quarter** of
 segments, not the single best one. Always picking the best would make every

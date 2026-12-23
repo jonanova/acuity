@@ -25,6 +25,9 @@ enum class MaterialPreference {
 
     /** Real stereo content, so pan, width and delay changes are visible in the image. */
     STEREO_RICH,
+
+    /** Audible programme with pauses or quiet moments, where noise is not masked. */
+    QUIET_MOMENTS,
 }
 
 /**
@@ -46,6 +49,11 @@ data class SegmentAnalysis(
     val spectralSpread: Double,
     /** Side energy relative to mid. 0.0 is mono. */
     val stereoRatio: Double,
+    /**
+     * How far the short windows lie below the common programme level, on
+     * average. 0.0 is never below it, 1.0 is silence throughout.
+     */
+    val quietness: Double,
 ) {
     /** True when the segment is too quiet to judge anything in. */
     val isSilent: Boolean get() = rmsDbfs < SILENCE_THRESHOLD_DBFS
@@ -74,6 +82,13 @@ data class SegmentAnalysis(
             MaterialPreference.STEREO_RICH -> {
                 val stereoTerm = (stereoRatio / 0.5).coerceIn(0.0, 1.0)
                 0.75 * stereoTerm + 0.25 * loudnessTerm
+            }
+
+            // Noise hides behind the programme, so louder is not better here.
+            // It only has to be loud enough to follow.
+            MaterialPreference.QUIET_MOMENTS -> {
+                val audibleTerm = ((rmsDbfs - SILENCE_THRESHOLD_DBFS) / 10.0).coerceIn(0.0, 1.0)
+                audibleTerm * (0.75 * quietness + 0.25)
             }
         }
     }
@@ -125,8 +140,9 @@ class MaterialAnalysis(
         const val DEFAULT_TOP_FRACTION = 0.25
 
         private const val DEFAULT_SEGMENT_SECONDS = 4.0
-        private const val TRANSIENT_WINDOW_MS = 20.0
+        private const val LEVEL_WINDOW_MS = 20.0
         private const val TRANSIENT_JUMP_DB = 6.0
+        private const val QUIET_RANGE_DB = 40.0
 
         /**
          * Analyses [samples] (interleaved stereo) in overlapping segments.
@@ -188,34 +204,28 @@ class MaterialAnalysis(
             val midRms = sqrt(midSquares / frames)
             val sideRms = sqrt(sideSquares / frames)
             val stereoRatio = if (midRms <= 1e-9) 0.0 else sideRms / midRms
+            val levels = windowLevels(samples, sampleRate, startFrame, frames)
 
             return SegmentAnalysis(
                 startFrame = startFrame,
                 rmsDbfs = rmsDb,
                 crestFactorDb = crest,
-                transientDensity = transientDensity(samples, sampleRate, startFrame, frames),
+                transientDensity = transientDensity(levels),
                 spectralSpread = spectralSpread(samples, sampleRate, startFrame, frames),
                 stereoRatio = stereoRatio,
+                quietness = quietness(levels),
             )
         }
 
-        /**
-         * Fraction of short windows whose level jumps by more than
-         * [TRANSIENT_JUMP_DB] over the previous one.
-         */
-        private fun transientDensity(
+        /** Level in dBFS of each short window. */
+        private fun windowLevels(
             samples: FloatArray,
             sampleRate: Int,
             startFrame: Int,
             frames: Int,
-        ): Double {
-            val windowFrames = (TRANSIENT_WINDOW_MS / 1000.0 * sampleRate).toInt().coerceAtLeast(1)
-            val windows = frames / windowFrames
-            if (windows < 2) return 0.0
-
-            var jumps = 0
-            var previousDb = -200.0
-            for (window in 0 until windows) {
+        ): DoubleArray {
+            val windowFrames = (LEVEL_WINDOW_MS / 1000.0 * sampleRate).toInt().coerceAtLeast(1)
+            return DoubleArray(frames / windowFrames) { window ->
                 var sum = 0.0
                 val base = startFrame + window * windowFrames
                 for (frame in 0 until windowFrames) {
@@ -224,11 +234,29 @@ class MaterialAnalysis(
                     val r = samples[index + 1].toDouble()
                     sum += l * l + r * r
                 }
-                val db = linearToDecibels(sqrt(sum / (windowFrames * 2)))
-                if (window > 0 && db - previousDb > TRANSIENT_JUMP_DB) jumps += 1
-                previousDb = db
+                linearToDecibels(sqrt(sum / (windowFrames * 2)))
             }
-            return jumps.toDouble() / (windows - 1)
+        }
+
+        /**
+         * Fraction of short windows whose level jumps by more than
+         * [TRANSIENT_JUMP_DB] over the previous one.
+         */
+        private fun transientDensity(levels: DoubleArray): Double {
+            if (levels.size < 2) return 0.0
+            val jumps = (1 until levels.size).count { levels[it] - levels[it - 1] > TRANSIENT_JUMP_DB }
+            return jumps.toDouble() / (levels.size - 1)
+        }
+
+        /**
+         * Every file is brought to the same level before it is analysed, so the
+         * distance to that level says how much room a moment leaves for noise.
+         */
+        private fun quietness(levels: DoubleArray): Double {
+            if (levels.isEmpty()) return 0.0
+            return levels.sumOf {
+                ((Loudness.DEFAULT_TARGET_DBFS_RMS - it) / QUIET_RANGE_DB).coerceIn(0.0, 1.0)
+            } / levels.size
         }
 
         /**

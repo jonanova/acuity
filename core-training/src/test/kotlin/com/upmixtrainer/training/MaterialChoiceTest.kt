@@ -1,6 +1,9 @@
 package com.upmixtrainer.training
 
 import com.upmixtrainer.dsp.LoopBuffer
+import com.upmixtrainer.dsp.Loudness
+import com.upmixtrainer.dsp.MaterialAnalysis
+import com.upmixtrainer.dsp.PinkNoise
 import com.upmixtrainer.media.BuiltInSignalProvider
 import com.upmixtrainer.media.MaterialDifficulty
 import com.upmixtrainer.media.MaterialKind
@@ -82,6 +85,28 @@ class MaterialChoiceTest {
         assertEquals(setOf("own"), played(width, listOf(speech, own)))
         // Nothing suitable was chosen, but it was the listener who chose.
         assertEquals(setOf("speech"), played(width, listOf(speech)))
+    }
+
+    @Test
+    fun `noise and hum questions start where the programme pauses`() = runBlocking {
+        val half = REFERENCE_SAMPLE_RATE * 16
+        val samples = PinkNoise.stereoBuffer(half * 2)
+        for (i in half * 2 until samples.size) {
+            if (i / 2 % REFERENCE_SAMPLE_RATE > REFERENCE_SAMPLE_RATE * 7 / 10) samples[i] = 0f
+        }
+        Loudness.normaliseInPlace(samples)
+        val song = ProgramMaterial(
+            metadata = load(own).metadata,
+            loop = LoopBuffer(samples, REFERENCE_SAMPLE_RATE),
+            analysis = MaterialAnalysis.analyse(samples, REFERENCE_SAMPLE_RATE),
+        )
+        for (exercise in listOf(NoisyExercise(), HumExercise())) {
+            val controller = TrainingSessionController(exercise, MaterialPool(listOf(own)))
+            repeat(10) {
+                val start = controller.nextQuestion { song }!!.material.loop.position
+                assertTrue("${exercise.id} starts at $start, in the dense half", start >= half)
+            }
+        }
     }
 
     @Test
