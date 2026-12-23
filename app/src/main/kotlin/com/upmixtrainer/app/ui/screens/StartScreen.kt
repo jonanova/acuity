@@ -65,10 +65,10 @@ fun StartScreen(
                     color = AcuityColours.Muted,
                 )
                 Spacer(Modifier.height(4.dp))
-                val source = if (state.tracks.isEmpty()) {
+                val source = if (state.ownTracks.isEmpty()) {
                     "Playing the built-in set"
                 } else {
-                    "Playing ${state.tracks.size} of your own tracks"
+                    "Playing ${state.ownTracks.size} of your own tracks"
                 }
                 Text(source, fontSize = 11.sp, color = AcuityColours.Dim)
             }

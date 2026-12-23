@@ -105,6 +105,27 @@ class BuiltInMaterialTest {
         assertTrue((error as UnsupportedMaterialException).userFacingMessage.contains(missing.title))
     }
 
+    @Test
+    fun `a damaged recording is reported to the listener`() {
+        val recording = RECORDINGS.first()
+        val whole = resource(recording.file).readBytes()
+        val damaged = mapOf(
+            "empty" to ByteArray(0),
+            "not a WAV" to "not audio at all".toByteArray(),
+            "cut off" to whole.copyOf(whole.size / 2),
+        )
+        for ((what, bytes) in damaged) {
+            val error = runCatching { decodeRecording(recording, bytes) }.exceptionOrNull()
+            assertTrue("$what: $error", error is UnsupportedMaterialException)
+            assertEquals(
+                what,
+                "The built-in track \"${recording.title}\" is missing or damaged. " +
+                    "Reinstalling the app should restore it.",
+                (error as UnsupportedMaterialException).userFacingMessage,
+            )
+        }
+    }
+
     private fun resource(file: String) =
         requireNotNull(javaClass.getResource("/recordings/$file")) { "$file is not bundled" }
 

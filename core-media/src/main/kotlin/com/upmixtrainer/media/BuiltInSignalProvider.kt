@@ -68,8 +68,9 @@ class BuiltInSignalProvider(
         )
     }
 
-    private fun pinkNoise(reference: MaterialReference, sampleRate: Int, seeds: Int) = material(
-        PinkNoise.stereoBuffer(durationSeconds * sampleRate, 1, seeds),
+    /** The left channel uses seed 1, so a [rightSeed] of 1 gives mono and 2 gives stereo. */
+    private fun pinkNoise(reference: MaterialReference, sampleRate: Int, rightSeed: Int) = material(
+        PinkNoise.stereoBuffer(durationSeconds * sampleRate, 1, rightSeed),
         MaterialMetadata(
             id = reference.externalId,
             title = reference.title,
@@ -121,20 +122,25 @@ class BuiltInSignalProvider(
 }
 
 internal fun readRecording(recording: Recording): Wav {
-    fun broken(cause: Throwable? = null) = UnsupportedMaterialException(
-        "The built-in track \"${recording.title}\" is missing or damaged. " +
-            "Reinstalling the app should restore it.",
-        cause,
-    )
-
     // The class path, so the same line works in the desktop jar and in the APK.
     val stream = BuiltInSignalProvider::class.java.getResourceAsStream("/recordings/${recording.file}")
-        ?: throw broken()
-    return try {
-        readWav(stream.use { it.readBytes() })
+        ?: throw broken(recording)
+    val bytes = try {
+        stream.use { it.readBytes() }
     } catch (e: java.io.IOException) {
-        throw broken(e)
-    } catch (e: IllegalArgumentException) {
-        throw broken(e)
+        throw broken(recording, e)
     }
+    return decodeRecording(recording, bytes)
 }
+
+internal fun decodeRecording(recording: Recording, bytes: ByteArray): Wav = try {
+    readWav(bytes)
+} catch (e: IllegalArgumentException) {
+    throw broken(recording, e)
+}
+
+private fun broken(recording: Recording, cause: Throwable? = null) = UnsupportedMaterialException(
+    "The built-in track \"${recording.title}\" is missing or damaged. " +
+        "Reinstalling the app should restore it.",
+    cause,
+)

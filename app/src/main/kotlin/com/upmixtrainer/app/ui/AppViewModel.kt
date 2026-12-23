@@ -1,6 +1,7 @@
 package com.upmixtrainer.app.ui
 
 import androidx.lifecycle.ViewModel
+import com.upmixtrainer.media.BuiltInSignalProvider
 import com.upmixtrainer.media.MaterialReference
 import com.upmixtrainer.training.CategoryRegistry
 import com.upmixtrainer.training.ListeningProfile
@@ -39,6 +40,10 @@ data class AppUiState(
     val tracks: List<MaterialReference> = emptyList(),
     val message: String? = null,
 ) {
+    /** Tracks the listener added; [tracks] always holds the built-in ones as well. */
+    val ownTracks: List<MaterialReference>
+        get() = tracks.filter { it.providerId != BuiltInSignalProvider.PROVIDER_ID }
+
     /** Whether there is enough recorded history to point at a weakness. */
     val hasWeakSpots: Boolean get() = WeakSpotAnalysis.hasWeakSpots(statistics)
 

@@ -87,7 +87,7 @@ fun PreferencesScreen(
             )
         }
 
-        if (state.tracks.isEmpty()) {
+        if (state.ownTracks.isEmpty()) {
             item {
                 InfoNote(
                     "No tracks loaded. Training falls back to the built-in set: piano, " +
@@ -124,13 +124,16 @@ fun PreferencesScreen(
                             Text(it, fontSize = 11.sp, color = AcuityColours.Muted)
                         }
                     }
-                    Box(
-                        Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .clickable { onRemoveTrack(track) }
-                            .padding(10.dp),
-                    ) {
-                        Text("\u2715", fontSize = 13.sp, color = AcuityColours.Dim)
+                    // Built-in tracks are part of the app and cannot be removed.
+                    if (track in state.ownTracks) {
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable { onRemoveTrack(track) }
+                                .padding(10.dp),
+                        ) {
+                            Text("\u2715", fontSize = 13.sp, color = AcuityColours.Dim)
+                        }
                     }
                 }
             }

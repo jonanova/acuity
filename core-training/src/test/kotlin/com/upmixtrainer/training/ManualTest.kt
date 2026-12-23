@@ -155,6 +155,17 @@ class ManualTest {
     }
 
     @Test
+    fun `texts about the credits name the section as the contents list does`() {
+        val pointer = "under ${Manual.section("about")!!.title}"
+        val material = Manual.section("material")!!.blocks
+            .filterIsInstance<ManualBlock.Paragraph>()
+            .joinToString(" ") { it.text }
+
+        assertTrue(AppInfo.MATERIAL_NOTICE.contains(pointer))
+        assertTrue(material.contains(pointer))
+    }
+
+    @Test
     fun `troubleshooting covers the faults users actually hit`() {
         val text = Manual.section("troubleshooting")!!.blocks
             .filterIsInstance<ManualBlock.Heading>()
