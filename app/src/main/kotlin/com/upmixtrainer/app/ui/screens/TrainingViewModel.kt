@@ -26,8 +26,10 @@ import com.upmixtrainer.training.TrainingStatistics
 import com.upmixtrainer.training.TrainingSessionController
 import com.upmixtrainer.training.distancePhrase
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -55,7 +57,13 @@ data class TrainingUiState(
     val correctIndex: Int? = null,
     val revealAnswer: Boolean = false,
     val feedback: String? = null,
+    /** Which version plays. Stays on A in a two-interval question, or it would tell the answer. */
     val activePath: ComparisonPath = ComparisonPath.A,
+    /**
+     * In a two-interval question, which presentation plays: 0 for "1", 1 for
+     * "2". Null in every other question.
+     */
+    val activeSlot: Int? = null,
     val isPlaying: Boolean = false,
     val materialTitle: String = "",
     val warning: String? = null,
@@ -76,7 +84,8 @@ data class TrainingUiState(
 class TrainingViewModel(
     private val audioEngine: AudioEngine,
     private val catalog: MaterialCatalog,
-) : ViewModel() {
+    scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+) : ViewModel(scope) {
 
     private val _state = MutableStateFlow(TrainingUiState())
     val state: StateFlow<TrainingUiState> = _state.asStateFlow()
@@ -223,7 +232,14 @@ class TrainingViewModel(
                 comparison = rendered
                 auditioned = null
                 val withheld = rendered?.referenceWithheld == true
-                val startPath = if (withheld) ComparisonPath.B else ComparisonPath.A
+                // "1" always comes first. Starting on the unchanged version
+                // would light its number, and that is the answer.
+                val twoIntervals = presentation.question.isDiscrimination
+                val startPath = when {
+                    twoIntervals -> pathOf(FIRST, presentation.question)
+                    withheld -> ComparisonPath.B
+                    else -> ComparisonPath.A
+                }
 
                 // The path comes first: a hidden reference must not be selected
                 // at the moment it is loaded.
@@ -243,26 +259,31 @@ class TrainingViewModel(
                     audioEngine.setEffect(presentation.question.effect)
                 }
 
-                // "First or Second" asks which one is changed; names would tell.
-                val named = !presentation.question.isDiscrimination
                 _state.update {
                     it.copy(
                         categoryTitle = presentation.categoryTitle,
-                        referenceLabel = if (named) exercise.referenceLabel else "A",
-                        processedLabel = if (named) exercise.processedLabel else "B",
+                        referenceLabel = exercise.referenceLabel,
+                        processedLabel = exercise.processedLabel,
                         referenceHidden = withheld,
                         level = presentation.question.level,
                         trial = presentation.trial,
                         totalTrials = presentation.totalTrials,
-                        curves = runCatching { exercise.responseCurves(presentation.level) }
-                            .getOrDefault(emptyList()),
+                        // The curves are settings. Where the answers are "First"
+                        // and "Second" there is no curve to pick.
+                        curves = if (twoIntervals) {
+                            emptyList()
+                        } else {
+                            runCatching { exercise.responseCurves(presentation.level) }
+                                .getOrDefault(emptyList())
+                        },
                         optionLabels = presentation.question.options.map { option -> option.label },
                         optionBadges = presentation.question.options.map { option -> option.badge },
                         selectedIndex = null,
                         correctIndex = null,
                         revealAnswer = false,
                         feedback = null,
-                        activePath = startPath,
+                        activePath = if (twoIntervals) ComparisonPath.A else startPath,
+                        activeSlot = if (twoIntervals) FIRST else null,
                         isPlaying = true,
                         materialTitle = material.metadata.title,
                     )
@@ -304,11 +325,19 @@ class TrainingViewModel(
         _state.update { it.copy(activePath = path) }
     }
 
-    fun toggleComparison() {
-        switchTo(
-            if (_state.value.activePath == ComparisonPath.A) ComparisonPath.B else ComparisonPath.A,
-        )
+    /** Plays presentation [slot] of a two-interval question: 0 for "1", 1 for "2". */
+    fun selectPresentation(slot: Int) {
+        val question = currentQuestion ?: return
+        audioEngine.selectedPath = pathOf(slot, question)
+        _state.update { it.copy(activeSlot = slot) }
     }
+
+    /**
+     * The changed version is always on path B. Which presentation that is was
+     * drawn at random with the question.
+     */
+    private fun pathOf(slot: Int, question: Question): ComparisonPath =
+        if ((slot == FIRST) != question.presentationSwapped) ComparisonPath.A else ComparisonPath.B
 
     /** Commits the selected answer. */
     fun submit() {
@@ -432,6 +461,9 @@ class TrainingViewModel(
 
     companion object {
         const val DEFAULT_SAMPLE_RATE = 48_000
+
+        /** The presentation called "1". */
+        private const val FIRST = 0
     }
 }
 

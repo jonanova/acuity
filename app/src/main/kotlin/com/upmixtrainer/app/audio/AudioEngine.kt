@@ -24,7 +24,7 @@ import kotlin.concurrent.thread
  *   device, so imported files are never resampled by us. The platform may still
  *   resample downstream, which is what the audio-path screen reports (FR-25).
  */
-class AudioEngine(
+open class AudioEngine(
     private val blockFrames: Int = DEFAULT_BLOCK_FRAMES,
 ) {
 
@@ -35,13 +35,13 @@ class AudioEngine(
     private val running = AtomicBoolean(false)
 
     var sampleRate: Int = 0
-        private set
+        protected set
 
     /** Buffer size actually granted by the platform, in frames. */
     var trackBufferFrames: Int = 0
         private set
 
-    val isRunning: Boolean get() = running.get()
+    open val isRunning: Boolean get() = running.get()
 
     /**
      * Round-trip output latency cannot be queried portably, so this is the
@@ -52,7 +52,7 @@ class AudioEngine(
         get() = if (sampleRate == 0) 0.0 else (trackBufferFrames + blockFrames) * 1000.0 / sampleRate
 
     @Synchronized
-    fun start(sampleRate: Int) {
+    open fun start(sampleRate: Int) {
         if (running.get() && this.sampleRate == sampleRate) return
         stop()
 
@@ -105,7 +105,7 @@ class AudioEngine(
     }
 
     @Synchronized
-    fun stop() {
+    open fun stop() {
         running.set(false)
         renderThread?.join(500)
         renderThread = null

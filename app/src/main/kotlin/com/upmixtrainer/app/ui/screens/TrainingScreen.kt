@@ -137,9 +137,12 @@ fun TrainingScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = viewModel::auditionCorrect) { Text("Hear correct") }
-                OutlinedButton(onClick = viewModel::auditionChosen) { Text("Hear yours") }
+            // "1" and "2" stay what they were, so both can be heard again as is.
+            if (state.activeSlot == null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = viewModel::auditionCorrect) { Text("Hear correct") }
+                    OutlinedButton(onClick = viewModel::auditionChosen) { Text("Hear yours") }
+                }
             }
         }
 
@@ -152,11 +155,9 @@ fun TrainingScreen(
         }
 
         ComparisonControls(
-            referenceLabel = state.referenceLabel,
-            referenceEnabled = !state.referenceHidden,
-            processedLabel = state.processedLabel,
-            activePath = state.activePath,
+            state = state,
             onSelectPath = viewModel::switchTo,
+            onSelectPresentation = viewModel::selectPresentation,
             canSubmit = state.selectedIndex != null && !state.revealAnswer,
             // A question that failed to load cannot be answered, only skipped.
             canContinue = state.revealAnswer || state.loadFailed,
@@ -241,15 +242,13 @@ private fun AnswerGrid(
  * The two comparison buttons are the most used controls in the app, so they get
  * the largest touch targets and the clearest state. They are labelled with the
  * category's own words ("Flat" / "EQ"), except in two-interval questions: there
- * they stay "A" / "B", because the words would give the answer away.
+ * they are "1" and "2", because the words would give the answer away.
  */
 @Composable
 private fun ComparisonControls(
-    referenceLabel: String,
-    referenceEnabled: Boolean,
-    processedLabel: String,
-    activePath: ComparisonPath,
+    state: TrainingUiState,
     onSelectPath: (ComparisonPath) -> Unit,
+    onSelectPresentation: (Int) -> Unit,
     canSubmit: Boolean,
     canContinue: Boolean,
     onSubmit: () -> Unit,
@@ -260,19 +259,30 @@ private fun ComparisonControls(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        ComparisonButton(
-            label = referenceLabel,
-            active = activePath == ComparisonPath.A,
-            onClick = { onSelectPath(ComparisonPath.A) },
-            enabled = referenceEnabled,
-            modifier = Modifier.weight(1f),
-        )
-        ComparisonButton(
-            label = processedLabel,
-            active = activePath == ComparisonPath.B,
-            onClick = { onSelectPath(ComparisonPath.B) },
-            modifier = Modifier.weight(1f),
-        )
+        if (state.activeSlot != null) {
+            for (slot in 0..1) {
+                ComparisonButton(
+                    label = "${slot + 1}",
+                    active = state.activeSlot == slot,
+                    onClick = { onSelectPresentation(slot) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        } else {
+            ComparisonButton(
+                label = state.referenceLabel,
+                active = state.activePath == ComparisonPath.A,
+                onClick = { onSelectPath(ComparisonPath.A) },
+                enabled = !state.referenceHidden,
+                modifier = Modifier.weight(1f),
+            )
+            ComparisonButton(
+                label = state.processedLabel,
+                active = state.activePath == ComparisonPath.B,
+                onClick = { onSelectPath(ComparisonPath.B) },
+                modifier = Modifier.weight(1f),
+            )
+        }
         Button(
             onClick = if (canContinue) onNext else onSubmit,
             enabled = canContinue || canSubmit,
