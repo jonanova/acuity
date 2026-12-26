@@ -1,0 +1,81 @@
+# Every change is tested and built on all systems before it may enter `main`.
+# "Ready for main" is the check that `main` asks for: it is green only if all others are.
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  parts:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Sound and exercises
+            system: ubuntu-latest
+            tasks: :core-dsp:test :core-media:test :core-training:test
+          - name: Android app
+            system: ubuntu-latest
+            tasks: :app:testDebugUnitTest :app:assembleDebug
+            result: app/build/outputs/apk/debug/*.apk
+          - name: Mac app
+            system: macos-latest
+            tasks: :desktop:test :desktop:packageDmg
+            result: dist/macos/main/dmg/*.dmg
+            screens: true
+          - name: Windows app
+            system: windows-latest
+            tasks: :desktop:test :desktop:createDistributable
+            result: dist/main/app/Acuity
+            screens: true
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: 8.5
+      - run: gradle ${{ matrix.tasks }} --continue -Pandroid.overrideVersionCheck=true
+      - name: Keep the app
+        if: matrix.result
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ matrix.result }}
+          retention-days: 14
+      - name: Keep the pictures of all screens
+        if: always() && matrix.screens
+        uses: actions/upload-artifact@v7
+        with:
+          name: Screens of the ${{ matrix.name }}
+          path: desktop/build/screens
+          retention-days: 14
+      - name: Keep the test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: Test reports, ${{ matrix.name }}
+          path: '*/build/reports/tests'
+
+  ready:
+    name: Ready for main
+    needs: parts
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.parts.result }}" = success
