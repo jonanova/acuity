@@ -16,6 +16,8 @@ plugins {
     alias(libs.plugins.kotlin.android)
 }
 
+val appVersion = rootProject.extra["appVersion"] as String
+
 android {
     namespace = "com.upmixtrainer.app"
     compileSdk = 34
@@ -24,10 +26,9 @@ android {
         applicationId = "com.upmixtrainer.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        // Kept in step with AppInfo.VERSION, which the desktop installer and
-        // the in-application About page also read from.
-        versionName = "1.0.0"
+        // Android installs an update only if this number grows: 1.2.3 is 10203.
+        versionCode = appVersion.split(".").fold(0) { code, part -> code * 100 + part.toInt() }
+        versionName = appVersion
     }
 
     signingConfigs {

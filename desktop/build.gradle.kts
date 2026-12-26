@@ -43,7 +43,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Exe, TargetFormat.Msi, TargetFormat.Dmg)
             packageName = "Acuity"
-            packageVersion = "1.0.0"
+            packageVersion = rootProject.extra["appVersion"] as String
             description = "Critical listening trainer"
             vendor = "Valentin Schmidtke"
 

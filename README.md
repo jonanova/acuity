@@ -83,7 +83,7 @@ app.
 | Command | Where the result lands |
 | --- | --- |
 | `:desktop:createDistributable` | `dist/macos/main/app/Acuity.app` |
-| `:desktop:packageDmg` | `dist/macos/main/dmg/Acuity-1.0.0.dmg` |
+| `:desktop:packageDmg` | `dist/macos/main/dmg/Acuity-<version>.dmg` |
 
 Good to know:
 
@@ -99,6 +99,12 @@ Good to know:
 - If the build stops with `Minimum supported Gradle version is 8.7`, it has found
   an Android SDK on your Mac. Add `-Pandroid.overrideVersionCheck=true` to the
   end of the command.
+
+## Versions
+
+[CHANGELOG.md](CHANGELOG.md) tells what each version brought. The number itself is
+written in one place, `AppInfo.VERSION`; the apps and all packages take it from
+there.
 
 ## What works today
 
