@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.upmixtrainer.app.ui.theme.AcuityColours
 import com.upmixtrainer.dsp.ThirdOctave
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln
@@ -167,7 +168,7 @@ internal fun FaderBank(faders: Faders, enabled: Boolean, onMove: (Int, Double) -
                         verdict == null || outBy == null -> "${position.toInt()}"
                         index == verdict.measuredAgainst -> "ref"
                         abs(outBy) <= verdict.toleranceDb -> "ok"
-                        else -> "%+.1f".format(outBy)
+                        else -> "%+.1f".format(Locale.ROOT, outBy)
                     },
                     modifier = Modifier.width(40.dp),
                     textAlign = TextAlign.End,
