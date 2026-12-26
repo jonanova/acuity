@@ -16,6 +16,8 @@ dependencies {
 }
 
 tasks.test {
+    // They measure whole tracks. Side by side they take half the time.
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
     useJUnit()
     // Read by ReleaseHistoryTest. Without this, a change to it alone would not
     // run the tests again.
