@@ -98,7 +98,7 @@ object CategoryRegistry {
         // nightly decision for anyone running a system.
         available(24, "Distortion & clipping", "How far into clipping the system is driven", CategoryFamily.DYNAMICS, DistortionExercise()),
         available(25, "Level match", "Level difference, and which way", CategoryFamily.DYNAMICS, LevelMatchExercise()),
-        available(26, "Mix check", "Which part of the mix is wrong, and which way", CategoryFamily.LIVE, MixCheckExercise()),
+        available(26, "Mix check", "Which part of the mix is too loud or too quiet", CategoryFamily.LIVE, MixCheckExercise()),
     )
 
     /** Live-sound exercises. */

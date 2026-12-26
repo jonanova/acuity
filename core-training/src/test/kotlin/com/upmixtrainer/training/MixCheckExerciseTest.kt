@@ -3,7 +3,10 @@ package com.upmixtrainer.training
 import com.upmixtrainer.dsp.ComparisonPath
 import com.upmixtrainer.dsp.LoopBuffer
 import com.upmixtrainer.dsp.MixPart
+import com.upmixtrainer.dsp.PartMix
 import com.upmixtrainer.dsp.ProgrammeLoudness
+import com.upmixtrainer.media.BandPassage
+import com.upmixtrainer.media.BandRecording
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -41,6 +44,39 @@ class MixCheckExerciseTest {
         val all = listOf(samples(comparison.reference.loop)) + level.optionValues.map { samples(comparison.version(it)) }
         for (audio in all) assertEquals(-20.0, ProgrammeLoudness.lkfs(audio), 0.2)
         for (a in all.indices) for (b in 0 until a) assertFalse("$a equals $b", all[a].contentEquals(all[b]))
+    }
+
+    /**
+     * All mixes play equally loud, so raising one part lowers every other one:
+     * with the vocals 9 dB up, "drums too quiet" is just as true.
+     */
+    @Test fun `only one of the answers offered is true of the mix`() {
+        val wrong = mutableListOf<String>()
+        for (passage in BandPassage.values()) {
+            val mix = PartMix.create(BandRecording.load(passage))
+            val balanced = MixPart.values().associateWith { mix.relativeLu(it) }
+            for (level in listOf(exercise.levels[1], exercise.levels[4])) {
+                val moved = level.optionValues.associateWith { code ->
+                    val fault = MixFault.of(code)
+                    val offsets = mapOf(fault.part to exercise.faultDb(fault.part, level) * if (fault.tooMuch) 1.0 else -1.0)
+                    MixPart.values().associateWith { mix.relativeLu(it, offsets) - balanced.getValue(it) }
+                }
+                val asked = (0 until 60).map { question(level, Random(it)) }.distinctBy { it.correctValue }
+                assertEquals(8, asked.size)
+                for (question in asked) {
+                    val changes = moved.getValue(question.correctValue!!)
+                    val fitting = question.options.filter { option ->
+                        val claim = MixFault.of(option.value)
+                        changes.getValue(claim.part) * (if (claim.tooMuch) 1 else -1) >= Hearing.AUDIBLE_DB
+                    }
+                    if (fitting.map { it.value } != listOf(question.correctValue)) {
+                        wrong += "$passage, level ${level.level}, ${question.correctOption.label}: all of ${fitting.map { it.label }} fit, " +
+                            changes.entries.joinToString { (part, db) -> "${part.label} %+.1f dB".format(db) }
+                    }
+                }
+            }
+        }
+        assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
     }
 
     @Test fun `hearing an answer again plays the same audio`() {

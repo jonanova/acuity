@@ -589,9 +589,10 @@ object Manual {
             ),
             "Calling a distant vocal too quiet when it is really too wet. Both push the " +
                 "singer back, but only reverb blurs the ends of the words.",
-            "Decide the part first and the direction second. Every version is matched in " +
-                "loudness, so a louder vocal also makes everything else a little quieter: " +
-                "judge parts against each other, never the total.\n\n" +
+            "The answers tell you whether to look for a part that is too loud or for one " +
+                "that is too quiet. Every version is matched in loudness, so when one part " +
+                "is too loud, all the others sit a little lower. Go through the parts one at " +
+                "a time and find the one that moved against the rest.\n\n" +
                 "The last two levels hide the balanced mix until you answer, because a real " +
                 "mix has nothing to compare against. The balance taught here puts vocals at " +
                 "about -3, instruments at -5.5, drums at -7.5 and reverb at -14 LU against " +

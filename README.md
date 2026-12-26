@@ -120,7 +120,7 @@ there.
 | Persistent settings and statistics | Implemented and unit tested |
 | Play/pause holding position | Implemented and unit tested |
 | Training categories | 20 of 26 implemented, 6 catalogued as planned |
-| Mix check (which part of a mix is wrong, and which way) | Implemented and unit tested |
+| Mix check (which part of a mix is too loud or too quiet) | Implemented and unit tested |
 | Windows desktop app (.exe) | Implemented, runs |
 | Mac desktop app (.dmg) | Builds and starts on Apple silicon with macOS 15 |
 | Android app | Not yet run on a physical device. Builds only with `-Pandroid.overrideVersionCheck=true` on Gradle 8.5 |

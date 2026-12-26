@@ -17,20 +17,22 @@ enum class MixPart(val label: String) {
  * listener could answer from level alone instead of from the balance.
  *
  * The reverb is fed from the same buses as the faders, so moving a part also
- * moves the reverb it sends, as on a console. Only the return level is its own.
+ * moves the reverb it sends, as on a console. The return is then set so that the
+ * reverb keeps its share of the mix: otherwise a quiet singer would also mean
+ * too little reverb, and two answers would be right.
  */
 class PartMix private constructor(
     val channelNames: List<String>,
     private val dry: Map<MixPart, FloatArray>,
     private val wet: Map<MixPart, FloatArray>,
     private val busGain: Map<MixPart, Double>,
-    private val returnGain: Double,
+    /** The reverb's loudness minus that of the dry parts together, in the balanced mix. */
+    private val reverbToDryLu: Double,
 ) {
-    private val dryParts = listOf(MixPart.VOCALS, MixPart.INSTRUMENTS, MixPart.DRUMS)
 
     /** The mix with parts moved by these offsets, matched to TARGET_LKFS. Interleaved stereo, as long as the channels. */
     fun render(offsetsDb: Map<MixPart, Double> = emptyMap()): FloatArray {
-        val mix = assemble(offsetsDb, includeDry = dryParts.toSet(), includeReturn = true)
+        val mix = assemble(offsetsDb, includeDry = DRY_PARTS.toSet(), includeReturn = true)
         val gain = decibelsToLinear(TARGET_LKFS - ProgrammeLoudness.lkfs(mix)).toFloat()
         for (i in mix.indices) mix[i] *= gain
         return mix
@@ -38,7 +40,7 @@ class PartMix private constructor(
 
     /** One part's loudness minus the whole mix's: dry signal for the first three, the return for REVERB. */
     fun relativeLu(part: MixPart, offsetsDb: Map<MixPart, Double> = emptyMap()): Double {
-        val whole = ProgrammeLoudness.lkfs(assemble(offsetsDb, dryParts.toSet(), true))
+        val whole = ProgrammeLoudness.lkfs(assemble(offsetsDb, DRY_PARTS.toSet(), true))
         val alone = if (part == MixPart.REVERB) {
             assemble(offsetsDb, emptySet(), true)
         } else {
@@ -51,21 +53,18 @@ class PartMix private constructor(
      * Sums the chosen dry buses and, optionally, the reverb return, before the final gain.
      *
      * Each part's fader scales its dry bus and its send to the reverb alike;
-     * the return's own offset scales the sum of those sends.
+     * the return brings the sum of those sends to its share of the dry mix, and
+     * its own offset comes on top.
      */
     private fun assemble(offsetsDb: Map<MixPart, Double>, includeDry: Set<MixPart>, includeReturn: Boolean): FloatArray {
-        val out = FloatArray(dry.getValue(MixPart.VOCALS).size)
-        val returnScale = decibelsToLinear(offsetsDb[MixPart.REVERB] ?: 0.0) * returnGain
-        for (part in dryParts) {
-            val fader = decibelsToLinear(offsetsDb[part] ?: 0.0) * busGain.getValue(part)
-            val dryScale = if (part in includeDry) fader else 0.0
-            val wetScale = if (includeReturn) fader * returnScale else 0.0
-            val dryBus = dry.getValue(part)
-            val wetBus = wet.getValue(part)
-            val dryF = dryScale.toFloat()
-            val wetF = wetScale.toFloat()
-            for (i in out.indices) out[i] += dryBus[i] * dryF + wetBus[i] * wetF
-        }
+        val faders = DRY_PARTS.associateWith { decibelsToLinear(offsetsDb[it] ?: 0.0) * busGain.getValue(it) }
+        val out = sum(dry, faders.filterKeys { it in includeDry })
+        if (!includeReturn) return out
+        val sends = sum(wet, faders)
+        val dryLkfs = ProgrammeLoudness.lkfs(if (includeDry.containsAll(DRY_PARTS)) out else sum(dry, faders))
+        val returnDb = dryLkfs + reverbToDryLu - ProgrammeLoudness.lkfs(sends) + (offsetsDb[MixPart.REVERB] ?: 0.0)
+        val returnGain = decibelsToLinear(returnDb).toFloat()
+        for (i in out.indices) out[i] += sends[i] * returnGain
         return out
     }
 
@@ -80,6 +79,7 @@ class PartMix private constructor(
             MixPart.REVERB to -14.0,
         )
 
+        private val DRY_PARTS = listOf(MixPart.VOCALS, MixPart.INSTRUMENTS, MixPart.DRUMS)
         private val DRUM_NAMES = setOf("Kick", "Snare", "Cymbals")
         private val VOCAL_NAMES = setOf("Lead vocal", "Backing vocals")
         private const val HIGHPASS_HZ = 200.0
@@ -105,14 +105,18 @@ class PartMix private constructor(
             }
             val wet = dry.mapValues { (_, bus) -> reverbBus(bus, frames, sampleRate) }
 
-            val sends = FloatArray(frames * 2)
-            for ((part, bus) in wet) {
-                val gain = busGain.getValue(part).toFloat()
-                for (i in sends.indices) sends[i] += bus[i] * gain
-            }
-            val returnGain = decibelsToLinear(TARGET_LU.getValue(MixPart.REVERB) - ProgrammeLoudness.lkfs(sends, sampleRate))
+            val reverbToDryLu = TARGET_LU.getValue(MixPart.REVERB) - ProgrammeLoudness.lkfs(sum(dry, busGain), sampleRate)
+            return PartMix(stems.map { it.name }, dry, wet, busGain, reverbToDryLu)
+        }
 
-            return PartMix(stems.map { it.name }, dry, wet, busGain, returnGain)
+        private fun sum(buses: Map<MixPart, FloatArray>, gains: Map<MixPart, Double>): FloatArray {
+            val out = FloatArray(buses.values.first().size)
+            for ((part, linear) in gains) {
+                val bus = buses.getValue(part)
+                val gain = linear.toFloat()
+                for (i in out.indices) out[i] += bus[i] * gain
+            }
+            return out
         }
 
         private fun partOf(name: String) = when (name) {

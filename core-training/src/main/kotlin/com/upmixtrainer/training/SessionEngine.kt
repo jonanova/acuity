@@ -164,18 +164,32 @@ class SessionEngine(
             return null
         }
         val level = ladder.currentDefinition()
-        val question = exercise.nextQuestion(
-            index = questionIndex,
-            level = level,
-            // The exercise decides: some switch to a two-interval task at the
-            // rungs where "how much" stops being answerable.
-            taskType = exercise.taskTypeFor(level),
-            compensateLevel = config.compensateLevel,
-            random = random,
-        )
+        val question = generateSequence {
+            exercise.nextQuestion(
+                index = questionIndex,
+                level = level,
+                // The exercise decides: some switch to a two-interval task at the
+                // rungs where "how much" stops being answerable.
+                taskType = exercise.taskTypeFor(level),
+                compensateLevel = config.compensateLevel,
+                random = random,
+            )
+        }.first { !isThirdInARow(it) }
         questionIndex += 1
         current = question
         return question
+    }
+
+    /**
+     * Whether [question] has the answer of the last two. Chance alone does this
+     * once in sixteen times with four answers, and it feels like a fault.
+     * With fewer answers, ruling one out would give the question away.
+     */
+    private fun isThirdInARow(question: Question): Boolean {
+        val lastTwo = answers.takeLast(2).map { it.question }
+        if (lastTwo.size < 2 || question.isMatch || question.options.size < 4) return false
+        val subject = question.correctValue?.let(exercise::subjectOf)
+        return lastTwo.all { !it.isMatch && it.correctValue?.let(exercise::subjectOf) == subject }
     }
 
     /**

@@ -45,7 +45,7 @@ object Instructions {
         "instruction_mix_balance" to "Several channels are out of balance. Set them so every " +
             "instrument is clearly audible and sits with the rest, then commit and compare " +
             "against the reference.",
-        "instruction_mix_check" to "One part of this mix is at the wrong level. Which part, " +
-            "and which way? Loudness is matched, so it is not a clue.",
+        "instruction_mix_check" to "One part of this mix is at the wrong level. Which one? The answers " +
+            "say whether it is too loud or too quiet. Loudness is matched, so it is not a clue.",
     )
 }

@@ -46,13 +46,17 @@ internal val BAND_MATERIAL = MaterialMetadata(
 )
 
 /**
- * Mix check: one part of a four-part mix is wrong; say which and which way.
+ * Mix check: one part of a four-part mix is too loud or too quiet; say which.
  *
  * The mix is a real band, mixed here from its separate channels.
  *
  * The listener compares a balanced mix with one in which a part is too loud or
  * too quiet. Every version is matched in loudness, so the balance is the only
- * clue. On the last two levels the balanced mix stays hidden until they have
+ * clue. That has a price: raising one part lowers all the others, and with the
+ * vocals too loud "drums too quiet" is just as true. The answers to a question
+ * therefore all go the same way, too loud or too quiet, and only one fits.
+ *
+ * On the last two levels the balanced mix stays hidden until they have
  * answered, as it would in real mixing.
  */
 class MixCheckExercise : Exercise {
@@ -105,6 +109,20 @@ class MixCheckExercise : Exercise {
     fun hidesReference(level: LevelDefinition): Boolean = rungFor(level).hidden
 
     override fun formatValue(value: Double): String = MixFault.of(value).label
+
+    override fun subjectOf(value: Double): Double = abs(value)
+
+    override fun nextQuestion(
+        index: Int,
+        level: LevelDefinition,
+        taskType: TaskType,
+        compensateLevel: Boolean,
+        random: Random,
+    ): Question {
+        val tooMuch = level.optionValues.random(random) > 0.0
+        val sameWay = level.copy(optionValues = level.optionValues.filter { (it > 0.0) == tooMuch })
+        return super.nextQuestion(index, sameWay, taskType, compensateLevel, random)
+    }
 
     override fun error(chosen: Double, correct: Double): Double = if (chosen == correct) 0.0 else 1.0
 

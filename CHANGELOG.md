@@ -6,6 +6,14 @@ middle number (1.2.0 to 1.3.0), bug fixes alone raise the last one (1.2.0 to
 
 ## Unreleased
 
+### Fixed
+
+- Mix check: several answers could fit the same mix. With the vocals too loud,
+  "Drums too quiet" was just as true and still counted as wrong. Now all answers
+  to a question go the same way, too loud or too quiet, and only one fits.
+- No exercise with four or more answers asks for the same one three times in a
+  row any more.
+
 ## 1.3.0 (2026-12-26)
 
 ### Changed

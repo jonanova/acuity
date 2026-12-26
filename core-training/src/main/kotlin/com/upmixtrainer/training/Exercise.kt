@@ -305,6 +305,9 @@ interface Exercise {
      */
     fun renderComparison(question: Question, level: LevelDefinition, sampleRate: Int, random: Random): RenderedComparison? = null
 
+    /** What an answer is about. Questions about the same thing count as repeats, even with different answers. */
+    fun subjectOf(value: Double): Double = value
+
     /** Generates the next question at [level]. */
     fun nextQuestion(
         index: Int,

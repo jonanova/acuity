@@ -162,8 +162,6 @@ object ListeningHints {
             else -> "Everything is close and bare. Notes stop dead and the parts do not share a room."
         }
         val why = when {
-            picked.part == fault.part ->
-                "You found the right part and heard it the other way round. Ask whether it pulls your ear or makes you search for it."
             picked.part == MixPart.REVERB || fault.part == MixPart.REVERB ->
                 "Distance has two causes. A part that is only too quiet keeps clean endings; too much reverb blurs them. " +
                     "Listen to what happens just after a word or a snare hit stops."

@@ -36,11 +36,11 @@ class MixCheckSessionTest {
         assertEquals(0, controller.takeChanges)
     }
 
-    @Test fun `hints tell a wrong direction from a wrong part`() {
+    @Test fun `hints tell a wrong part from a wrong distance`() {
         val exercise = MixCheckExercise()
-        val direction = ListeningHints.forAnswer(exercise, correctValue = 1.0, chosenValue = -1.0)!!
-        val distance = ListeningHints.forAnswer(exercise, correctValue = 4.0, chosenValue = -1.0)!!
-        assertTrue(direction.why!!.contains("the other way round"))
+        val part = ListeningHints.forAnswer(exercise, correctValue = 1.0, chosenValue = 3.0)!!
+        val distance = ListeningHints.forAnswer(exercise, correctValue = 4.0, chosenValue = 1.0)!!
+        assertTrue(part.why!!.contains("You named the drums"))
         assertTrue(distance.why!!.contains("Distance has two causes"))
     }
 }
