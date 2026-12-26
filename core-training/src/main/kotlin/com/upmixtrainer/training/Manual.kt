@@ -569,7 +569,8 @@ object Manual {
                 "on a console: the kick goes where it belongs first, then every other " +
                 "fader is set against it. After committing you see how far each channel " +
                 "ended from the reference, in decibels relative to that anchor, so " +
-                "\"the cymbals are 5 dB shy\" is directly actionable.\n\n" +
+                "\"the cymbals are 5 dB shy\" is directly actionable. If the kick itself is " +
+                "the one that is out, it is named, and measured against the other channels.\n\n" +
                 "The band is real, and the reference comes from its own mix of the song. The " +
                 "cymbals are the two microphones above the drum kit, so they carry a little of " +
                 "the kick and the snare too.\n\n" +

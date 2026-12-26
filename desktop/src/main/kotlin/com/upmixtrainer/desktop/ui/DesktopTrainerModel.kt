@@ -210,8 +210,9 @@ data class DesktopUiState(
      * globally louder shows zeros rather than a uniform offset.
      */
     val faderDeviationsDb: List<Double>? = null,
-    /** The channel the deviations are measured against. */
-    val anchorChannel: Int = 0,
+    /** The channel the deviations are measured against, or null if that is the one that is out. */
+    val anchorChannel: Int? = null,
+    /** What they are measured against, in words. */
     val anchorName: String = "",
     /** How close each fader has to be to count, in dB. */
     val matchTolerance: Double = 0.0,
@@ -723,6 +724,8 @@ class DesktopTrainerModel(
     fun useDifferentTake() {
         val activeController = controller ?: return
         val question = currentQuestion ?: return
+        val level = currentLevel ?: return
+        val exercise = currentExercise ?: return
         if (_state.value.revealAnswer || _state.value.busy) return
         // Mix balance and mix check build what they play and never use the
         // library, so there is nothing to swap.
@@ -741,8 +744,12 @@ class DesktopTrainerModel(
                 }
 
                 // The ring-out chain carries live state, so its own chain goes
-                // back in rather than the question's plain effect.
-                retargetEngine(material, sweepable?.chain ?: question.effect)
+                // back in. Any other effect is built anew: the audio thread is
+                // using the one of the question, and some empty their filters
+                // when they are prepared again, which could end that thread.
+                val effect = sweepable?.chain
+                    ?: activeController.auditionEffectFor(question.correctOption.value, question, level, exercise)
+                retargetEngine(material, effect)
                 engine.selectedPath = ComparisonPath.A
                 engine.isPaused = false
 
@@ -907,7 +914,7 @@ class DesktopTrainerModel(
                         faderPositions = mixSetup?.positions() ?: emptyList(),
                         faderReferencePositions = null,
                         faderDeviationsDb = null,
-                        anchorChannel = mixSetup?.anchorChannel ?: 0,
+                        anchorChannel = mixSetup?.anchorChannel,
                         anchorName = mixSetup?.anchorName ?: "",
                         matchTolerance = mixSetup?.toleranceDb ?: 0.0,
                         comparisonAvailable = mixSetup == null && !withheld,
@@ -1338,7 +1345,9 @@ class DesktopTrainerModel(
     ) {
         val applied = setup.currentOffsetsDb()
         val worstError = setup.worstErrorDb(applied)
-        val deviations = setup.relativeToAnchor(applied)
+        val deviations = setup.deviationsDb(applied)
+        val anchorIsOut = setup.anchorIsOut(applied)
+        val measuredAgainst = if (anchorIsOut) "the others" else setup.anchorName
 
         // Scored on the worst channel, not the average: the point of the
         // exercise is that nothing is left inaudible, and an average lets one
@@ -1365,8 +1374,8 @@ class DesktopTrainerModel(
                 revealAnswer = true,
                 faderDeviationsDb = deviations,
                 faderReferencePositions = setup.referencePositions(),
-                anchorChannel = setup.anchorChannel,
-                anchorName = setup.anchorName,
+                anchorChannel = setup.anchorChannel.takeUnless { anchorIsOut },
+                anchorName = measuredAgainst,
                 comparisonAvailable = true,
                 verdict = if (wasCorrect) Verdict.CORRECT else Verdict.WRONG,
                 feedback = if (wasCorrect) {
@@ -1375,7 +1384,7 @@ class DesktopTrainerModel(
                         "against ${setup.anchorName}. Switch to Reference to hear how close."
                 } else {
                     "$worstName is your furthest out at ${formatOffset(worstDeviation)} against " +
-                        "${setup.anchorName}. Switch to Reference and listen for it."
+                        "$measuredAgainst. Switch to Reference and listen for it."
                 },
                 hint = null,
                 levelChangeMessage = result.levelChange?.let { change ->

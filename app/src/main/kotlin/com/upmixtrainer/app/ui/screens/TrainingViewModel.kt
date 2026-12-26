@@ -13,11 +13,17 @@ import com.upmixtrainer.media.UnsupportedMaterialException
 import com.upmixtrainer.training.AnswerResult
 import com.upmixtrainer.training.CategoryRegistry
 import com.upmixtrainer.training.Exercise
+import com.upmixtrainer.training.FeedbackNotchExercise
+import com.upmixtrainer.training.Instructions
 import com.upmixtrainer.training.LevelDefinition
+import com.upmixtrainer.training.MixBalanceExercise
+import com.upmixtrainer.training.MixSetup
 import com.upmixtrainer.training.Question
 import com.upmixtrainer.training.RenderedComparison
 import com.upmixtrainer.training.SessionConfig
 import com.upmixtrainer.training.SessionSummary
+import com.upmixtrainer.training.SweepPlot
+import com.upmixtrainer.training.SweepableSystem
 import com.upmixtrainer.training.TrainingMode
 import com.upmixtrainer.training.FocusPlan
 import com.upmixtrainer.training.ListeningProfile
@@ -26,8 +32,11 @@ import com.upmixtrainer.training.TrainingStatistics
 import com.upmixtrainer.training.TrainingSessionController
 import com.upmixtrainer.training.distancePhrase
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,11 +44,47 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.abs
+import kotlin.math.round
+import kotlin.random.Random
+
+/** Which answer path B plays once the question is answered. */
+enum class Audition { CORRECT, YOURS }
+
+/** The notch of a ring-out question. */
+data class Sweep(
+    val range: ClosedFloatingPointRange<Double>,
+    val valueHz: Double,
+    /** Where it was ringing. Null until the answer. */
+    val targetHz: Double? = null,
+    val correct: Boolean = false,
+)
+
+/** The channels of a mix balance question. */
+data class Faders(
+    val names: List<String>,
+    /** From 0 to 100, without a unit: decibels would tell where a fader belongs. */
+    val positions: List<Double>,
+    /** Null until the answer. */
+    val verdict: FaderVerdict? = null,
+)
+
+/** How far each channel ended from where it belonged. */
+data class FaderVerdict(
+    val belongsAt: List<Double>,
+    /** In dB, against the channel [measuredAgainst]. */
+    val outByDb: List<Double>,
+    val measuredAgainst: Int,
+    val toleranceDb: Double,
+)
+
+/** The time limit of a question. It starts to run when the listener first hears the fault. */
+data class Clock(val limitSeconds: Int, val secondsLeft: Int = limitSeconds, val running: Boolean = false)
 
 /** Everything the training screen needs to draw itself. */
 data class TrainingUiState(
     val categoryTitle: String = "",
-    val instructionKey: String = "instruction_generic",
+    val instruction: String = "",
     val referenceLabel: String = "A",
     val processedLabel: String = "B",
     /** Whether the reference may not be heard yet, because this level hides it until the answer. */
@@ -53,12 +98,27 @@ data class TrainingUiState(
     val optionBadges: List<String> = emptyList(),
     val selectedIndex: Int? = null,
     val correctIndex: Int? = null,
+    /** Where a question is answered with a notch or with faders, there are no options. */
+    val sweep: Sweep? = null,
+    val faders: Faders? = null,
+    /** Null without a time limit, and once the question is answered. */
+    val clock: Clock? = null,
     val revealAnswer: Boolean = false,
     val feedback: String? = null,
+    /** Which version plays. Stays on A in a two-interval question, or it would tell the answer. */
     val activePath: ComparisonPath = ComparisonPath.A,
+    /**
+     * In a two-interval question, which presentation plays: 0 for "1", 1 for
+     * "2". Null in every other question.
+     */
+    val activeSlot: Int? = null,
+    /** Which answer is playing. Null while the reference plays, and before the answer. */
+    val audition: Audition? = null,
     val isPlaying: Boolean = false,
     val materialTitle: String = "",
     val warning: String? = null,
+    /** Whether a question is being prepared. The one before stays on the screen meanwhile. */
+    val loading: Boolean = false,
     /** Whether the last question could not be loaded, so the listener has to be able to ask for another. */
     val loadFailed: Boolean = false,
     val summary: SessionSummary? = null,
@@ -76,7 +136,8 @@ data class TrainingUiState(
 class TrainingViewModel(
     private val audioEngine: AudioEngine,
     private val catalog: MaterialCatalog,
-) : ViewModel() {
+    scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+) : ViewModel(scope) {
 
     private val _state = MutableStateFlow(TrainingUiState())
     val state: StateFlow<TrainingUiState> = _state.asStateFlow()
@@ -96,8 +157,16 @@ class TrainingViewModel(
     /** For questions that render their own versions: the reference and those versions. */
     private var comparison: RenderedComparison? = null
 
-    /** The answer last asked for by ear, so a slow render cannot replace a later choice. */
-    private var auditioned: Double? = null
+    /** For ring-out: the system that is playing, whose notch can be turned. */
+    private var liveSystem: SweepableSystem? = null
+
+    /** For mix balance: the channels that are playing, whose faders can be moved. */
+    private var channels: MixSetup? = null
+
+    /** Where the listener left the faders, in dB, to go back to from the reference. */
+    private var listenerMix: List<Double> = emptyList()
+
+    private var countdown: Job? = null
 
     /** False while the app is out of sight, when nothing may start playing. */
     private val onScreen = MutableStateFlow(true)
@@ -159,8 +228,9 @@ class TrainingViewModel(
 
         recordSession = onSessionRecorded
 
-        // A question still loading belongs to the session this one replaces.
+        // What is still under way belongs to the session this one replaces.
         loading?.cancel()
+        countdown?.cancel()
         controller = TrainingSessionController(
             plan = plan,
             pool = MaterialPool(trainable),
@@ -191,39 +261,55 @@ class TrainingViewModel(
         val activeController = controller ?: return
         // Two questions prepared at once would show one and score the other.
         if (loading?.isActive == true) return
-        _state.update { it.copy(loadFailed = false) }
+        _state.update { it.copy(loading = true, loadFailed = false) }
 
         loading = viewModelScope.launch {
             try {
                 val presentation = activeController.nextQuestion(::load)
 
                 if (presentation == null) {
-                    // Statistics are written here rather than by the caller,
-                    // so a session cannot finish without being recorded.
                     recordSession(activeController.summaries())
                     // Over: another press must not record it again.
                     controller = null
-                    _state.update { it.copy(summary = activeController.summary()) }
+                    _state.update { it.copy(loading = false, summary = activeController.summary()) }
                     return@launch
+                }
+
+                // Tracks in a pool may differ in sample rate, and the output
+                // follows the material rather than resampling it.
+                val material = presentation.material
+                val exercise = presentation.exercise
+                val mix = (exercise as? MixBalanceExercise)?.let {
+                    // Every channel is rendered here, so that moving a fader
+                    // later costs nothing.
+                    withContext(Dispatchers.Default) {
+                        it.buildSetup(presentation.level, Random.Default, material.metadata.sampleRate)
+                    }
                 }
 
                 // Out of sight, the question waits for the listener to return.
                 onScreen.first { it }
 
-                val exercise = presentation.exercise
                 currentQuestion = presentation.question
                 currentLevel = presentation.level
                 currentExercise = exercise
                 questionShownAt = System.currentTimeMillis()
 
-                // Tracks in a pool may differ in sample rate, and the output
-                // follows the material rather than resampling it.
-                val material = presentation.material
+                val system = (exercise as? FeedbackNotchExercise)
+                    ?.createSweepableSystem(presentation.level, presentation.question)
+                liveSystem = system
+                channels = mix
                 val rendered = presentation.comparison
                 comparison = rendered
-                auditioned = null
                 val withheld = rendered?.referenceWithheld == true
-                val startPath = if (withheld) ComparisonPath.B else ComparisonPath.A
+                // "1" always comes first. Starting on the unchanged version
+                // would light its number, and that is the answer.
+                val twoIntervals = presentation.question.isDiscrimination
+                val startPath = when {
+                    twoIntervals -> pathOf(FIRST, presentation.question)
+                    withheld -> ComparisonPath.B
+                    else -> ComparisonPath.A
+                }
 
                 // The path comes first: a hidden reference must not be selected
                 // at the moment it is loaded.
@@ -239,30 +325,50 @@ class TrainingViewModel(
                         rendered.version(presentation.question.correctOption.value),
                     )
                 } else {
-                    audioEngine.setSource(material.loop)
-                    audioEngine.setEffect(presentation.question.effect)
+                    mix?.source?.seekRandom()
+                    audioEngine.setSource(mix?.source ?: material.loop)
+                    audioEngine.setEffect(system?.chain ?: presentation.question.effect)
+                }
+                // The answer to a ring-out question silenced the one before.
+                audioEngine.isPaused = false
+
+                // The notch opens in the middle of its range, which tells
+                // nothing about where the ringing is.
+                val sweep = system?.let {
+                    presentation.question.matchRange?.let { range -> Sweep(range, it.notchFrequencyHz) }
                 }
 
-                // "First or Second" asks which one is changed; names would tell.
-                val named = !presentation.question.isDiscrimination
                 _state.update {
                     it.copy(
+                        loading = false,
                         categoryTitle = presentation.categoryTitle,
-                        referenceLabel = if (named) exercise.referenceLabel else "A",
-                        processedLabel = if (named) exercise.processedLabel else "B",
+                        instruction = Instructions.of(exercise, presentation.question),
+                        referenceLabel = exercise.referenceLabel,
+                        processedLabel = exercise.processedLabel,
                         referenceHidden = withheld,
                         level = presentation.question.level,
                         trial = presentation.trial,
                         totalTrials = presentation.totalTrials,
-                        curves = runCatching { exercise.responseCurves(presentation.level) }
-                            .getOrDefault(emptyList()),
+                        // The curves are settings. Where the answers are "First"
+                        // and "Second" there is no curve to pick.
+                        curves = when {
+                            twoIntervals || mix != null -> emptyList()
+                            sweep != null -> SweepPlot.curves(sweep.valueHz)
+                            else -> runCatching { exercise.responseCurves(presentation.level) }
+                                .getOrDefault(emptyList())
+                        },
                         optionLabels = presentation.question.options.map { option -> option.label },
                         optionBadges = presentation.question.options.map { option -> option.badge },
                         selectedIndex = null,
                         correctIndex = null,
+                        sweep = sweep,
+                        faders = mix?.let { Faders(it.channelNames, it.positions()) },
+                        clock = presentation.timeLimitSeconds?.let { limit -> Clock(limit) },
                         revealAnswer = false,
                         feedback = null,
-                        activePath = startPath,
+                        activePath = if (twoIntervals) ComparisonPath.A else startPath,
+                        activeSlot = if (twoIntervals) FIRST else null,
+                        audition = null,
                         isPlaying = true,
                         materialTitle = material.metadata.title,
                     )
@@ -270,7 +376,9 @@ class TrainingViewModel(
             } catch (e: UnsupportedMaterialException) {
                 // A track that fails after its session has ended is not news.
                 if (controller !== activeController) return@launch
-                _state.update { it.copy(warning = e.userFacingMessage, loadFailed = true) }
+                _state.update {
+                    it.copy(warning = e.userFacingMessage, loading = false, loadFailed = true)
+                }
             }
         }
     }
@@ -291,53 +399,201 @@ class TrainingViewModel(
 
     fun select(index: Int) {
         if (_state.value.revealAnswer) return
+        // A plot can show curves that are not answers.
+        if (index !in _state.value.optionLabels.indices) return
         _state.update { it.copy(selectedIndex = index) }
     }
 
+    /** Turns the notch of a ring-out question, which is heard at once. */
+    fun sweepTo(hz: Double) {
+        val system = liveSystem ?: return
+        val sweep = _state.value.sweep ?: return
+        if (_state.value.revealAnswer) return
+
+        startClock()
+        // Whole hertz: as fine as anyone hears, and as the screen can show.
+        val value = round(hz).coerceIn(sweep.range)
+        // The notch that is playing is turned, not replaced. A new one would
+        // start the howl again and duck the sound at every step.
+        system.notchFrequencyHz = value
+        audioEngine.selectedPath = ComparisonPath.B
+        _state.update {
+            it.copy(
+                sweep = sweep.copy(valueHz = value),
+                curves = SweepPlot.curves(value),
+                activePath = ComparisonPath.B,
+            )
+        }
+    }
+
+    /** Moves one fader of a mix balance question, which is heard at once. */
+    fun moveFader(index: Int, position: Double) {
+        val mix = channels ?: return
+        val faders = _state.value.faders ?: return
+        if (_state.value.revealAnswer || index !in faders.positions.indices) return
+
+        mix.setPosition(index, position)
+        val positions = faders.positions.toMutableList().also { it[index] = position }
+        _state.update { it.copy(faders = faders.copy(positions = positions)) }
+    }
+
     fun switchTo(path: ComparisonPath) {
+        channels?.let { return hearMix(it, path) }
         // A hidden reference stays hidden until the answer is in, however it
         // is asked for.
         if (comparison?.canHear(path, _state.value.revealAnswer) == false) return
-        // Going back to the reference drops a version that is still rendering.
-        if (path == ComparisonPath.A) auditioned = null
+        // Once it is answered B is the correct answer, whatever it played last.
+        if (path == ComparisonPath.B && _state.value.revealAnswer) return auditionCorrect()
+        if (path == ComparisonPath.B) startClock()
         audioEngine.selectedPath = path
+        audioEngine.isPaused = false
+        _state.update { it.copy(activePath = path, audition = null, isPlaying = true) }
+    }
+
+    /** The listener's mix and the reference are the same channels, so it is the faders that move. */
+    private fun hearMix(mix: MixSetup, path: ComparisonPath) {
+        // Before the answer there is no reference to hear.
+        if (!_state.value.revealAnswer) return
+        if (path == ComparisonPath.B) mix.applyReference() else mix.applyListenerMix(listenerMix)
         _state.update { it.copy(activePath = path) }
     }
 
-    fun toggleComparison() {
-        switchTo(
-            if (_state.value.activePath == ComparisonPath.A) ComparisonPath.B else ComparisonPath.A,
-        )
+    /**
+     * Starts the time limit, if there is one. It trains reacting to the
+     * ringing, so it does not run before that has been heard.
+     */
+    private fun startClock() {
+        val clock = _state.value.clock ?: return
+        if (clock.running) return
+        _state.update { it.copy(clock = clock.copy(running = true)) }
+        countdown = viewModelScope.launch {
+            for (left in clock.limitSeconds - 1 downTo 0) {
+                delay(1000)
+                // Out of sight nothing is heard, so no time passes either.
+                onScreen.first { it }
+                _state.update { it.copy(clock = it.clock?.copy(secondsLeft = left)) }
+            }
+            commit(outOfTime = true)
+        }
     }
 
-    /** Commits the selected answer. */
-    fun submit() {
+    /** Plays presentation [slot] of a two-interval question: 0 for "1", 1 for "2". */
+    fun selectPresentation(slot: Int) {
+        val question = currentQuestion ?: return
+        audioEngine.selectedPath = pathOf(slot, question)
+        _state.update { it.copy(activeSlot = slot) }
+    }
+
+    /**
+     * The changed version is always on path B. Which presentation that is was
+     * drawn at random with the question.
+     */
+    private fun pathOf(slot: Int, question: Question): ComparisonPath =
+        if ((slot == FIRST) != question.presentationSwapped) ComparisonPath.A else ComparisonPath.B
+
+    /** Commits the selected answer, the notch where it stands, or the mix as it is. */
+    fun submit() = commit(outOfTime = false)
+
+    private fun commit(outOfTime: Boolean) {
         val activeController = controller ?: return
         val question = currentQuestion ?: return
-        val selected = _state.value.selectedIndex ?: return
         if (_state.value.revealAnswer) return
         // The controller moves on before the screen does, so an answer given
         // now would be scored against a question nobody has seen.
         if (loading?.isActive == true) return
 
-        val result = activeController.answer(
-            chosenIndex = selected,
-            responseTimeMs = System.currentTimeMillis() - questionShownAt,
-        )
+        val answered = answerMix(activeController)
+            ?: answerSweep(activeController, question)
+            ?: answerOption(activeController, question)
+            ?: return
+        countdown?.cancel()
         val progress = activeController.progress()
 
-        _state.update {
-            it.copy(
-                correctIndex = question.correctIndex,
-                revealAnswer = true,
-                referenceHidden = false,
-                feedback = describe(result),
-                scorePercent = if (progress.answered == 0) 0.0
-                else progress.correct * 100.0 / progress.answered,
-                level = progress.currentLevel,
-            )
-        }
+        _state.value = answered.copy(
+            revealAnswer = true,
+            referenceHidden = false,
+            clock = null,
+            feedback = if (outOfTime) {
+                "Out of time, so the notch counts where it was. ${answered.feedback}"
+            } else {
+                answered.feedback
+            },
+            scorePercent = if (progress.answered == 0) 0.0
+            else progress.correct * 100.0 / progress.answered,
+            level = progress.currentLevel,
+        )
     }
+
+    private fun answerOption(controller: TrainingSessionController, question: Question): TrainingUiState? {
+        val state = _state.value
+        val result = controller.answer(state.selectedIndex ?: return null, responseTimeMs())
+        return state.copy(
+            correctIndex = question.correctIndex,
+            // B becomes "Correct" at this moment. If it is playing, that
+            // button has to show it.
+            audition = Audition.CORRECT.takeIf {
+                state.activePath == ComparisonPath.B && state.activeSlot == null
+            },
+            feedback = describe(result),
+        )
+    }
+
+    private fun answerSweep(controller: TrainingSessionController, question: Question): TrainingUiState? {
+        val state = _state.value
+        val sweep = state.sweep ?: return null
+        val target = question.matchTarget ?: return null
+        val exercise = currentExercise ?: return null
+        val result = controller.answerMatch(sweep.valueHz, responseTimeMs())
+        val correct = result.answered.isCorrect
+
+        // A howl that has been answered is only noise. The buttons bring back
+        // either frequency.
+        audioEngine.isPaused = true
+        return state.copy(
+            isPlaying = false,
+            sweep = sweep.copy(targetHz = target, correct = correct),
+            curves = SweepPlot.curves(sweep.valueHz, target),
+            feedback = if (correct) {
+                "Correct: it was ringing at ${exercise.formatValue(target)}."
+            } else {
+                "It was ringing at ${exercise.formatValue(target)}. You notched " +
+                    "${exercise.formatValue(sweep.valueHz)}${result.distancePhrase}."
+            },
+        )
+    }
+
+    private fun answerMix(controller: TrainingSessionController): TrainingUiState? {
+        val state = _state.value
+        val mix = channels ?: return null
+        val faders = state.faders ?: return null
+        val offsets = mix.currentOffsetsDb()
+        // The worst channel counts. An average would let one that cannot be
+        // heard hide behind the ones that are right.
+        val result = controller.answerMatch(mix.worstErrorDb(offsets), responseTimeMs())
+
+        listenerMix = offsets
+        val outBy = mix.relativeToAnchor(offsets)
+        val worst = outBy.indices.maxBy { abs(outBy[it]) }
+        return state.copy(
+            faders = faders.copy(
+                verdict = FaderVerdict(
+                    belongsAt = mix.referencePositions(),
+                    outByDb = outBy,
+                    measuredAgainst = mix.anchorChannel,
+                    toleranceDb = mix.toleranceDb,
+                ),
+            ),
+            feedback = if (result.answered.isCorrect) {
+                "Balanced. Every channel is within ${"%.1f".format(mix.toleranceDb)} dB of the " +
+                    "reference, measured against ${mix.anchorName}."
+            } else {
+                "${faders.names[worst]} is furthest out, by ${"%+.1f".format(outBy[worst])} dB " +
+                    "against ${mix.anchorName}. Listen for it in the reference."
+            },
+        )
+    }
+
+    private fun responseTimeMs(): Long = System.currentTimeMillis() - questionShownAt
 
     private fun describe(result: AnswerResult): String {
         val correct = result.answered.question.correctOption.label
@@ -353,41 +609,52 @@ class TrainingViewModel(
         // Match questions carry their answer in matchTarget and may have no
         // options at all, so correctOption would throw on one.
         val value = question.correctValue ?: return
-        audition(value)
+        audition(value, Audition.CORRECT)
     }
 
     /** Auditions the listener's own answer. */
     fun auditionChosen() {
         val question = currentQuestion ?: return
-        val selected = _state.value.selectedIndex ?: return
-        audition(question.options[selected].value)
+        val value = _state.value.sweep?.valueHz
+            ?: question.options.getOrNull(_state.value.selectedIndex ?: return)?.value
+            ?: return
+        audition(value, Audition.YOURS)
     }
 
-    private fun audition(value: Double) {
+    private fun audition(value: Double, target: Audition) {
         val activeController = controller ?: return
         val level = currentLevel ?: return
         val exercise = currentExercise ?: return
         val question = currentQuestion ?: return
 
-        // Mix check renders each answer as its own mix. The choice is noted
-        // first, because rendering takes a moment and the last tap has to win.
+        // The state moves first: mix check renders each answer as its own mix,
+        // which takes a moment, and the last tap has to win.
+        _state.update { it.copy(activePath = ComparisonPath.B, audition = target) }
         val rendered = comparison
         if (rendered != null) {
-            auditioned = value
-            _state.update { it.copy(activePath = ComparisonPath.B) }
             viewModelScope.launch {
                 val version = withContext(Dispatchers.Default) { rendered.version(value) }
                 // Back on the thread that loads questions, and nothing below
                 // suspends, so a version cannot land in a later question.
-                if (comparison !== rendered || auditioned != value) return@launch
+                if (comparison !== rendered || _state.value.audition != target) return@launch
                 audioEngine.setProcessedSource(version)
                 audioEngine.selectedPath = ComparisonPath.B
             }
             return
         }
 
-        audioEngine.setEffect(activeController.auditionEffectFor(value, question, level, exercise))
-        switchTo(ComparisonPath.B)
+        audioEngine.setEffect(
+            if (exercise is FeedbackNotchExercise) {
+                // The howl at the frequency itself. A notch that misses would
+                // only teach that it missed.
+                exercise.createRingAt(value, level)
+            } else {
+                activeController.auditionEffectFor(value, question, level, exercise)
+            },
+        )
+        audioEngine.selectedPath = ComparisonPath.B
+        audioEngine.isPaused = false
+        _state.update { it.copy(isPlaying = true) }
     }
 
     fun setOutputTrimDb(value: Double) {
@@ -417,12 +684,16 @@ class TrainingViewModel(
         if (playingWhenLeft) audioEngine.start(audioEngine.sampleRate)
     }
 
+    /** Leaves the session. Ended early, it still counts as far as it went. */
     fun stop() {
         // A question that arrived after this would start playing on its own.
         loading?.cancel()
+        countdown?.cancel()
         audioEngine.stop()
+        // One that ran to its end is saved already, and has no controller.
+        controller?.let { recordSession(it.summaries()) }
         controller = null
-        _state.update { it.copy(isPlaying = false, summary = null) }
+        _state.update { it.copy(isPlaying = false, loading = false, summary = null) }
     }
 
     override fun onCleared() {
@@ -432,6 +703,9 @@ class TrainingViewModel(
 
     companion object {
         const val DEFAULT_SAMPLE_RATE = 48_000
+
+        /** The presentation called "1". */
+        private const val FIRST = 0
     }
 }
 

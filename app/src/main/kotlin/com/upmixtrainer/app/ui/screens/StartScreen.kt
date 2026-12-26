@@ -65,12 +65,12 @@ fun StartScreen(
                     color = AcuityColours.Muted,
                 )
                 Spacer(Modifier.height(4.dp))
-                val source = if (state.ownTracks.isEmpty()) {
-                    "Playing the built-in set"
-                } else {
-                    "Playing ${state.ownTracks.size} of your own tracks"
+                val own = when (val count = state.ownTracks.size) {
+                    0 -> ""
+                    1 -> " and your own track"
+                    else -> " and your own $count tracks"
                 }
-                Text(source, fontSize = 11.sp, color = AcuityColours.Dim)
+                Text("Playing the built-in set$own", fontSize = 11.sp, color = AcuityColours.Dim)
             }
 
             item { SectionLabel("Rotation") }

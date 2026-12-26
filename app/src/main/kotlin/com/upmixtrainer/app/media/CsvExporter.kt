@@ -38,7 +38,7 @@ object CsvExporter {
 
         // Section 1: Session Summaries
         sb.append(SESSION_SUMMARY_HEADER).append('\n')
-        sb.append("exercise_id,mode,start_level,end_level,highest_level,question_count,correct_count,accuracy,total_score,median_response_time_ms,date\n")
+        sb.append("exercise_id,mode,start_level,end_level,highest_level,question_count,correct_count,accuracy,total_score,date\n")
         for (category in statistics.categories) {
             // We don't have individual session records in the aggregated statistics,
             // so we export a summary row per category
@@ -52,7 +52,6 @@ object CsvExporter {
             sb.append(category.correct).append(',')
             sb.append(String.format(Locale.ROOT, "%.4f", category.accuracy)).append(',')
             sb.append(String.format(Locale.ROOT, "%.2f", category.questions.toDouble() * category.accuracy)).append(',')
-            sb.append(category.medianResponseTimeMs).append(',')
             sb.append(date).append('\n')
         }
 
@@ -222,7 +221,7 @@ object CsvExporter {
 
     private fun parseDate(dateStr: String): Date {
         return try {
-            dateFormat.parse(dateStr)
+            dateFormat.parse(dateStr) ?: Date()
         } catch (e: Exception) {
             Date()
         }

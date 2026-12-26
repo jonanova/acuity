@@ -67,8 +67,6 @@
 # App Specific: TrainerStore
 # ===============================
 -keep interface com.upmixtrainer.training.TrainerStore { *; }
--keep class com.upmixtrainer.app.media.DataStoreTrainerStore { *; }
--keep class com.upmixtrainer.app.media.DataStoreTrainerStoreFactory { *; }
 -keep class com.upmixtrainer.training.TrainerSettings { *; }
 -keep class com.upmixtrainer.training.TrainingStatistics { *; }
 -keep class com.upmixtrainer.training.SessionSummary { *; }
@@ -106,7 +104,6 @@
 # ===============================
 -keep class com.upmixtrainer.media.MaterialCatalog { *; }
 -keep class com.upmixtrainer.media.BuiltInTrackProvider { *; }
--keep class com.upmixtrainer.media.BuiltInTrackSelectionStore { *; }
 -keep class com.upmixtrainer.app.media.CsvExporter { *; }
 -keep class com.upmixtrainer.app.media.AudioFileDecoder { *; }
 -keep class com.upmixtrainer.app.media.LocalFileProvider { *; }

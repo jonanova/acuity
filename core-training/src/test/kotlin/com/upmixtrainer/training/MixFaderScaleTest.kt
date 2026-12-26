@@ -24,7 +24,7 @@ class MixFaderScaleTest {
     @Test
     fun `putting every fader in the same place is not a balanced mix`() {
         // The specific cheat. A balanced mix has the kick well above the
-        // hi-hat, so a flat row of faders cannot be right.
+        // cymbals, so a flat row of faders cannot be right.
         val setup = setup()
         val channels = setup.channelNames.size
 

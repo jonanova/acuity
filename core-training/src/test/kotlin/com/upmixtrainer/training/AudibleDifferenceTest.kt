@@ -78,7 +78,7 @@ class AudibleDifferenceTest {
     @Test
     fun `exercises that render both versions produce a real difference`() {
         // Measured as the difference signal, not as a change in overall level.
-        // Pulling a hi-hat down 18 dB barely moves the mix RMS, which is
+        // Pulling the cymbals down 18 dB barely moves the mix RMS, which is
         // realistic and exactly why total level is the wrong yardstick: what
         // matters is whether that channel is audibly absent.
         val exercise = MixBalanceExercise()
