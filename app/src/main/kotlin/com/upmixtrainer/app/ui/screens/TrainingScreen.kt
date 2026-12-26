@@ -4,20 +4,24 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -28,11 +32,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.upmixtrainer.app.ui.components.ResponsePlot
+import com.upmixtrainer.app.ui.theme.AcuityColours
+import com.upmixtrainer.app.ui.theme.AcuityMetrics
 import com.upmixtrainer.dsp.ComparisonPath
 
 /**
@@ -44,7 +52,8 @@ import com.upmixtrainer.dsp.ComparisonPath
  * level, trial and score.
  *
  * On a phone the same elements stack vertically, with the plot still given the
- * most space, because the plot is where the answer is chosen.
+ * most space, because the plot is where the answer is chosen. What does not fit
+ * scrolls; the verdict and the controls below it always stay in view.
  */
 @Composable
 fun TrainingScreen(
@@ -87,6 +96,13 @@ fun TrainingScreen(
             OutlinedButton(onClick = onFinished) { Text("End session") }
         }
 
+        val hasQuestion = state.trial > 0
+        if (hasQuestion) {
+            Question(state, viewModel, Modifier.weight(1f, fill = false))
+        } else if (state.loading) {
+            LoadingSign("Loading the first question\u2026")
+        }
+
         state.warning?.let { warning ->
             Card(
                 colors = CardDefaults.cardColors(
@@ -101,46 +117,12 @@ fun TrainingScreen(
             }
         }
 
-        Text(
-            text = state.materialTitle,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
-        if (state.curves.isNotEmpty()) {
-            ResponsePlot(
-                curves = state.curves,
-                selectedIndex = state.selectedIndex,
-                correctIndex = state.correctIndex,
-                revealAnswer = state.revealAnswer,
-                onSelect = viewModel::select,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-
-        // The option grid is always present, even when a plot is shown: the plot
-        // is the fast path for people who think in curves, the grid is the
-        // accessible path and the only path for non-spectral categories.
-        AnswerGrid(
-            labels = state.optionLabels,
-            badges = state.optionBadges,
-            selectedIndex = state.selectedIndex,
-            correctIndex = state.correctIndex,
-            revealAnswer = state.revealAnswer,
-            onSelect = viewModel::select,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-
         state.feedback?.let { feedback ->
             Text(
                 text = feedback,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = viewModel::auditionCorrect) { Text("Hear correct") }
-                OutlinedButton(onClick = viewModel::auditionChosen) { Text("Hear yours") }
-            }
         }
 
         if (state.referenceHidden) {
@@ -151,25 +133,95 @@ fun TrainingScreen(
             )
         }
 
-        ComparisonControls(
-            referenceLabel = state.referenceLabel,
-            referenceEnabled = !state.referenceHidden,
-            processedLabel = state.processedLabel,
-            activePath = state.activePath,
-            onSelectPath = viewModel::switchTo,
-            canSubmit = state.selectedIndex != null && !state.revealAnswer,
-            // A question that failed to load cannot be answered, only skipped.
-            canContinue = state.revealAnswer || state.loadFailed,
-            onSubmit = viewModel::submit,
-            onNext = viewModel::nextQuestion,
+        state.clock?.let { ClockBar(it, startsWith = state.processedLabel) }
+        state.sweep?.let { NotchSweep(it, enabled = !state.revealAnswer, viewModel::sweepTo) }
+
+        // A mix has nothing to be compared with until it is handed in.
+        if (hasQuestion && (state.faders == null || state.revealAnswer)) {
+            ComparisonControls(state, viewModel)
+        }
+
+        // A question that failed to load cannot be answered, only skipped.
+        val canContinue = state.revealAnswer || state.loadFailed
+        if (hasQuestion && state.loading) {
+            LoadingSign("Loading the next question\u2026")
+        } else if (hasQuestion || canContinue) {
+            Button(
+                onClick = if (canContinue) viewModel::nextQuestion else viewModel::submit,
+                enabled = canContinue || state.selectedIndex != null ||
+                    state.sweep != null || state.faders != null,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(if (canContinue) "Next" else "Done")
+            }
+        }
+
+        if (hasQuestion) {
+            StatusStrip(
+                level = state.level,
+                trial = state.trial,
+                totalTrials = state.totalTrials,
+                scorePercent = state.scorePercent,
+            )
+        }
+    }
+}
+
+/** What is asked, and the answers to choose from. */
+@Composable
+private fun Question(state: TrainingUiState, model: TrainingViewModel, modifier: Modifier = Modifier) {
+    val scroll = rememberScrollState()
+    LaunchedEffect(state.trial) { scroll.scrollTo(0) }
+    Column(
+        modifier.verticalScroll(scroll),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(state.instruction, style = MaterialTheme.typography.bodyMedium)
+        Text(
+            text = state.materialTitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        StatusStrip(
-            level = state.level,
-            trial = state.trial,
-            totalTrials = state.totalTrials,
-            scorePercent = state.scorePercent,
+        if (state.curves.isNotEmpty()) {
+            val sweep = state.sweep
+            ResponsePlot(
+                curves = state.curves,
+                // The plot of a sweep is the listener's notch, then the ringing.
+                selectedIndex = if (sweep != null) 0.takeUnless { sweep.correct } else state.selectedIndex,
+                correctIndex = if (sweep != null) 1 else state.correctIndex,
+                revealAnswer = state.revealAnswer,
+                onSelect = model::select,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        state.faders?.let { FaderBank(it, enabled = !state.revealAnswer, model::moveFader) }
+
+        // The option grid is always present, even when a plot is shown: the plot
+        // is the fast path for people who think in curves, the grid is the
+        // accessible path and the only path for non-spectral categories.
+        AnswerGrid(
+            labels = state.optionLabels,
+            badges = state.optionBadges,
+            selectedIndex = state.selectedIndex,
+            correctIndex = state.correctIndex,
+            revealAnswer = state.revealAnswer,
+            onSelect = model::select,
         )
+    }
+}
+
+/** As high as the main button, whose place it takes. */
+@Composable
+private fun LoadingSign(text: String) {
+    Row(
+        Modifier.fillMaxWidth().height(AcuityMetrics.TouchTarget),
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+        Text(text, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -183,102 +235,145 @@ private fun AnswerGrid(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 120.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        items(count = labels.size) { index ->
-            val colours = when {
-                revealAnswer && index == correctIndex -> ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.secondary,
-                )
-
-                revealAnswer && index == selectedIndex -> ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error,
-                )
-
-                index == selectedIndex -> ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                )
-
-                else -> ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            Button(
-                onClick = { onSelect(index) },
-                enabled = !revealAnswer,
-                colors = colours,
-            ) {
-                badges.getOrNull(index)?.takeIf { it.isNotEmpty() }?.let { badge ->
-                    Box(
-                        modifier = Modifier
-                            .size(22.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.4f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(badge, fontSize = 11.sp)
+    val gap = 8.dp
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val columns = ((maxWidth + gap) / (130.dp + gap)).toInt().coerceAtLeast(1)
+        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+            for (row in labels.indices.chunked(columns)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    for (index in row) {
+                        AnswerButton(
+                            label = labels[index],
+                            badge = badges.getOrNull(index).orEmpty(),
+                            fill = when {
+                                revealAnswer && index == correctIndex -> AcuityColours.Correct
+                                revealAnswer && index == selectedIndex -> AcuityColours.Wrong
+                                index == selectedIndex -> AcuityColours.Accent
+                                else -> null
+                            },
+                            enabled = !revealAnswer,
+                            onClick = { onSelect(index) },
+                            modifier = Modifier.weight(1f),
+                        )
                     }
+                    // A last row that is not full keeps the width of the others.
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
-                Text(
-                    text = labels[index],
-                    modifier = Modifier.padding(start = 6.dp),
-                    fontSize = 13.sp,
-                )
             }
         }
     }
 }
 
+@Composable
+private fun AnswerButton(
+    label: String,
+    badge: String,
+    /** The colour of a choice or a verdict; null for an answer without either. */
+    fill: Color?,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val container = fill ?: MaterialTheme.colorScheme.surfaceVariant
+    val content = if (fill != null) AcuityColours.OnAccent else MaterialTheme.colorScheme.onSurfaceVariant
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier,
+        contentPadding = NarrowPadding,
+        // Disabled is when the colours matter most: they are the verdict.
+        colors = ButtonDefaults.buttonColors(
+            containerColor = container,
+            contentColor = content,
+            disabledContainerColor = container,
+            disabledContentColor = content,
+        ),
+    ) {
+        if (badge.isNotEmpty()) {
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.background.copy(alpha = 0.4f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(badge, fontSize = 11.sp)
+            }
+        }
+        Text(
+            text = label,
+            modifier = Modifier.padding(start = 6.dp),
+            fontSize = 13.sp,
+        )
+    }
+}
+
+/** For buttons that share a row: Material's own 24 dp leave no room for a word. */
+private val NarrowPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+
 /**
- * The A/B pair plus the commit button.
+ * The versions to compare.
  *
- * The two comparison buttons are the most used controls in the app, so they get
- * the largest touch targets and the clearest state. They are labelled with the
- * category's own words ("Flat" / "EQ"), except in two-interval questions: there
- * they stay "A" / "B", because the words would give the answer away.
+ * These are the most used controls in the app, so they get the largest touch
+ * targets and the clearest state. They are labelled with the category's own
+ * words ("Flat" / "EQ"), except in two-interval questions: there they are "1"
+ * and "2", because the words would give the answer away.
+ *
+ * After the answer the changed version is called "Correct", and a wrong answer
+ * is there to be heard beside it. A right one would sound the same, except
+ * for a notch: that is right if it is near enough. A mix is compared with the
+ * reference, which is one good balance and not the only correct one.
  */
 @Composable
 private fun ComparisonControls(
-    referenceLabel: String,
-    referenceEnabled: Boolean,
-    processedLabel: String,
-    activePath: ComparisonPath,
-    onSelectPath: (ComparisonPath) -> Unit,
-    canSubmit: Boolean,
-    canContinue: Boolean,
-    onSubmit: () -> Unit,
-    onNext: () -> Unit,
+    state: TrainingUiState,
+    model: TrainingViewModel,
     modifier: Modifier = Modifier,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        ComparisonButton(
-            label = referenceLabel,
-            active = activePath == ComparisonPath.A,
-            onClick = { onSelectPath(ComparisonPath.A) },
-            enabled = referenceEnabled,
-            modifier = Modifier.weight(1f),
-        )
-        ComparisonButton(
-            label = processedLabel,
-            active = activePath == ComparisonPath.B,
-            onClick = { onSelectPath(ComparisonPath.B) },
-            modifier = Modifier.weight(1f),
-        )
-        Button(
-            onClick = if (canContinue) onNext else onSubmit,
-            enabled = canContinue || canSubmit,
-            modifier = Modifier.weight(1f),
-        ) {
-            Text(if (canContinue) "Next" else "Done")
+        if (state.activeSlot != null) {
+            for (slot in 0..1) {
+                ComparisonButton(
+                    label = "${slot + 1}",
+                    active = state.activeSlot == slot,
+                    onClick = { model.selectPresentation(slot) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        } else {
+            ComparisonButton(
+                label = state.referenceLabel,
+                active = state.isPlaying && state.activePath == ComparisonPath.A,
+                onClick = { model.switchTo(ComparisonPath.A) },
+                enabled = !state.referenceHidden,
+                modifier = Modifier.weight(1f),
+            )
+            ComparisonButton(
+                label = if (state.revealAnswer && state.faders == null) "Correct" else state.processedLabel,
+                active = state.isPlaying && state.activePath == ComparisonPath.B &&
+                    state.audition != Audition.YOURS,
+                onClick = { model.switchTo(ComparisonPath.B) },
+                modifier = Modifier.weight(1f),
+                colour = if (state.revealAnswer) AcuityColours.Correct else AcuityColours.Accent,
+            )
+            val sweep = state.sweep
+            val yoursDiffers = if (sweep != null) {
+                sweep.valueHz != sweep.targetHz
+            } else {
+                state.selectedIndex != state.correctIndex
+            }
+            if (state.revealAnswer && yoursDiffers) {
+                ComparisonButton(
+                    label = "Yours",
+                    active = state.audition == Audition.YOURS,
+                    onClick = model::auditionChosen,
+                    modifier = Modifier.weight(1f),
+                    colour = AcuityColours.Wrong,
+                )
+            }
         }
     }
 }
@@ -290,13 +385,16 @@ private fun ComparisonButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    /** The colour while it plays. */
+    colour: Color = AcuityColours.Accent,
 ) {
     Button(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier,
+        contentPadding = NarrowPadding,
         colors = if (active) {
-            ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+            ButtonDefaults.buttonColors(containerColor = colour, contentColor = AcuityColours.OnAccent)
         } else {
             ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -304,7 +402,7 @@ private fun ComparisonButton(
             )
         },
     ) {
-        Text(label)
+        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

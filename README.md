@@ -117,7 +117,7 @@ Good to know:
 | Mix check (which part of a generated mix is wrong, and which way) | Implemented and unit tested |
 | Windows desktop app (.exe) | Implemented, runs |
 | Mac desktop app (.dmg) | Builds and starts on Apple silicon with macOS 15 |
-| Android app | Not yet run on a physical device. Builds only with `-Pandroid.overrideVersionCheck=true` on Gradle 8.5, and without two unused files that do not compile (`DataStoreTrainerStore.kt`, `CsvExporter.kt`). Still missing: controls for Feedback ring-out and Mix balance, and correct marking of two-interval questions |
+| Android app | Not yet run on a physical device. Builds only with `-Pandroid.overrideVersionCheck=true` on Gradle 8.5 |
 | CSV export, localisation | Started; the apps do not use them yet |
 | Binaural categories | Not started |
 
@@ -253,7 +253,7 @@ gradle :desktop:createDistributable
 # The Android app. Needs sdk.dir in local.properties or ANDROID_HOME set. For now
 # it also needs DataStoreTrainerStore.kt and CsvExporter.kt moved out of app/src:
 # the app does not use them, and they do not compile.
-gradle :app:assembleDebug "-Pandroid.overrideVersionCheck=true"
+gradle :app:testDebugUnitTest :app:assembleDebug "-Pandroid.overrideVersionCheck=true"
 ```
 
 `settings.gradle.kts` skips the `:app` module when no SDK is present, so
@@ -269,14 +269,13 @@ These are tracked as work, not as finished features:
   glitches, routing, Bluetooth behaviour and headset unplug are all unverified.
   This is the largest remaining risk, and the desktop harness does not reduce
   it.
-- On Android, an assessment that is ended early is not saved. Finished ones keep
-  their levels and scores.
 - Six categories are catalogued but not implemented, including all three that
   need binaural rendering.
-- The Android UI has no working interaction tests: those in `app/src/androidTest`
-  do not compile. It is verified by building, launching and unit-testing the logic
-  behind it. The desktop tests use the session screen with mouse and keys, but
-  neither in a real window nor with a real sound device.
+- The Android screens have no interaction tests. `app/src/test` tests a training
+  session without a device: marking, playback, saving. The one test left in
+  `app/src/androidTest` does not compile. The desktop tests use the session
+  screen with mouse and keys, but neither in a real window nor with a real sound
+  device.
 - Both apps are in English only. The Android project has translation files for six
   other languages, but the app does not read them.
 
