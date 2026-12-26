@@ -1,0 +1,86 @@
+# Release history
+
+What changed in each version of Acuity, newest first. New features raise the
+middle number (1.2.0 to 1.3.0), bug fixes alone raise the last one (1.2.0 to
+1.2.1). The app shows its version in the window title and under Preferences.
+
+## Unreleased
+
+## 1.2.0 (2026-12-26)
+
+The first build of this version still called itself 1.0.0.
+
+### Added
+
+- Android: Feedback ring-out and Mix balance can be played. They had no controls
+  before.
+- Android: the training screen says what to do, and shows a sign while a track
+  loads.
+- This release history.
+
+### Changed
+
+- Noise, hum, clipping, high-pass and room modes: no step is too quiet any more
+  at an ordinary volume in a quiet room. Higher levels have steps that are closer
+  together instead of quieter ones.
+- Low-pass, high-pass, band identification and room modes no longer ask for the
+  very lowest and highest frequencies, which many speakers cannot play.
+- Stage wash plays only tracks with a clear voice, and more open mics always mean
+  more spill.
+- Hum, clipping, reverb, pan and delay use the built-in tracks that show them
+  best.
+
+### Fixed
+
+- "Different track" could silence a session.
+- Mix balance marked every other channel red when only the kick was out. It now
+  names the kick. The score is the same as before. (Desktop only.)
+- "Compensate loudness" did nothing in Stage wash and room modes.
+- Android: on the top levels of nine exercises a right answer was right only by
+  chance.
+- Android: a session that was ended early lost its answers.
+- Android: titles and other text were black on a dark background, and the right
+  answer was not shown in green.
+- Android: after "Hear yours", the buttons could name the wrong version.
+- Android: the start screen says correctly which tracks will play.
+
+## 1.1.0 (2026-12-23)
+
+This version still called itself 1.0.0.
+
+### Added
+
+- Mix check: find out which part of a mix is wrong, and in which way.
+- An app for the Mac, with a disk image.
+- Seven real recordings as built-in tracks. They replace the artificial ones.
+- Each exercise uses only the built-in tracks on which its effect can be heard.
+
+### Changed
+
+- Exercises without a plot use the whole window.
+- Noise and hum questions start where the music pauses.
+
+### Fixed
+
+- OGG files seemed to be empty.
+- A track that could not be read left the session loading for good. There is now
+  a message and "Try again".
+- Hearing an answer again could play the wrong version or silence the session.
+- A channel check or a calibration silenced the open question.
+- Enter after a mouse click chose the answer again instead of confirming it.
+- A number key without an answer could stop the app.
+- Mac: the picture could sit too high in the window, so that clicks missed the
+  buttons.
+- Android: the last question of a session could stop the app.
+
+## 1.0.0 (2026-10-03)
+
+The first version, as an app for Windows. The Android app could be built from the
+source code.
+
+- Exercises for frequency, space, dynamics and live sound, with levels that adapt
+  to how well you do.
+- Practice and assessment modes, and a listening hint after a wrong answer.
+- Hearing calibration for each ear.
+- Your own music as training material.
+- Statistics and a manual in the app.

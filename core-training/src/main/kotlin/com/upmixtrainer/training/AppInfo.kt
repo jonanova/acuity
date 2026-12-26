@@ -21,12 +21,14 @@ object AppInfo {
     const val TAGLINE = "Keenness of hearing"
 
     /**
-     * Semantic version.
+     * Semantic version, and the only place it is written: the build reads it
+     * from this line for the packages. CHANGELOG.md tells what each one brought.
      *
-     * Major changes when saved statistics or settings stop being readable by
+     * New features raise the minor number, bug fixes alone the last one. Major
+     * changes when saved statistics or settings stop being readable by
      * an older build, because that is the change a user actually feels.
      */
-    const val VERSION = "1.0.0"
+    const val VERSION = "1.2.0"
 
     const val AUTHOR = "Valentin Schmidtke"
 

@@ -17,6 +17,9 @@ dependencies {
 
 tasks.test {
     useJUnit()
+    // Read by ReleaseHistoryTest. Without this, a change to it alone would not
+    // run the tests again.
+    inputs.file(rootProject.file("CHANGELOG.md"))
     testLogging {
         events("passed", "skipped", "failed")
     }
