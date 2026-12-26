@@ -1,7 +1,6 @@
 package com.upmixtrainer.training
 
 import com.upmixtrainer.dsp.BypassEffect
-import com.upmixtrainer.dsp.EffectChain
 import com.upmixtrainer.dsp.FeedbackResonanceEffect
 import com.upmixtrainer.dsp.LoopBuffer
 import com.upmixtrainer.dsp.MaterialPreference
@@ -27,14 +26,20 @@ import kotlin.random.Random
  *
  * [chain] is what plays; [notch] is the control they turn. Keeping them
  * together lets the caller retune without rebuilding anything.
+ *
+ * The notch cuts nothing until it is first turned. It waits in the middle of
+ * the range, and if that is where the system rings, there would be no ringing
+ * to look for.
  */
 class SweepableSystem(
     val chain: StereoEffect,
     private val notch: NotchFilterEffect,
+    private val notchDepthDb: Double,
 ) {
     var notchFrequencyHz: Double
         get() = notch.frequencyHz
         set(value) {
+            notch.depthDb = notchDepthDb
             notch.frequencyHz = value
         }
 }
@@ -200,23 +205,19 @@ class FeedbackNotchExercise : Exercise {
             frequencyHz = question.matchRange?.let { r ->
                 kotlin.math.sqrt(r.start * r.endInclusive)
             } ?: 1000.0,
-            depthDb = NOTCH_DEPTH_DB,
+            depthDb = 0.0,
             q = rung.q,
         )
-        val chain = EffectChain(
-            listOf(
-                // The notch goes before the loop, as a console EQ would: it
-                // reduces the gain going round, which is what stops feedback.
-                notch,
-                FeedbackResonanceEffect(
-                    frequencyHz = target,
-                    loopGainDb = rung.loopGainDb,
-                    q = rung.q,
-                    ringMixDb = rung.ringMixDb,
-                ),
-            ),
+        // The notch goes inside the loop, where a console EQ sits. In front of
+        // it a howl would go on feeding itself, wherever the notch stands.
+        val chain = FeedbackResonanceEffect(
+            frequencyHz = target,
+            loopGainDb = rung.loopGainDb,
+            q = rung.q,
+            ringMixDb = rung.ringMixDb,
+            insert = notch,
         )
-        return SweepableSystem(chain, notch)
+        return SweepableSystem(chain, notch, NOTCH_DEPTH_DB)
     }
 
     /**
@@ -245,16 +246,12 @@ class FeedbackNotchExercise : Exercise {
         compensateLevel: Boolean,
     ): StereoEffect {
         val rung = rungFor(level)
-        return EffectChain(
-            listOf(
-                NotchFilterEffect(chosenValue, NOTCH_DEPTH_DB, rung.q),
-                FeedbackResonanceEffect(
-                    frequencyHz = correctValue,
-                    loopGainDb = rung.loopGainDb,
-                    q = rung.q,
-                    ringMixDb = rung.ringMixDb,
-                ),
-            ),
+        return FeedbackResonanceEffect(
+            frequencyHz = correctValue,
+            loopGainDb = rung.loopGainDb,
+            q = rung.q,
+            ringMixDb = rung.ringMixDb,
+            insert = NotchFilterEffect(chosenValue, NOTCH_DEPTH_DB, rung.q),
         )
     }
 

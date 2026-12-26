@@ -45,7 +45,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.abs
 import kotlin.math.round
 import kotlin.random.Random
 
@@ -75,7 +74,8 @@ data class FaderVerdict(
     val belongsAt: List<Double>,
     /** In dB, against the channel [measuredAgainst]. */
     val outByDb: List<Double>,
-    val measuredAgainst: Int,
+    /** Null if that channel is the one that is out. The others are the measure then. */
+    val measuredAgainst: Int?,
     val toleranceDb: Double,
 )
 
@@ -566,14 +566,15 @@ class TrainingViewModel(
         val result = controller.answerMatch(mix.worstErrorDb(offsets), responseTimeMs())
 
         listenerMix = offsets
-        val outBy = mix.relativeToAnchor(offsets)
-        val worst = outBy.indices.maxBy { abs(outBy[it]) }
+        val outBy = mix.deviationsDb(offsets)
+        val worst = mix.worstChannel(offsets)
+        val measuredAgainst = mix.anchorChannel.takeUnless { mix.anchorIsOut(offsets) }
         return state.copy(
             faders = faders.copy(
                 verdict = FaderVerdict(
                     belongsAt = mix.referencePositions(loudnessDb = offsets[0] - outBy[0]),
                     outByDb = outBy,
-                    measuredAgainst = mix.anchorChannel,
+                    measuredAgainst = measuredAgainst,
                     toleranceDb = mix.toleranceDb,
                 ),
             ),
@@ -582,7 +583,8 @@ class TrainingViewModel(
                     "reference, measured against ${mix.anchorName}."
             } else {
                 "${faders.names[worst]} is furthest out, by ${"%+.1f".format(Locale.ROOT, outBy[worst])} dB " +
-                    "against ${mix.anchorName}. Listen for it in the reference."
+                    "against ${measuredAgainst?.let(faders.names::get) ?: "the others"}. " +
+                    "Listen for it in the reference."
             },
         )
     }
