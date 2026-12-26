@@ -74,6 +74,41 @@ class NotchSweepTest {
     }
 
     @Test
+    fun `sweeping a notch through a howl produces no clicks`() {
+        // Inside a feedback loop a click would go round and be heard again.
+        // There is no programme here, so nothing covers one up.
+        fun loudestStep(sweeping: Boolean): Double {
+            val notch = NotchFilterEffect(8000.0, depthDb = 15.0, q = 40.0)
+            val howl = FeedbackResonanceEffect(500.0, loopGainDb = 1.2, q = 40.0, ringMixDb = 6.0, insert = notch)
+            howl.prepare(sampleRate)
+            val start = PinkNoise.stereoBuffer(sampleRate * 2).also { Loudness.normaliseInPlace(it) }
+            howl.process(start, sampleRate * 2)
+
+            val block = FloatArray(blockFrames * 2)
+            // The first blocks still carry the end of the noise.
+            repeat(20) {
+                block.fill(0f)
+                howl.process(block, blockFrames)
+            }
+
+            // One recording, because a click would fall between two blocks.
+            val heard = FloatArray(blockFrames * 2 * 400)
+            for (step in 0 until 400) {
+                // 8 kHz down to 125 Hz in four seconds, straight across the howl.
+                if (sweeping) notch.frequencyHz = 8000.0 * Math.pow(1.0 / 64.0, step / 399.0)
+                block.fill(0f)
+                howl.process(block, blockFrames)
+                block.copyInto(heard, step * blockFrames * 2)
+            }
+            return maxStep(heard, blockFrames * 400)
+        }
+
+        val steady = loudestStep(sweeping = false)
+        val swept = loudestStep(sweeping = true)
+        assertTrue("sweeping produced a step of $swept against $steady", swept <= steady * 1.25)
+    }
+
+    @Test
     fun `the notch still cuts where it is tuned`() {
         val notch = NotchFilterEffect(1000.0, depthDb = 18.0, q = 30.0)
         notch.prepare(sampleRate)

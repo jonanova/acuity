@@ -59,6 +59,15 @@ class FeedbackResonanceEffect(
     var ringMixDb: Double = 0.0,
     /** Microphone-to-loudspeaker-to-microphone path, in milliseconds. */
     var acousticDelayMs: Double = 11.0,
+    /**
+     * What the engineer has put across the channel, usually a notch.
+     *
+     * It sits inside the loop, where a console EQ sits: the programme passes
+     * through it, and so does the ringing on every trip round. That is why a
+     * notch stops a howl. In front of the loop or after it, it would leave a
+     * loop past unity gain to feed itself for ever.
+     */
+    private val insert: StereoEffect? = null,
 ) : StereoEffect, MagnitudeResponse {
 
     override val name: String = "feedback-${frequencyHz.toInt()}Hz"
@@ -98,6 +107,8 @@ class FeedbackResonanceEffect(
     private val modeGain = DoubleArray(modes.size)
     private var lineLeft = FloatArray(0)
     private var lineRight = FloatArray(0)
+    /** One frame on its way through [insert]. */
+    private val channel = FloatArray(2)
     private var writeIndex = 0
     private var delaySamples = 0
     private var wobbleSamples = 0.0
@@ -129,6 +140,7 @@ class FeedbackResonanceEffect(
         val length = delaySamples + Math.ceil(wobbleSamples).toInt() + 4
         lineLeft = FloatArray(length)
         lineRight = FloatArray(length)
+        insert?.prepare(sampleRate)
         reset()
     }
 
@@ -254,11 +266,16 @@ class FeedbackResonanceEffect(
             // Programme plus what is already ringing goes back round the loop.
             // Below unity this decays between excitations, which is the ring;
             // above unity it compounds, which is the howl.
-            lineLeft[writeIndex] = (inputLeft + ringLeft).toFloat()
-            lineRight[writeIndex] = (inputRight + ringRight).toFloat()
+            channel[0] = (inputLeft + ringLeft).toFloat()
+            channel[1] = (inputRight + ringRight).toFloat()
+            insert?.process(channel, 1)
+            lineLeft[writeIndex] = channel[0]
+            lineRight[writeIndex] = channel[1]
 
-            buffer[i] = (inputLeft + ringLeft * ringMix).toFloat()
-            buffer[i + 1] = (inputRight + ringRight * ringMix).toFloat()
+            // The loop runs at its own level; [ringMixDb] only sets how loud
+            // the ring is heard.
+            buffer[i] = (channel[0] + ringLeft * (ringMix - 1.0)).toFloat()
+            buffer[i + 1] = (channel[1] + ringRight * (ringMix - 1.0)).toFloat()
 
             writeIndex += 1
             if (writeIndex >= lineLeft.size) writeIndex = 0
@@ -283,6 +300,7 @@ class FeedbackResonanceEffect(
         for (filter in filtersRight) filter.reset()
         lineLeft.fill(0f)
         lineRight.fill(0f)
+        insert?.reset()
         writeIndex = 0
         phase = 0.0
     }

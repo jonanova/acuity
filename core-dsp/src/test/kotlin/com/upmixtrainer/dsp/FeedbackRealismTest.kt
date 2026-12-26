@@ -259,11 +259,10 @@ class FeedbackRealismTest {
             .process(ringing, frames)
 
         val cured = programme(frames)
-        EffectChain(
-            listOf(
-                FeedbackResonanceEffect(target, loopGainDb = 1.0),
-                NotchFilterEffect(target, depthDb = 18.0, q = 60.0),
-            ),
+        FeedbackResonanceEffect(
+            target,
+            loopGainDb = 1.0,
+            insert = NotchFilterEffect(target, depthDb = 18.0, q = 60.0),
         ).apply { prepare(sampleRate) }.process(cured, frames)
 
         // Measured as an absolute band level, not as a share of the whole
@@ -287,11 +286,10 @@ class FeedbackRealismTest {
         val target = 1000.0
 
         val wrongNotch = programme(frames)
-        EffectChain(
-            listOf(
-                FeedbackResonanceEffect(target, loopGainDb = 1.0),
-                NotchFilterEffect(250.0, depthDb = 18.0, q = 60.0),
-            ),
+        FeedbackResonanceEffect(
+            target,
+            loopGainDb = 1.0,
+            insert = NotchFilterEffect(250.0, depthDb = 18.0, q = 60.0),
         ).apply { prepare(sampleRate) }.process(wrongNotch, frames)
 
         assertTrue(
