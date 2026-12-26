@@ -98,7 +98,7 @@ fun TrainingScreen(
 
         val hasQuestion = state.trial > 0
         if (hasQuestion) {
-            Question(state, viewModel::select, Modifier.weight(1f, fill = false))
+            Question(state, viewModel, Modifier.weight(1f, fill = false))
         } else if (state.loading) {
             LoadingSign("Loading the first question\u2026")
         }
@@ -133,7 +133,13 @@ fun TrainingScreen(
             )
         }
 
-        if (hasQuestion) ComparisonControls(state, viewModel)
+        state.clock?.let { ClockBar(it, startsWith = state.processedLabel) }
+        state.sweep?.let { NotchSweep(it, enabled = !state.revealAnswer, viewModel::sweepTo) }
+
+        // A mix has nothing to be compared with until it is handed in.
+        if (hasQuestion && (state.faders == null || state.revealAnswer)) {
+            ComparisonControls(state, viewModel)
+        }
 
         // A question that failed to load cannot be answered, only skipped.
         val canContinue = state.revealAnswer || state.loadFailed
@@ -142,7 +148,8 @@ fun TrainingScreen(
         } else if (hasQuestion || canContinue) {
             Button(
                 onClick = if (canContinue) viewModel::nextQuestion else viewModel::submit,
-                enabled = canContinue || state.selectedIndex != null,
+                enabled = canContinue || state.selectedIndex != null ||
+                    state.sweep != null || state.faders != null,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(if (canContinue) "Next" else "Done")
@@ -162,7 +169,7 @@ fun TrainingScreen(
 
 /** What is asked, and the answers to choose from. */
 @Composable
-private fun Question(state: TrainingUiState, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+private fun Question(state: TrainingUiState, model: TrainingViewModel, modifier: Modifier = Modifier) {
     val scroll = rememberScrollState()
     LaunchedEffect(state.trial) { scroll.scrollTo(0) }
     Column(
@@ -177,15 +184,19 @@ private fun Question(state: TrainingUiState, onSelect: (Int) -> Unit, modifier: 
         )
 
         if (state.curves.isNotEmpty()) {
+            val sweep = state.sweep
             ResponsePlot(
                 curves = state.curves,
-                selectedIndex = state.selectedIndex,
-                correctIndex = state.correctIndex,
+                // The plot of a sweep is the listener's notch, then the ringing.
+                selectedIndex = if (sweep != null) 0.takeUnless { sweep.correct } else state.selectedIndex,
+                correctIndex = if (sweep != null) 1 else state.correctIndex,
                 revealAnswer = state.revealAnswer,
-                onSelect = onSelect,
+                onSelect = model::select,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+
+        state.faders?.let { FaderBank(it, enabled = !state.revealAnswer, model::moveFader) }
 
         // The option grid is always present, even when a plot is shown: the plot
         // is the fast path for people who think in curves, the grid is the
@@ -196,7 +207,7 @@ private fun Question(state: TrainingUiState, onSelect: (Int) -> Unit, modifier: 
             selectedIndex = state.selectedIndex,
             correctIndex = state.correctIndex,
             revealAnswer = state.revealAnswer,
-            onSelect = onSelect,
+            onSelect = model::select,
         )
     }
 }
@@ -309,7 +320,9 @@ private val NarrowPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
  * and "2", because the words would give the answer away.
  *
  * After the answer the changed version is called "Correct", and a wrong answer
- * is there to be heard beside it. A right one would sound the same.
+ * is there to be heard beside it. A right one would sound the same, except
+ * for a notch: that is right if it is near enough. A mix is compared with the
+ * reference, which is one good balance and not the only correct one.
  */
 @Composable
 private fun ComparisonControls(
@@ -333,19 +346,26 @@ private fun ComparisonControls(
         } else {
             ComparisonButton(
                 label = state.referenceLabel,
-                active = state.activePath == ComparisonPath.A,
+                active = state.isPlaying && state.activePath == ComparisonPath.A,
                 onClick = { model.switchTo(ComparisonPath.A) },
                 enabled = !state.referenceHidden,
                 modifier = Modifier.weight(1f),
             )
             ComparisonButton(
-                label = if (state.revealAnswer) "Correct" else state.processedLabel,
-                active = state.activePath == ComparisonPath.B && state.audition != Audition.YOURS,
+                label = if (state.revealAnswer && state.faders == null) "Correct" else state.processedLabel,
+                active = state.isPlaying && state.activePath == ComparisonPath.B &&
+                    state.audition != Audition.YOURS,
                 onClick = { model.switchTo(ComparisonPath.B) },
                 modifier = Modifier.weight(1f),
                 colour = if (state.revealAnswer) AcuityColours.Correct else AcuityColours.Accent,
             )
-            if (state.revealAnswer && state.selectedIndex != state.correctIndex) {
+            val sweep = state.sweep
+            val yoursDiffers = if (sweep != null) {
+                sweep.valueHz != sweep.targetHz
+            } else {
+                state.selectedIndex != state.correctIndex
+            }
+            if (state.revealAnswer && yoursDiffers) {
                 ComparisonButton(
                     label = "Yours",
                     active = state.audition == Audition.YOURS,

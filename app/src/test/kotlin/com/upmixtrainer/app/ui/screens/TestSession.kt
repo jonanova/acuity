@@ -14,7 +14,12 @@ import com.upmixtrainer.media.ProgramMaterial
 import com.upmixtrainer.training.FocusPlan
 import com.upmixtrainer.training.SessionSummary
 import com.upmixtrainer.training.TrainingStatistics
+import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Delay
+import kotlinx.coroutines.InternalCoroutinesApi
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -22,6 +27,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.io.IOException
+import kotlin.coroutines.ContinuationInterceptor
+import kotlin.coroutines.CoroutineContext
 import kotlin.math.log10
 import kotlin.math.sqrt
 
@@ -73,7 +80,7 @@ class TestSession private constructor(scope: CoroutineScope) {
     }
 
     suspend fun await(ready: (TrainingUiState) -> Boolean) {
-        withTimeout(30_000) { model.state.first(ready) }
+        withTimeout(10_000) { model.state.first(ready) }
     }
 
     /** Gives everything that is under way more time than it needs. */
@@ -84,10 +91,17 @@ class TestSession private constructor(scope: CoroutineScope) {
     /** How much louder than the track itself is what plays now, in dB. */
     fun heardDb(): Double = engine.heardDb(tracks.material)
 
+    /** What plays during the next second, as samples of the left channel. */
+    fun heardSecond(): FloatArray = engine.heardSecond()
+
     companion object {
-        /** Runs [block] on one thread, which stands in for Android's main thread. */
-        fun use(block: suspend TestSession.() -> Unit): Unit = runBlocking {
-            val scope = CoroutineScope(coroutineContext + SupervisorJob())
+        /**
+         * Runs [block] on one thread, which stands in for Android's main
+         * thread. In the app's own coroutines time passes [speed] times faster.
+         */
+        fun use(speed: Int = 1, block: suspend TestSession.() -> Unit): Unit = runBlocking {
+            val main = coroutineContext[ContinuationInterceptor] as CoroutineDispatcher
+            val scope = CoroutineScope(coroutineContext + SupervisorJob() + FastClock(main, speed))
             try {
                 TestSession(scope).block()
             } finally {
@@ -95,6 +109,17 @@ class TestSession private constructor(scope: CoroutineScope) {
             }
         }
     }
+}
+
+/** [main], but with every delay cut to a part of its length. */
+@OptIn(InternalCoroutinesApi::class)
+private class FastClock(private val main: CoroutineDispatcher, private val speed: Int) :
+    CoroutineDispatcher(), Delay {
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) = main.dispatch(context, block)
+
+    override fun scheduleResumeAfterDelay(timeMillis: Long, continuation: CancellableContinuation<Unit>) =
+        (main as Delay).scheduleResumeAfterDelay(timeMillis / speed, continuation)
 }
 
 /** An engine that renders on demand instead of opening the sound device. */
@@ -125,8 +150,20 @@ private class SilentEngine : AudioEngine() {
         return 20 * log10(heard / rms(block))
     }
 
-    private fun rms(block: FloatArray) = sqrt(block.sumOf { it.toDouble() * it } / block.size)
+    fun heardSecond(): FloatArray {
+        val block = FloatArray(DEFAULT_BLOCK_FRAMES * 2)
+        repeat(8) { renderCore.render(block, DEFAULT_BLOCK_FRAMES) }
+        return FloatArray(sampleRate).also { left ->
+            for (i in left.indices) {
+                val frame = i % DEFAULT_BLOCK_FRAMES
+                if (frame == 0) renderCore.render(block, DEFAULT_BLOCK_FRAMES)
+                left[i] = block[frame * 2]
+            }
+        }
+    }
 }
+
+fun rms(samples: FloatArray) = sqrt(samples.sumOf { it.toDouble() * it } / samples.size)
 
 /** One track, quiet enough that nothing done to it reaches the limiter. */
 private class Tracks : MaterialProvider {

@@ -7,7 +7,6 @@ import android.media.AudioTrack
 import android.os.Process
 import com.upmixtrainer.dsp.AudioSource
 import com.upmixtrainer.dsp.ComparisonPath
-import com.upmixtrainer.dsp.LoopBuffer
 import com.upmixtrainer.dsp.RenderCore
 import com.upmixtrainer.dsp.StereoEffect
 import java.util.concurrent.atomic.AtomicBoolean
@@ -117,8 +116,8 @@ open class AudioEngine(
         track = null
     }
 
-    fun setSource(loop: LoopBuffer) {
-        renderCore.setSource(loop)
+    fun setSource(source: AudioSource) {
+        renderCore.setSource(source)
     }
 
     /** Plays two finished versions instead of deriving B from A with an effect. */
