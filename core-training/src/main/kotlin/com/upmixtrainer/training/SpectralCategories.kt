@@ -65,9 +65,9 @@ class LowpassIdExercise : FrequencyExercise() {
         LevelDefinition(4, ThirdOctave.centresIn(250.0..8000.0).filterIndexed { i, _ -> i % 2 == 0 }, MaterialDifficulty.MEDIUM, 48.0, "2/3-octave spacing"),
         LevelDefinition(5, ThirdOctave.centresIn(160.0..12500.0).filterIndexed { i, _ -> i % 2 == 0 }, MaterialDifficulty.MEDIUM, 24.0, "Wider range, 24 dB/oct"),
         LevelDefinition(6, ThirdOctave.centresIn(160.0..12500.0), MaterialDifficulty.MEDIUM, 24.0, "Every 1/3 octave"),
-        LevelDefinition(7, ThirdOctave.centresIn(125.0..16000.0), MaterialDifficulty.HARD, 24.0, "Full range, dense material"),
+        LevelDefinition(7, ThirdOctave.centresIn(125.0..12500.0), MaterialDifficulty.HARD, 24.0, "Full range, dense material"),
         // Hardest: full range, gentlest slope, dense material.
-        LevelDefinition(8, ThirdOctave.centresIn(100.0..16000.0), MaterialDifficulty.HARD, 12.0, "Gentlest 12 dB/oct slope")
+        LevelDefinition(8, ThirdOctave.centresIn(100.0..12500.0), MaterialDifficulty.HARD, 12.0, "Gentlest 12 dB/oct slope")
     )
 
     override fun createEffect(
@@ -103,10 +103,10 @@ class HighpassIdExercise : FrequencyExercise() {
         LevelDefinition(2, listOf(100.0, 200.0, 400.0, 800.0, 1600.0), MaterialDifficulty.EASY, 48.0, "5 cutoffs, 1 octave apart"),
         LevelDefinition(3, listOf(63.0, 125.0, 250.0, 500.0, 1000.0, 2000.0), MaterialDifficulty.EASY, 48.0, "6 cutoffs, 1 octave apart"),
         LevelDefinition(4, ThirdOctave.centresIn(63.0..2000.0).filterIndexed { i, _ -> i % 2 == 0 }, MaterialDifficulty.MEDIUM, 48.0, "2/3-octave spacing"),
-        LevelDefinition(5, ThirdOctave.centresIn(40.0..4000.0).filterIndexed { i, _ -> i % 2 == 0 }, MaterialDifficulty.MEDIUM, 24.0, "Wider range, 24 dB/oct"),
-        LevelDefinition(6, ThirdOctave.centresIn(40.0..4000.0), MaterialDifficulty.MEDIUM, 24.0, "Every 1/3 octave"),
-        LevelDefinition(7, ThirdOctave.centresIn(31.5..5000.0), MaterialDifficulty.HARD, 24.0, "Full range, dense material"),
-        LevelDefinition(8, ThirdOctave.centresIn(25.0..5000.0), MaterialDifficulty.HARD, 12.0, "Gentlest 12 dB/oct slope")
+        LevelDefinition(5, ThirdOctave.centresIn(63.0..4000.0).filterIndexed { i, _ -> i % 2 == 0 }, MaterialDifficulty.MEDIUM, 24.0, "Wider range, 24 dB/oct"),
+        LevelDefinition(6, ThirdOctave.centresIn(80.0..4000.0), MaterialDifficulty.MEDIUM, 24.0, "Every 1/3 octave"),
+        LevelDefinition(7, ThirdOctave.centresIn(80.0..5000.0), MaterialDifficulty.HARD, 24.0, "Full range, dense material"),
+        LevelDefinition(8, ThirdOctave.centresIn(80.0..5000.0), MaterialDifficulty.HARD, 12.0, "Gentlest 12 dB/oct slope")
     )
 
     override fun createEffect(
@@ -160,8 +160,8 @@ class BandIdExercise : FrequencyExercise() {
         LevelDefinition(4, listOf(63.0, 250.0, 1000.0, 4000.0), MaterialDifficulty.MEDIUM, 6.0, "Four boosts"),
         LevelDefinition(5, listOf(63.0, 250.0, 1000.0, 4000.0, -63.0, -250.0, -1000.0, -4000.0), MaterialDifficulty.MEDIUM, 6.0, "Four bands, boost or cut"),
         LevelDefinition(6, ThirdOctave.centresIn(63.0..8000.0).filterIndexed { i, _ -> i % 3 == 0 }, MaterialDifficulty.MEDIUM, 4.0, "Octave spacing, +4 dB"),
-        LevelDefinition(7, ThirdOctave.centresIn(63.0..12500.0).filterIndexed { i, _ -> i % 2 == 0 }, MaterialDifficulty.HARD, 3.0, "2/3-octave spacing, +3 dB"),
-        LevelDefinition(8, ThirdOctave.centresIn(50.0..16000.0), MaterialDifficulty.HARD, 3.0, "Every 1/3 octave, +3 dB")
+        LevelDefinition(7, ThirdOctave.centresIn(80.0..12500.0).filterIndexed { i, _ -> i % 2 == 0 }, MaterialDifficulty.HARD, 3.0, "2/3-octave spacing, +3 dB"),
+        LevelDefinition(8, ThirdOctave.centresIn(100.0..12500.0), MaterialDifficulty.HARD, 3.0, "Every 1/3 octave, +3 dB")
     )
 
     override fun badgeFor(index: Int, value: Double, level: LevelDefinition): String {

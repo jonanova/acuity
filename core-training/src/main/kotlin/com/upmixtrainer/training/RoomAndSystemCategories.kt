@@ -1,7 +1,9 @@
 package com.upmixtrainer.training
 
 import com.upmixtrainer.dsp.ClippingEffect
+import com.upmixtrainer.dsp.EffectChain
 import com.upmixtrainer.dsp.GainEffect
+import com.upmixtrainer.dsp.LevelCompensation
 import com.upmixtrainer.dsp.MaterialPreference
 import com.upmixtrainer.dsp.OpenMicsEffect
 import com.upmixtrainer.dsp.RoomModeEffect
@@ -19,9 +21,9 @@ import kotlin.math.abs
  * knowing roughly where it is before opening a laptop. That is what tells you
  * whether to move the subs, retune the crossover or reach for a filter.
  *
- * Frequencies are the ones rooms of usable size actually resonate at. A 40 Hz
- * mode means a hall around 4 m in its shortest dimension; 200 Hz means a small
- * room or a corner.
+ * Frequencies are ones that rooms resonate at and ordinary speakers still play.
+ * Rooms have modes below 80 Hz too, but at an ordinary volume those are lost on
+ * small speakers and close to the threshold of hearing on large ones.
  */
 class RoomModeExercise : Exercise {
 
@@ -54,14 +56,14 @@ class RoomModeExercise : Exercise {
     )
 
     private val rungs = listOf(
-        Rung(listOf(50.0, 125.0), 14.0, 24.0, "Two modes, an octave and a half apart"),
-        Rung(listOf(40.0, 80.0, 160.0), 14.0, 24.0, "Three modes, octave spacing"),
-        Rung(listOf(50.0, 80.0, 125.0, 200.0), 12.0, 28.0, "Four modes"),
-        Rung(listOf(40.0, 63.0, 100.0, 160.0), 12.0, 28.0, "Four, two-thirds of an octave"),
-        Rung(listOf(50.0, 63.0, 80.0, 100.0, 125.0), 10.0, 32.0, "Third-octave spacing"),
-        Rung(listOf(63.0, 80.0, 100.0, 125.0, 160.0), 9.0, 36.0, "Third-octave, quieter"),
-        Rung(listOf(50.0, 63.0, 80.0, 100.0, 125.0, 160.0), 7.0, 40.0, "Six modes, 7 dB"),
-        Rung(listOf(63.0, 71.0, 80.0, 90.0, 100.0, 112.0), 6.0, 44.0, "Sixth-octave, 6 dB"),
+        Rung(listOf(100.0, 250.0), 14.0, 24.0, "Two modes, an octave and a third apart"),
+        Rung(listOf(80.0, 160.0, 315.0), 14.0, 24.0, "Three modes, octave spacing"),
+        Rung(listOf(80.0, 125.0, 200.0, 315.0), 14.0, 24.0, "Four, two-thirds of an octave"),
+        Rung(listOf(80.0, 125.0, 200.0, 315.0), 11.0, 28.0, "Four, quieter"),
+        Rung(listOf(100.0, 125.0, 160.0, 200.0, 250.0), 11.0, 28.0, "Third-octave spacing"),
+        Rung(listOf(100.0, 125.0, 160.0, 200.0, 250.0), 9.0, 32.0, "Third-octave, quieter"),
+        Rung(listOf(100.0, 125.0, 160.0, 200.0, 250.0, 315.0), 8.0, 32.0, "Six modes, 8 dB"),
+        Rung(listOf(100.0, 112.0, 125.0, 140.0, 160.0, 180.0), 8.0, 32.0, "Sixth-octave, 8 dB"),
     )
 
     override val levels: List<LevelDefinition> = rungs.mapIndexed { index, rung ->
@@ -92,7 +94,7 @@ class RoomModeExercise : Exercise {
         compensateLevel: Boolean,
     ): StereoEffect {
         val rung = rungFor(level)
-        return RoomModeEffect(frequencyHz = value, gainDb = rung.gainDb, q = rung.q)
+        return compensated(compensateLevel) { RoomModeEffect(frequencyHz = value, gainDb = rung.gainDb, q = rung.q) }
     }
 }
 
@@ -103,6 +105,9 @@ class RoomModeExercise : Exercise {
  * the sum combs. The voice goes hollow and distant, intelligibility drops and
  * gain before feedback goes with it — but nothing sounds broken, so the cause
  * is easy to miss and easy to blame on the PA.
+ *
+ * It plays on voices: a finished mix never went through one microphone, and
+ * everybody knows what a voice should sound like.
  *
  * The answer is a count rather than an amount because that is the decision:
  * how many channels should be down. Guessing "some wash" changes nothing;
@@ -115,41 +120,51 @@ class StageWashExercise : Exercise {
     override val instructionKey: String = "instruction_stage_wash"
     override val referenceLabel: String = "One mic"
     override val processedLabel: String = "The stage"
-    override val taskTypes: Set<TaskType> = setOf(TaskType.IDENTIFY)
+    override val taskTypes: Set<TaskType> = setOf(TaskType.IDENTIFY, TaskType.DISCRIMINATE)
     override val scoringRule: ScoringRule = ScoringRule(nearMissCredit = 0.3)
     override val errorUnit: String = "mics"
 
-    /** Speech and close-mic sources are what this actually happens to. */
     override val materialPreference: MaterialPreference = MaterialPreference.BROADBAND
 
     /** Level rises with every added mic, so it must be taken back out. */
     override val levelCompensationAvailable: Boolean = true
 
-/**
- * The reference is a single microphone, so a "one mic" answer would be the
- * reference itself: nothing to hear and nothing to decide. Counts start at two.
- */
-    private val ladder = listOf(
-        listOf(2.0, 8.0),
-        listOf(2.0, 4.0, 8.0),
-        listOf(2.0, 3.0, 5.0, 8.0),
-        listOf(2.0, 3.0, 4.0, 6.0),
-        listOf(3.0, 4.0, 5.0, 6.0),
-        listOf(2.0, 3.0, 4.0, 5.0, 6.0),
-        listOf(3.0, 4.0, 5.0, 6.0, 7.0),
-        listOf(4.0, 5.0, 6.0, 7.0, 8.0),
+    /** How many mics, and how much further down than usual the extra ones are. */
+    private class Rung(val counts: List<Double>, val spillDb: Double, val description: String)
+
+    /**
+     * The reference is a single microphone, so a "one mic" answer would be the
+     * reference itself: nothing to hear and nothing to decide. Counts start at two.
+     *
+     * Counts that differ by one mic only do so audibly at the bottom: the
+     * eighth adds half a decibel. So harder means quieter spill, not closer
+     * counts, and at the end only whether there is any.
+     */
+    private val rungs = listOf(
+        Rung(listOf(2.0, 8.0), 0.0, "2 or 8 mics"),
+        Rung(listOf(2.0, 4.0, 8.0), 0.0, "Three counts, 2 to 8 mics"),
+        Rung(listOf(2.0, 3.0, 5.0, 8.0), 0.0, "Four counts, 2 to 8 mics"),
+        Rung(listOf(2.0, 3.0, 5.0, 8.0), -1.0, "Four counts, less spill"),
+        Rung(listOf(2.0, 3.0, 5.0, 8.0), -2.5, "Four counts, little spill"),
+        Rung(listOf(2.0, 3.0, 5.0, 8.0), -4.0, "Four counts, faint spill"),
+        Rung(listOf(2.0, 3.0), -3.0, "Which of two has a second mic"),
+        Rung(listOf(2.0, 3.0), -5.0, "Which of two, faint spill"),
     )
 
-    override val levels: List<LevelDefinition> = ladder.mapIndexed { index, values ->
+    override fun taskTypeFor(level: LevelDefinition): TaskType =
+        if (level.level >= 7) TaskType.DISCRIMINATE else TaskType.IDENTIFY
+
+    override val levels: List<LevelDefinition> = rungs.mapIndexed { index, rung ->
         LevelDefinition(
             level = index + 1,
-            optionValues = values,
+            optionValues = rung.counts,
             materialDifficulty = when {
                 index < 3 -> MaterialDifficulty.EASY
                 index < 6 -> MaterialDifficulty.MEDIUM
                 else -> MaterialDifficulty.HARD
             },
-            name = "${values.size} counts, ${values.min().toInt()} to ${values.max().toInt()} mics",
+            parameter = rung.spillDb,
+            name = rung.description,
         )
     }
 
@@ -165,12 +180,23 @@ class StageWashExercise : Exercise {
         level: LevelDefinition,
         compensateLevel: Boolean,
     ): StereoEffect {
-        // Seeded from the count so a given answer always sounds the same
-        // within a question, but different counts get different arrival
-        // patterns rather than one pattern simply getting louder.
-        return OpenMicsEffect(micCount = value.toInt(), seed = value.toInt() * 7919)
+        // One stage for every count: three mics are the two there were and one
+        // more, so a higher count is always more spill.
+        return compensated(compensateLevel) {
+            OpenMicsEffect(micCount = value.toInt(), seed = STAGE, spillDb = level.parameter ?: 0.0)
+        }
+    }
+
+    private companion object {
+        /** A stage on which every count asked about adds at least 3 dB of spill to the one before. */
+        const val STAGE = 180
     }
 }
+
+/** What [create] makes, brought back to the level it started from if asked. */
+private fun compensated(compensate: Boolean, create: () -> StereoEffect): StereoEffect =
+    if (!compensate) create()
+    else EffectChain(listOf(create(), GainEffect(LevelCompensation.measureGainDb(create(), REFERENCE_SAMPLE_RATE))))
 
 /**
  * Distortion: how hard the system is being driven.
@@ -198,20 +224,21 @@ class DistortionExercise : Exercise {
     override val levelCompensationAvailable: Boolean = false
 
     private val ladder = listOf(
-        listOf(1.0, 12.0),
-        listOf(1.0, 6.0, 12.0),
-        listOf(1.0, 4.0, 8.0, 12.0),
-        listOf(1.0, 3.0, 6.0, 9.0),
-        listOf(0.5, 2.0, 4.0, 8.0),
-        listOf(0.5, 1.5, 3.0, 6.0),
-        listOf(0.5, 1.0, 2.0, 4.0),
-        listOf(0.25, 0.75, 1.5, 3.0),
+        // Less than this into clipping, some tracks have no peak that shows it.
+        listOf(2.0, 12.0),
+        listOf(2.0, 6.0, 12.0),
+        listOf(2.0, 5.0, 8.0, 12.0),
+        listOf(2.0, 4.0, 7.0, 10.0),
+        listOf(2.0, 3.5, 5.5, 8.0),
+        listOf(2.0, 3.0, 4.5, 6.0),
+        listOf(2.0, 3.0, 4.0, 5.0),
+        listOf(1.5, 2.5, 3.5, 4.5),
     )
 
     /**
      * Below this rung the question becomes "is anything wrong at all".
      *
-     * A quarter of a decibel into clipping touches only the highest peaks.
+     * A decibel or two into clipping touches only the highest peaks.
      * Grading that is guesswork; detecting it is a real, answerable question.
      */
     private val discriminationFromLevel = 7

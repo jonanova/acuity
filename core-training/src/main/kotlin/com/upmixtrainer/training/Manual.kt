@@ -446,7 +446,8 @@ object Manual {
             ),
             "Mistaking bright programme content for noise. Noise is steady; music is not.",
             "The value is how far the noise sits below the programme, so a bigger number " +
-                "means a cleaner signal.",
+                "means a cleaner signal. Every step can be heard at an ordinary volume in a " +
+                "quiet room, so leave the volume where it is and look for the gaps.",
         ),
         CategoryGuide(
             "attr-hum",
@@ -459,7 +460,8 @@ object Manual {
             "Confusing a sustained bass note with hum. Hum never changes pitch and never " +
                 "stops.",
             "Learn what 50 Hz and its harmonics sound like on your own system and you will " +
-                "recognise it instantly in a venue.",
+                "recognise it instantly in a venue. On small speakers you hear only the " +
+                "harmonics, which is enough.",
         ),
         CategoryGuide(
             "live-feedback-notch",
@@ -477,7 +479,8 @@ object Manual {
         ),
         CategoryGuide(
             "live-room-modes",
-            "Hearing which low frequency a room is ringing at.",
+            "Hearing which low frequency a room is ringing at, from 80 Hz up, where small " +
+                "speakers still play.",
             listOf(
                 "One bass note far louder than the notes either side of it",
                 "That note hanging on after the rest of the bass has stopped",
@@ -504,10 +507,9 @@ object Manual {
             "Waiting for it to sound wrong. Stage wash never sounds broken, it just sounds " +
                 "worse, and the usual reaction is to reach for EQ on a channel that is not the " +
                 "problem.",
-            "This is the 3:1 rule by ear. Each extra mic is quieter than the last, so the step " +
-                "from two to three is far more audible than five to six: do not expect the " +
-                "difference to scale. On a real show, muting what is not in use buys back both " +
-                "clarity and gain before feedback.",
+            "This is the 3:1 rule by ear. The step from two mics to three is far more audible " +
+                "than from five to six, so do not expect the difference to scale. On a real show, " +
+                "muting what is not in use buys back both clarity and gain before feedback.",
         ),
         CategoryGuide(
             "dyn-distortion",
