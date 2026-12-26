@@ -277,9 +277,7 @@ gradle :core-dsp:test :core-training:test :core-media:test :desktop:test
 # The desktop app, for the system you build on.
 gradle :desktop:createDistributable
 
-# The Android app. Needs sdk.dir in local.properties or ANDROID_HOME set. For now
-# it also needs DataStoreTrainerStore.kt and CsvExporter.kt moved out of app/src:
-# the app does not use them, and they do not compile.
+# The Android app. Needs sdk.dir in local.properties or ANDROID_HOME set.
 gradle :app:testDebugUnitTest :app:assembleDebug "-Pandroid.overrideVersionCheck=true"
 ```
 
@@ -299,10 +297,9 @@ These are tracked as work, not as finished features:
 - Six categories are catalogued but not implemented, including all three that
   need binaural rendering.
 - The Android screens have no interaction tests. `app/src/test` tests a training
-  session without a device: marking, playback, saving. The one test left in
-  `app/src/androidTest` does not compile. The desktop tests use the session
-  screen with mouse and keys, but neither in a real window nor with a real sound
-  device.
+  session without a device: marking, playback, saving. The desktop tests use the
+  session screen with mouse and keys, but neither in a real window nor with a
+  real sound device.
 - Both apps are in English only. The Android project has translation files for six
   other languages, but the app does not read them.
 
