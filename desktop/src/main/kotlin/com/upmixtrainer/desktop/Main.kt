@@ -120,11 +120,10 @@ private fun pickFiles(owner: java.awt.Frame, startIn: File?): List<File> {
 }
 
 /**
- * The application mark: a spectrum with one band picked out.
+ * The application mark: two level meters, the right one a step louder.
  *
- * It says what the tool is for in one glance - frequency, and singling one out
- * of many - and it survives being scaled to 16 pixels, which a waveform or an
- * ear silhouette does not.
+ * It is the question the app asks: two versions, what is different? Drawn by
+ * `desktop/icon/make-icons.swift`, with fewer steps where the icon is small.
  */
 @Composable
 private fun trainerIcon(): androidx.compose.ui.graphics.painter.Painter? =

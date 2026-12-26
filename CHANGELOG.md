@@ -6,6 +6,11 @@ middle number (1.2.0 to 1.3.0), bug fixes alone raise the last one (1.2.0 to
 
 ## Unreleased
 
+### Changed
+
+- New app icon, the same on computer and phone: two level meters, the right one a
+  step louder.
+
 ### Fixed
 
 - Mix check: several answers could fit the same mix. With the vocals too loud,

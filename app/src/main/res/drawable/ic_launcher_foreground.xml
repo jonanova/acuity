@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  A spectrum with one band picked out: frequency, and singling one out of many.
-  Drawn inside the 72dp safe zone of the 108dp adaptive canvas so no part of
-  the mark is lost to whatever mask the launcher applies.
+  Two level meters, the right one a step louder: the question the app asks.
+  The same drawing as desktop/icon/make-icons.swift, inside the 66dp circle
+  that every launcher shape leaves visible.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
@@ -10,12 +10,7 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <path android:fillColor="#7E8C9A" android:pathData="M30,62 h5.5 a2.75,2.75 0 0 1 2.75,2.75 v8 a2.75,2.75 0 0 1 -2.75,2.75 h-5.5 a2.75,2.75 0 0 1 -2.75,-2.75 v-8 a2.75,2.75 0 0 1 2.75,-2.75 z" />
-    <path android:fillColor="#7E8C9A" android:pathData="M40.5,54 h5.5 a2.75,2.75 0 0 1 2.75,2.75 v16 a2.75,2.75 0 0 1 -2.75,2.75 h-5.5 a2.75,2.75 0 0 1 -2.75,-2.75 v-16 a2.75,2.75 0 0 1 2.75,-2.75 z" />
-    <path android:fillColor="#7E8C9A" android:pathData="M51,46 h5.5 a2.75,2.75 0 0 1 2.75,2.75 v24 a2.75,2.75 0 0 1 -2.75,2.75 h-5.5 a2.75,2.75 0 0 1 -2.75,-2.75 v-24 a2.75,2.75 0 0 1 2.75,-2.75 z" />
-
-    <!-- The picked band. -->
-    <path android:fillColor="#4FC3F7" android:pathData="M61.5,32 h5.5 a2.75,2.75 0 0 1 2.75,2.75 v38 a2.75,2.75 0 0 1 -2.75,2.75 h-5.5 a2.75,2.75 0 0 1 -2.75,-2.75 v-38 a2.75,2.75 0 0 1 2.75,-2.75 z" />
-
-    <path android:fillColor="#7E8C9A" android:pathData="M72,50 h5.5 a2.75,2.75 0 0 1 2.75,2.75 v20 a2.75,2.75 0 0 1 -2.75,2.75 h-5.5 a2.75,2.75 0 0 1 -2.75,-2.75 v-20 a2.75,2.75 0 0 1 2.75,-2.75 z" />
+    <path android:fillColor="#42342B" android:pathData="M33.5,45.25 h18 v4.5 h-18 z M33.5,38.75 h18 v4.5 h-18 z M33.5,32.25 h18 v4.5 h-18 z M56.5,38.75 h18 v4.5 h-18 z M56.5,32.25 h18 v4.5 h-18 z" />
+    <path android:fillColor="#FFB000" android:pathData="M33.5,71.25 h18 v4.5 h-18 z M33.5,64.75 h18 v4.5 h-18 z M33.5,58.25 h18 v4.5 h-18 z M33.5,51.75 h18 v4.5 h-18 z M56.5,71.25 h18 v4.5 h-18 z M56.5,64.75 h18 v4.5 h-18 z M56.5,58.25 h18 v4.5 h-18 z M56.5,51.75 h18 v4.5 h-18 z" />
+    <path android:fillColor="#FF5A1F" android:pathData="M56.5,45.25 h18 v4.5 h-18 z" />
 </vector>
