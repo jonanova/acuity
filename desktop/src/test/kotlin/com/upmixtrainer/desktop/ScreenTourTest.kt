@@ -12,6 +12,7 @@ import com.upmixtrainer.desktop.ui.PreferencePage
 import com.upmixtrainer.training.AppInfo
 import com.upmixtrainer.training.AppLogo
 import com.upmixtrainer.training.CategoryRegistry
+import com.upmixtrainer.training.MixSetup
 import com.upmixtrainer.training.TrainerSettings
 import com.upmixtrainer.training.TrainerStore
 import com.upmixtrainer.training.TrainingMode
@@ -137,13 +138,17 @@ class ScreenTourTest : ScreenTest() {
         if (twoVersions && state.curves.isNotEmpty()) problems += "$name: curves that are no answers"
     }
 
-    /** The answer is in sight, and a fader stands on its mark exactly if it is called right. */
+    /** The answer is in sight, and a fader is as far from its mark as the figure beside it says. */
     private fun checkAnswer(name: String) {
         val faders = state.faderNames.indices.filter { state.faderDeviationsDb != null }
         for (i in faders) {
-            val offMark = abs(state.faderPositions[i] - state.faderReferencePositions!![i])
-            val offDb = abs(state.faderDeviationsDb!![i])
-            if ((offMark < 0.5) != (offDb < 0.25)) problems += "$name: ${state.faderNames[i]} is $offDb dB out and $offMark off its mark"
+            val mark = state.faderReferencePositions!![i]
+            val offMark = MixSetup.decibelsOf(state.faderPositions[i]) - MixSetup.decibelsOf(mark)
+            val figure = state.faderDeviationsDb!![i]
+            // A mark at the end of the scale may belong beyond it.
+            if (mark > 0.0 && mark < 100.0 && abs(offMark - figure) > 0.01) {
+                problems += "$name: ${state.faderNames[i]} is $figure dB out and $offMark dB off its mark"
+            }
         }
         if (faders.isNotEmpty() || state.optionLabels.isEmpty()) return
         val shown = screen.textNodes().filter { "CORRECT ANSWER" in it.texts && it.boundsInRoot.height > it.fullBounds.height - 2 }
