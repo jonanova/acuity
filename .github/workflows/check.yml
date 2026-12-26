@@ -29,7 +29,11 @@ jobs:
             tasks: :app:testDebugUnitTest :app:assembleDebug
             result: app/build/outputs/apk/debug/*.apk
           - name: Mac app
-            system: macos-latest
+            # An Intel Mac, because GitHub has too few with an Apple chip: after 15
+            # minutes in the queue it gives up, and the check fails without having
+            # run (actions/runner-images#15291). Available until August 2027. An
+            # Apple chip runs the app that is built here through Rosetta.
+            system: macos-15-intel
             tasks: :desktop:test :desktop:packageDmg
             result: dist/macos/main/dmg/*.dmg
             screens: true
