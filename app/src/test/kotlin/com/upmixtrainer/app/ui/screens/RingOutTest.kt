@@ -20,8 +20,7 @@ class RingOutTest {
     fun `the frequency that stands out by ear is the right answer`() = TestSession.use {
         start(RING_OUT)
         model.switchTo(ComparisonPath.B)
-        val heard = heardWhenBuiltUp()
-        val loudest = ThirdOctave.centresIn(state.sweep!!.range).maxBy { levelAt(heard, it) }
+        val loudest = loudestIn(heardWhenBuiltUp())
         model.sweepTo(loudest)
         model.submit()
 
@@ -31,20 +30,20 @@ class RingOutTest {
     }
 
     @Test
-    fun `the notch is heard as it turns`() = TestSession.use {
-        // The top level hardly rings on, so nothing but the notch is measured.
-        start(RING_OUT, level = 8)
-        fun heardAt500(notchHz: Double): Double {
-            model.sweepTo(notchHz)
-            heardSecond()
-            return amplitude(heardSecond(), 500.0)
-        }
+    fun `the notch stops the ringing, and it comes back when the notch is turned away`() = TestSession.use {
+        start(RING_OUT)
+        model.switchTo(ComparisonPath.B)
+        val before = heardWhenBuiltUp()
+        val ringing = loudestIn(before)
 
-        val before = heardAt500(notchHz = 4000.0)
-        val onIt = heardAt500(notchHz = 500.0)
-        val after = heardAt500(notchHz = 4000.0)
+        model.sweepTo(ringing)
+        val onIt = heardWhenBuiltUp()
+        val range = state.sweep!!.range
+        model.sweepTo(if (ringing < 1000.0) range.endInclusive else range.start)
+        val after = heardWhenBuiltUp()
 
-        assertTrue("$before, $onIt, $after", onIt < before / 3 && onIt < after / 3)
+        val levels = listOf(before, onIt, after).map { levelAt(it, ringing) }
+        assertTrue("$ringing Hz: $levels", levels[1] < levels[0] / 10 && levels[1] < levels[2] / 10)
     }
 
     @Test
@@ -179,6 +178,9 @@ class RingOutTest {
         repeat(4) { heardSecond() }
         return heardSecond()
     }
+
+    private fun TestSession.loudestIn(heard: FloatArray): Double =
+        ThirdOctave.centresIn(state.sweep!!.range).maxBy { levelAt(heard, it) }
 
     /** How loud it is around one frequency. The howl wavers a little, as a real one does. */
     private fun levelAt(samples: FloatArray, hz: Double): Double =
