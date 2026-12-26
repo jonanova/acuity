@@ -6,6 +6,8 @@ middle number (1.2.0 to 1.3.0), bug fixes alone raise the last one (1.2.0 to
 
 ## Unreleased
 
+## 1.4.0 (2026-12-26)
+
 ### Added
 
 - Three more songs in Mix balance and Mix check: "Extraordinary", "An Evening To
