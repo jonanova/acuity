@@ -9,6 +9,8 @@ number. This holds for every feature and every bug fix.
   change. Leave the number alone, or two branches would take the same one.
 - **When branches are merged into `main`:** raise `AppInfo.VERSION` and turn
   "Unreleased" into that version with its date. Leave an empty "Unreleased" above.
+  Do it as the last commit of the pull request, since `main` takes nothing that
+  has not passed the check.
   - a new feature, or features and fixes: 1.2.0 to 1.3.0
   - bug fixes only: 1.2.0 to 1.2.1
 - `AppInfo.VERSION` is the only place for the number. The packages read it, and
@@ -43,5 +45,7 @@ you call a change done, or offer to merge, publish or install it:
    say what is missing and ask for that.
 
 `.github/workflows/check.yml` runs all tests and builds the Mac, Windows and
-Android app for every pull request. It covers what a program can check, so 3, 4
+Android app for every pull request. It also keeps the pictures of all screens, as
+"Screens of the Mac app" and "Screens of the Windows app": look at both, since
+letters are not equally wide there. It covers what a program can check, so 3, 4
 and 6 stay with you.
