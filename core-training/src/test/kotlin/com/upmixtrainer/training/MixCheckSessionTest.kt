@@ -1,5 +1,6 @@
 package com.upmixtrainer.training
 
+import com.upmixtrainer.dsp.MixPart
 import com.upmixtrainer.media.MaterialPool
 import com.upmixtrainer.media.MaterialReference
 import com.upmixtrainer.media.ProgramMaterial
@@ -34,6 +35,14 @@ class MixCheckSessionTest {
         controller.nextQuestion(refuse)
         assertNull(controller.differentTake(refuse))
         assertEquals(0, controller.takeChanges)
+    }
+
+    @Test fun `the hint describes the fault that was there, not its opposite`() {
+        fun hint(correct: MixFault, chosen: MixFault) = ListeningHints.forAnswer(MixCheckExercise(), correct.code, chosen.code)!!.listenFor
+        val loud = hint(MixFault(MixPart.VOCALS, true), MixFault(MixPart.DRUMS, true))
+        val quiet = hint(MixFault(MixPart.VOCALS, false), MixFault(MixPart.DRUMS, false))
+        assertTrue(loud, "in front of the band" in loud)
+        assertTrue(quiet, "swallows" in quiet)
     }
 
     @Test fun `hints tell a wrong part from a wrong distance`() {

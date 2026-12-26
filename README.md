@@ -239,10 +239,16 @@ rather than showing a misleading flat line.
 
 ## Design decisions worth knowing
 
-- **Level compensation is on by default** where a category supports it. A
+- **Level compensation is on by default** wherever loudness is not the question. A
   low-pass removes energy, so without compensation a listener can score well by
   noticing "the processed one is quieter" and never learn to hear the cutoff.
-  `LevelCompensation` measures the loudness change on pink noise and cancels it.
+  `LevelCompensation.matchingGainDb` measures the loudness change (BS.1770) on the
+  recording that is playing and cancels it. Measuring it on pink noise alone was
+  off by up to 10 dB on music.
+- **Tests judge what is heard, not what is set.** `AnswerIsTrueTest` reads the
+  words on the button and measures the sound from outside; comparing a setting
+  with itself passes even when left and right are swapped. A new exercise needs
+  an entry there, and the test fails until it has one.
 - **Effect swaps fade out, swap, then fade in.** Swapping instantly and fading
   in afterwards still steps at the swap instant. The duck is applied to the
   processed path only, because the reference path is not changing.

@@ -98,15 +98,16 @@ class HighpassIdExercise : FrequencyExercise() {
     override val scoringRule: ScoringRule = ScoringRule()
     override val levelCompensationAvailable: Boolean = true
 
+    /** From 100 Hz: small speakers play so little below it that nothing seems to be missing. */
     override val levels: List<LevelDefinition> = listOf(
         LevelDefinition(1, listOf(100.0, 400.0, 1600.0), MaterialDifficulty.EASY, 48.0, "3 cutoffs, 2 octaves apart"),
         LevelDefinition(2, listOf(100.0, 200.0, 400.0, 800.0, 1600.0), MaterialDifficulty.EASY, 48.0, "5 cutoffs, 1 octave apart"),
-        LevelDefinition(3, listOf(63.0, 125.0, 250.0, 500.0, 1000.0, 2000.0), MaterialDifficulty.EASY, 48.0, "6 cutoffs, 1 octave apart"),
-        LevelDefinition(4, ThirdOctave.centresIn(63.0..2000.0).filterIndexed { i, _ -> i % 2 == 0 }, MaterialDifficulty.MEDIUM, 48.0, "2/3-octave spacing"),
-        LevelDefinition(5, ThirdOctave.centresIn(63.0..4000.0).filterIndexed { i, _ -> i % 2 == 0 }, MaterialDifficulty.MEDIUM, 24.0, "Wider range, 24 dB/oct"),
-        LevelDefinition(6, ThirdOctave.centresIn(80.0..4000.0), MaterialDifficulty.MEDIUM, 24.0, "Every 1/3 octave"),
-        LevelDefinition(7, ThirdOctave.centresIn(80.0..5000.0), MaterialDifficulty.HARD, 24.0, "Full range, dense material"),
-        LevelDefinition(8, ThirdOctave.centresIn(80.0..5000.0), MaterialDifficulty.HARD, 12.0, "Gentlest 12 dB/oct slope")
+        LevelDefinition(3, listOf(100.0, 200.0, 400.0, 800.0, 1600.0, 3150.0), MaterialDifficulty.EASY, 48.0, "6 cutoffs, 1 octave apart"),
+        LevelDefinition(4, ThirdOctave.centresIn(100.0..2500.0).filterIndexed { i, _ -> i % 2 == 0 }, MaterialDifficulty.MEDIUM, 48.0, "2/3-octave spacing"),
+        LevelDefinition(5, ThirdOctave.centresIn(100.0..4000.0).filterIndexed { i, _ -> i % 2 == 0 }, MaterialDifficulty.MEDIUM, 24.0, "Wider range, 24 dB/oct"),
+        LevelDefinition(6, ThirdOctave.centresIn(100.0..4000.0), MaterialDifficulty.MEDIUM, 24.0, "Every 1/3 octave"),
+        LevelDefinition(7, ThirdOctave.centresIn(100.0..5000.0), MaterialDifficulty.HARD, 24.0, "Full range, dense material"),
+        LevelDefinition(8, ThirdOctave.centresIn(100.0..5000.0), MaterialDifficulty.HARD, 12.0, "Gentlest 12 dB/oct slope")
     )
 
     override fun createEffect(

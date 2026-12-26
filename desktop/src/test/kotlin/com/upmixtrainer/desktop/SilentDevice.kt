@@ -18,6 +18,7 @@ import javax.sound.sampled.Mixer
 import javax.sound.sampled.SourceDataLine
 import javax.sound.sampled.spi.MixerProvider
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -56,7 +57,8 @@ class SilentDevice : MixerProvider() {
 
         private fun refused() = LineUnavailableException("refused")
 
-        private val blockLevels = LinkedBlockingQueue<Double>(1_000)
+        /** Of each block: the level of the left and right channel and of what differs between them, and the highest peak. */
+        private val blocks = LinkedBlockingQueue<List<Double>>(1_000)
 
         fun use() {
             refusedRates.clear()
@@ -67,17 +69,21 @@ class SilentDevice : MixerProvider() {
             check(line.toString() == "SilentLine") { "refusing to open a real device: $line" }
         }
 
+        /** RMS level of what is playing now, over both channels. */
+        fun level(): Double = sound().let { (left, right) -> sqrt((left * left + right * right) / 2) }
+
         /**
-         * RMS level of what is playing now. The first blocks are skipped, because
-         * a change made just before is still fading in. The median of the rest
-         * ignores the few blocks in which the material fades over its loop point.
+         * What is playing now: left, right, difference, peak. The first [skip]
+         * blocks are left out, because a change made just before is still fading
+         * in. The median of the next [listen] ignores the few blocks in which the
+         * material fades over its loop point.
          */
-        fun level(): Double {
-            blockLevels.clear()
-            val levels = List(25) {
-                checkNotNull(blockLevels.poll(5, TimeUnit.SECONDS)) { "nothing is playing" }
-            }
-            return levels.drop(10).sorted()[7]
+        fun sound(skip: Int = 10, listen: Int = 15): List<Double> {
+            blocks.clear()
+            val heard = List(skip + listen) {
+                checkNotNull(blocks.poll(5, TimeUnit.SECONDS)) { "nothing is playing" }
+            }.drop(skip)
+            return List(4) { part -> heard.map { it[part] }.sorted()[listen / 2] }
         }
 
         private fun line(): SourceDataLine {
@@ -92,7 +98,7 @@ class SilentDevice : MixerProvider() {
                     }
 
                     "write" -> {
-                        blockLevels.offer(rms(arguments[0] as ByteArray, bits))
+                        blocks.offer(measure(arguments[0] as ByteArray, bits))
                         // A real line paces the render thread; this one only keeps it from spinning.
                         LockSupport.parkNanos(100_000)
                         arguments[2]
@@ -103,9 +109,21 @@ class SilentDevice : MixerProvider() {
             }
         }
 
-        private fun rms(block: ByteArray, bits: Int): Double {
-            val samples = List(block.size / (bits / 8)) { PcmEncoder.decodeSample(block, it, bits) }
-            return sqrt(samples.sumOf { it * it } / samples.size)
+        private fun measure(block: ByteArray, bits: Int): List<Double> {
+            val frames = block.size / (bits / 8) / 2
+            var left = 0.0
+            var right = 0.0
+            var difference = 0.0
+            var peak = 0.0
+            for (frame in 0 until frames) {
+                val l = PcmEncoder.decodeSample(block, frame * 2, bits).toDouble()
+                val r = PcmEncoder.decodeSample(block, frame * 2 + 1, bits).toDouble()
+                left += l * l
+                right += r * r
+                difference += (l - r) * (l - r)
+                peak = maxOf(peak, abs(l), abs(r))
+            }
+            return listOf(sqrt(left / frames), sqrt(right / frames), sqrt(difference / frames), peak)
         }
 
         private inline fun <reified T> fake(

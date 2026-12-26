@@ -42,6 +42,7 @@ import com.upmixtrainer.app.ui.components.ResponsePlot
 import com.upmixtrainer.app.ui.theme.AcuityColours
 import com.upmixtrainer.app.ui.theme.AcuityMetrics
 import com.upmixtrainer.dsp.ComparisonPath
+import java.util.Locale
 
 /**
  * The training screen.
@@ -424,7 +425,7 @@ private fun StatusStrip(
     ) {
         StatusItem("Skill level", level.toString())
         StatusItem("Trial", "$trial / $totalTrials")
-        StatusItem("Score", String.format("%.0f %%", scorePercent))
+        StatusItem("Score", String.format(Locale.ROOT, "%.0f %%", scorePercent))
     }
 }
 

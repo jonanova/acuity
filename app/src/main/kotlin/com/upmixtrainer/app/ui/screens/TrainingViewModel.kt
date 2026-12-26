@@ -31,6 +31,7 @@ import com.upmixtrainer.training.SessionPlan
 import com.upmixtrainer.training.TrainingStatistics
 import com.upmixtrainer.training.TrainingSessionController
 import com.upmixtrainer.training.distancePhrase
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -584,10 +585,10 @@ class TrainingViewModel(
                 ),
             ),
             feedback = if (result.answered.isCorrect) {
-                "Balanced. Every channel is within ${"%.1f".format(mix.toleranceDb)} dB of the " +
+                "Balanced. Every channel is within ${"%.1f".format(Locale.ROOT, mix.toleranceDb)} dB of the " +
                     "reference, measured against ${mix.anchorName}."
             } else {
-                "${faders.names[worst]} is furthest out, by ${"%+.1f".format(outBy[worst])} dB " +
+                "${faders.names[worst]} is furthest out, by ${"%+.1f".format(Locale.ROOT, outBy[worst])} dB " +
                     "against ${mix.anchorName}. Listen for it in the reference."
             },
         )

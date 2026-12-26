@@ -2,6 +2,7 @@ package com.upmixtrainer.training
 
 import com.upmixtrainer.dsp.MixPart
 import com.upmixtrainer.dsp.ThirdOctave
+import java.util.Locale
 import kotlin.math.abs
 
 /**
@@ -217,7 +218,7 @@ object ListeningHints {
                 "so a lively recording is easy to mistake for a driven one."
         }
         return ListeningHint(
-            listenFor = "It was ${"%.2f".format(correct)} dB into clipping. Listen to cymbals " +
+            listenFor = "It was ${"%.2f".format(Locale.ROOT, correct)} dB into clipping. Listen to cymbals " +
                 "and the leading edge of drum hits: clipping flattens the attack and replaces " +
                 "air with a fine grit.",
             why = "$direction The level is matched, so loudness is not the cue. Sustained " +
@@ -237,7 +238,7 @@ object ListeningHints {
                 "abstract."
         }
         return ListeningHint(
-            listenFor = "B was ${"%.2f".format(kotlin.math.abs(correct))} dB " +
+            listenFor = "B was ${"%.2f".format(Locale.ROOT, kotlin.math.abs(correct))} dB " +
                 (if (correct > 0) "louder" else "quieter") + " than A.",
             why = "$why Switch on a sustained passage rather than a transient one: a change of " +
                 "level is easiest to hear on something steady.",
@@ -424,7 +425,6 @@ object ListeningHints {
 
     private fun highpassHint(correct: Double, chosen: Double): ListeningHint {
         val listenFor = when {
-            correct <= 80.0 -> "Only the deepest rumble goes; weight is otherwise intact."
             correct <= 250.0 -> "Bass loses foundation; kick and bass guitar thin out."
             correct <= 800.0 -> "Body and warmth are gone, the sound gets small and boxy."
             else -> "It is becoming a telephone: almost all body removed."

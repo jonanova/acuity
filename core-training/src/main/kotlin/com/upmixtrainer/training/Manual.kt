@@ -310,8 +310,8 @@ object Manual {
                 "Whether the kick still has a thump or only a click",
                 "Whether the sound has become small and boxy, which means a high cutoff",
             ),
-            "Guessing too low. Small speakers and headphones roll off the bottom anyway, " +
-                "so a 40 Hz cut can be inaudible while an 80 Hz cut is obvious.",
+            "Guessing too low. Small speakers play little below 100 Hz, so less seems to be " +
+                "missing than really is.",
             "Use material with real low content. A solo instrument with no bass makes the " +
                 "lower half of this ladder unanswerable.",
         ),
@@ -616,10 +616,10 @@ object Manual {
                     "processed version \"${exercise.processedLabel}\".",
                 "${exercise.levels.size} levels, from \"${exercise.levels.first().name}\" " +
                     "up to \"${exercise.levels.last().name}\".",
-                if (exercise.levelCompensationAvailable) {
-                    "Loudness is compensated, so level is not a usable cue."
-                } else {
-                    "This processing does not change overall loudness."
+                when {
+                    exercise.asksAboutLoudness -> "Loudness is the question here, so it is not compensated."
+                    exercise.taskTypeFor(exercise.levels.first()) == TaskType.MATCH -> "You set a control here instead of choosing an answer."
+                    else -> "Both versions are equally loud on the recording that is playing, so level is not a usable cue."
                 },
             )
         }

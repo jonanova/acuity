@@ -1,5 +1,6 @@
 package com.upmixtrainer.training
 
+import java.util.Locale
 import kotlin.random.Random
 
 /**
@@ -291,4 +292,4 @@ data class AnswerResult(
 
 /** ", out by 1.5 dB", or nothing for answers that have no distance. */
 val AnswerResult.distancePhrase: String
-    get() = if (errorUnit.isBlank()) "" else ", out by " + String.format("%.1f", errorInUnit) + " $errorUnit"
+    get() = if (errorUnit.isBlank()) "" else ", out by " + String.format(Locale.ROOT, "%.1f", errorInUnit) + " $errorUnit"

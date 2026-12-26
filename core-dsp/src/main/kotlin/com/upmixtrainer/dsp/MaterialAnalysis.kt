@@ -122,7 +122,7 @@ class MaterialAnalysis(
      */
     fun bestStarts(
         preference: MaterialPreference,
-        topFraction: Double = DEFAULT_TOP_FRACTION,
+        topFraction: Double = if (preference == MaterialPreference.QUIET_MOMENTS) QUIET_TOP_FRACTION else DEFAULT_TOP_FRACTION,
     ): List<Int> {
         val scored = segments
             .map { it to it.scoreFor(preference) }
@@ -137,14 +137,19 @@ class MaterialAnalysis(
 
     companion object {
         /**
-         * Keep the best quarter of segments rather than only the single best.
+         * Keep the better half of segments rather than only the single best.
          *
          * Always starting at the most transient-rich moment would make every
          * question use the same passage, which is exactly the memorisation
          * problem the random offset exists to avoid. Choosing at random from a
-         * usable shortlist keeps variety and audibility at the same time.
+         * usable shortlist keeps variety and audibility at the same time. A
+         * quarter was two places in a recording of 20 seconds, so an exercise
+         * with two recordings played four passages over and over.
          */
-        const val DEFAULT_TOP_FRACTION = 0.25
+        const val DEFAULT_TOP_FRACTION = 0.5
+
+        /** Real pauses are rarer: beyond the best quarter, the programme hides a quiet noise. */
+        const val QUIET_TOP_FRACTION = 0.25
 
         private const val DEFAULT_SEGMENT_SECONDS = 4.0
         private const val LEVEL_WINDOW_MS = 20.0

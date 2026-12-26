@@ -17,6 +17,7 @@ import com.upmixtrainer.media.MaterialDifficulty
 import com.upmixtrainer.media.MaterialKind
 import com.upmixtrainer.media.MaterialMetadata
 import com.upmixtrainer.media.ProgramMaterial
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.random.Random
 
@@ -513,7 +514,7 @@ class MixBalanceExercise : Exercise {
     override fun taskTypeFor(level: LevelDefinition): TaskType = TaskType.MATCH
 
     override fun formatValue(value: Double): String =
-        "${if (value > 0) "+" else ""}${"%.1f".format(value)} dB"
+        "${if (value > 0) "+" else ""}${"%.1f".format(Locale.ROOT, value)} dB"
 
     override fun error(chosen: Double, correct: Double): Double = abs(chosen - correct)
 
@@ -556,7 +557,7 @@ class MixBalanceExercise : Exercise {
         val available = channelsFor(level)
         require(sampleRate == BandRecording.SAMPLE_RATE) { "the band is recorded at ${BandRecording.SAMPLE_RATE} Hz" }
         val names = available.map { it.name }
-        val passage = BandPassage.values().filter { it.channelNames.containsAll(names) }.random(random)
+        val passage = BandPassage.draw(random, BandPassage.values().filter { it.channelNames.containsAll(names) })
         val source = StemMixSource(BandRecording.load(passage, available), sampleRate)
 
         // A random level on the whole mix, so the correct fader positions are

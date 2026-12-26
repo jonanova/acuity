@@ -1,6 +1,7 @@
 package com.upmixtrainer.media
 
 import com.upmixtrainer.dsp.StemMixSource
+import kotlin.random.Random
 
 /** One channel of the band: its name on the fader, where it sits, and how loud it is in the band's own mix. */
 class BandChannel(val name: String, val file: String, val pan: Double, val levelDb: Double)
@@ -10,7 +11,18 @@ enum class BandPassage(val file: String, val channelNames: List<String>) {
     // The backing singers have only a word or two here.
     VERSE("verse", BandRecording.CHANNELS.map { it.name } - "Backing vocals"),
     CHORUS("chorus", BandRecording.CHANNELS.map { it.name }),
-    LAST_CHORUS("last-chorus", BandRecording.CHANNELS.map { it.name }),
+    LAST_CHORUS("last-chorus", BandRecording.CHANNELS.map { it.name });
+
+    companion object {
+        private var last: Pair<Random, BandPassage>? = null
+
+        /** Draws one of [among], but not the one [random] drew before: the same bars twice in a row tire the ear. */
+        @Synchronized
+        fun draw(random: Random, among: List<BandPassage> = values().toList()): BandPassage {
+            val before = last?.takeIf { it.first === random }?.second
+            return among.filter { it != before }.ifEmpty { among }.random(random).also { last = random to it }
+        }
+    }
 }
 
 /**

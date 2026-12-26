@@ -207,6 +207,9 @@ interface Exercise {
      */
     val levelCompensationAvailable: Boolean get() = false
 
+    /** Whether the listener is asked about loudness itself, so that it must not be matched. */
+    val asksAboutLoudness: Boolean get() = false
+
     /** Formats a raw parameter value for display, e.g. 1000.0 -> "1 kHz". */
     fun formatValue(value: Double): String
 

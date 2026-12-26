@@ -1,5 +1,8 @@
 package com.upmixtrainer.training
 
+import com.upmixtrainer.dsp.EffectChain
+import com.upmixtrainer.dsp.GainEffect
+import com.upmixtrainer.dsp.LevelCompensation
 import com.upmixtrainer.media.BuiltInSignalProvider
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
@@ -37,22 +40,28 @@ class OneVolumeTest {
         val found = work.parallelStream().map { case ->
             val material = materials.getValue(case.track)
             val dry = FloatArray(FRAMES * 2)
-            synchronized(material) {
+            val loop = synchronized(material) {
+                val whole = FloatArray(material.loop.loopFrames * 2)
+                material.loop.seek(0)
+                material.loop.read(whole, whole.size / 2)
                 material.loop.seek(case.start)
                 material.loop.read(dry, FRAMES)
+                whole
             }
-            inaudibleSteps(case.exercise, case.track, dry)
+            inaudibleSteps(case.exercise, case.track, dry, loop)
         }.collect(Collectors.toList()).flatten()
 
         assertTrue("Not audible at one volume:\n" + found.joinToString("\n"), found.isEmpty())
     }
 
-    private fun inaudibleSteps(exercise: Exercise, track: String, dry: FloatArray): List<String> {
+    private fun inaudibleSteps(exercise: Exercise, track: String, dry: FloatArray, loop: FloatArray): List<String> {
         val reference = Hearing.analyse(dry)
         val rendered = HashMap<Pair<Double, Double?>, Hearing.Sound>()
         fun sound(value: Double, level: LevelDefinition) = rendered.getOrPut(value to level.parameter) {
             val wet = dry.copyOf()
-            val effect = exercise.createEffect(value, level, exercise.levelCompensationAvailable)
+            fun plain() = exercise.createEffect(value, level, exercise.levelCompensationAvailable)
+            // As the session plays it: as loud as the untouched recording.
+            val effect = EffectChain(listOf(plain(), GainEffect(LevelCompensation.matchingGainDb(plain(), loop, REFERENCE_SAMPLE_RATE))))
             effect.prepare(REFERENCE_SAMPLE_RATE)
             effect.process(wet, FRAMES)
             Hearing.analyse(wet)

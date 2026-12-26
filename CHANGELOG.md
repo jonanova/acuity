@@ -13,6 +13,14 @@ middle number (1.2.0 to 1.3.0), bug fixes alone raise the last one (1.2.0 to
   to a question go the same way, too loud or too quiet, and only one fits.
 - No exercise with four or more answers asks for the same one three times in a
   row any more.
+- In ten exercises one version was louder than the other, by up to 10 dB, so you
+  could answer without hearing what the question was about. Both versions are now
+  equally loud on the recording that is playing, also with your own songs.
+- Mix balance and Mix check never play the same passage twice in a row, and most
+  other exercises start in twice as many places of each recording.
+- High-pass filter starts at 100 Hz instead of 63 Hz. On small speakers nobody
+  could hear the lower steps.
+- Numbers look the same everywhere: some buttons said "3,0 dB", others "0.5 dB".
 
 ## 1.3.0 (2026-12-26)
 

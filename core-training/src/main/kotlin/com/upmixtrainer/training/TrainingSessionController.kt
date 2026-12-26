@@ -1,5 +1,8 @@
 package com.upmixtrainer.training
 
+import com.upmixtrainer.dsp.EffectChain
+import com.upmixtrainer.dsp.GainEffect
+import com.upmixtrainer.dsp.LevelCompensation
 import com.upmixtrainer.dsp.MaterialPreference
 import com.upmixtrainer.dsp.StereoEffect
 import com.upmixtrainer.media.MaterialPool
@@ -142,7 +145,7 @@ class TrainingSessionController(
 
         val categoryId = plan.categoryAt(issuedCount)
         val engine = engineFor(categoryId)
-        val question = engine.nextQuestion() ?: return null
+        var question = engine.nextQuestion() ?: return null
         issuedCount += 1
 
         val categoryChanged = categoryId != lastCategoryId
@@ -191,6 +194,8 @@ class TrainingSessionController(
             // hard. Choosing at random from a shortlist of suitable passages keeps
             // both properties (FR-14).
             seekForExercise(material, exercise)
+            excerpt = excerptOf(material)
+            question = question.copy(effect = matched(question.effect, exercise, question))
             Triple(material, reference, null)
         }
         val material = prepared.first
@@ -221,6 +226,28 @@ class TrainingSessionController(
         val result = engineFor(categoryId).answer(chosenIndex, responseTimeMs)
         answeredCount += 1
         return result
+    }
+
+    /** What the listener will hear: the loop from its start, read before the player takes it over. */
+    private var excerpt: FloatArray? = null
+
+    private fun excerptOf(material: ProgramMaterial): FloatArray {
+        val start = material.loop.position
+        val frames = minOf(material.loop.loopFrames, EXCERPT_SECONDS * REFERENCE_SAMPLE_RATE)
+        val samples = FloatArray(frames * 2)
+        material.loop.read(samples, frames)
+        material.loop.seek(start)
+        return samples
+    }
+
+    /**
+     * [effect] as loud as the recording it is compared with, so that a question
+     * cannot be answered by which version is louder.
+     */
+    private fun matched(effect: StereoEffect, exercise: Exercise, question: Question): StereoEffect {
+        val heard = excerpt
+        if (!config.compensateLevel || exercise.asksAboutLoudness || question.isMatch || heard == null) return effect
+        return EffectChain(listOf(effect, GainEffect(LevelCompensation.matchingGainDb(effect, heard, REFERENCE_SAMPLE_RATE))))
     }
 
     private fun nextTrack(exercise: Exercise): MaterialReference =
@@ -285,6 +312,7 @@ class TrainingSessionController(
             val loaded = generated ?: cache.getOrLoad(reference!!) { load(it) }
             if (reference != null) loadedReference = reference
             seekForExercise(loaded, exercise)
+            excerpt = excerptOf(loaded)
             loaded
         }
         takeChanges += 1
@@ -330,10 +358,12 @@ class TrainingSessionController(
     ): StereoEffect {
         val compensateLevel = config.compensateLevel && exercise.levelCompensationAvailable
         // Built anew, although the question has one: the audio thread is using that.
-        if (question.isDiscrimination) {
-            return exercise.createEffect(exercise.intervalValue(level), level, compensateLevel)
+        val effect = if (question.isDiscrimination) {
+            exercise.createEffect(exercise.intervalValue(level), level, compensateLevel)
+        } else {
+            exercise.createAuditionEffect(value, question.correctValue ?: value, level, compensateLevel)
         }
-        return exercise.createAuditionEffect(value, question.correctValue ?: value, level, compensateLevel)
+        return matched(effect, exercise, question)
     }
 
     /** One summary per category that was actually trained. */
@@ -354,10 +384,8 @@ class TrainingSessionController(
                 endLevel = 1,
                 highestLevel = 1,
             )
+
+    private companion object {
+        const val EXCERPT_SECONDS = 30
+    }
 }
-
-
-
-
-
-

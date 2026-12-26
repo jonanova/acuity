@@ -52,6 +52,7 @@ import com.upmixtrainer.training.SessionSummary
 import com.upmixtrainer.training.TrainingSessionController
 import com.upmixtrainer.training.TrainingStatistics
 import com.upmixtrainer.training.distancePhrase
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -1169,7 +1170,7 @@ class DesktopTrainerModel(
 
     /** Signed dB, because direction is the point when reading a fader error. */
     private fun formatOffset(valueDb: Double): String =
-        "${if (valueDb > 0) "+" else ""}${"%.1f".format(valueDb)} dB"
+        "${if (valueDb > 0) "+" else ""}${"%.1f".format(Locale.ROOT, valueDb)} dB"
 
     fun switchTo(path: ComparisonPath) {
         // A hidden reference stays hidden until the answer is in, whether it
@@ -1380,7 +1381,7 @@ class DesktopTrainerModel(
                 verdict = if (wasCorrect) Verdict.CORRECT else Verdict.WRONG,
                 feedback = if (wasCorrect) {
                     "Balanced. Every channel is within " +
-                        "${"%.1f".format(setup.toleranceDb)} dB of the reference, measured " +
+                        "${"%.1f".format(Locale.ROOT, setup.toleranceDb)} dB of the reference, measured " +
                         "against ${setup.anchorName}. Switch to Reference to hear how close."
                 } else {
                     "$worstName is your furthest out at ${formatOffset(worstDeviation)} against " +
@@ -1446,7 +1447,7 @@ class DesktopTrainerModel(
                 } else {
                     "It was ringing at ${exercise.formatValue(target ?: 0.0)}. You notched " +
                         "${exercise.formatValue(it.matchValueHz)}, out by " +
-                        String.format("%.1f", result.errorInUnit) + " ${result.errorUnit}."
+                        String.format(Locale.ROOT, "%.1f", result.errorInUnit) + " ${result.errorUnit}."
                 },
                 hint = hint,
                 levelChangeMessage = result.levelChange?.let { change ->
@@ -1846,7 +1847,7 @@ class DesktopTrainerModel(
         persistSettings { it.copy(profile = updated) }
 
         val note = if (updated.hasNotableAsymmetry) {
-            " Your ears differ by about ${"%.1f".format(updated.highEndAsymmetryOctaves)} " +
+            " Your ears differ by about ${"%.1f".format(Locale.ROOT, updated.highEndAsymmetryOctaves)} " +
                 "octaves at the top, which will make the spatial categories harder for " +
                 "reasons that are nothing to do with skill."
         } else {

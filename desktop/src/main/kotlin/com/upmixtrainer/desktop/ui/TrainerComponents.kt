@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.upmixtrainer.dsp.ComparisonPath
+import java.util.Locale
 
 /** Shared accent colours, kept in one place so verdicts read consistently. */
 object TrainerColours {
@@ -738,7 +739,7 @@ fun FaderBank(
                             withinTolerance -> "ok"
                             else -> {
                                 val d = deviation ?: 0.0
-                                "${if (d > 0) "+" else ""}${"%.1f".format(d)}"
+                                "${if (d > 0) "+" else ""}${"%.1f".format(Locale.ROOT, d)}"
                             }
                         },
                         fontSize = 10.sp,

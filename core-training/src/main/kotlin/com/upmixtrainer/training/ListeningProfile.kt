@@ -1,6 +1,7 @@
 package com.upmixtrainer.training
 
 import com.upmixtrainer.dsp.ThirdOctave
+import java.util.Locale
 import kotlinx.serialization.Serializable
 import kotlin.math.abs
 import kotlin.math.ln
@@ -198,7 +199,7 @@ object ProfileFilter {
  * axis formatter throws it away.
  */
 private fun formatHz(value: Double): String = when {
-    value >= 10_000 -> "${"%.1f".format(value / 1000.0).trimEnd('0').trimEnd('.')} kHz"
-    value >= 1_000 -> "${"%.1f".format(value / 1000.0).trimEnd('0').trimEnd('.')} kHz"
+    value >= 10_000 -> "${"%.1f".format(Locale.ROOT, value / 1000.0).trimEnd('0').trimEnd('.')} kHz"
+    value >= 1_000 -> "${"%.1f".format(Locale.ROOT, value / 1000.0).trimEnd('0').trimEnd('.')} kHz"
     else -> "${value.toInt()} Hz"
 }

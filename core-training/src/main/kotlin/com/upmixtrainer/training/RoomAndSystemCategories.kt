@@ -10,6 +10,7 @@ import com.upmixtrainer.dsp.RoomModeEffect
 import com.upmixtrainer.dsp.StereoEffect
 import com.upmixtrainer.dsp.ThirdOctave
 import com.upmixtrainer.media.MaterialDifficulty
+import java.util.Locale
 import kotlin.math.abs
 
 /**
@@ -260,7 +261,7 @@ class DistortionExercise : Exercise {
         if (level.level >= discriminationFromLevel) TaskType.DISCRIMINATE else TaskType.IDENTIFY
 
     override fun formatValue(value: Double): String =
-        "${if (value < 1.0) "%.2f".format(value) else "%.1f".format(value)} dB in"
+        "${if (value < 1.0) "%.2f".format(Locale.ROOT, value) else "%.1f".format(Locale.ROOT, value)} dB in"
 
     override fun error(chosen: Double, correct: Double): Double = abs(chosen - correct)
 
@@ -291,6 +292,7 @@ class LevelMatchExercise : Exercise {
 
     override val id: String = "dyn-level-match"
     override val titleKey: String = "category_level_match_title"
+    override val asksAboutLoudness: Boolean = true
     override val instructionKey: String = "instruction_level_match"
     override val referenceLabel: String = "A"
     override val processedLabel: String = "B"
@@ -344,7 +346,7 @@ class LevelMatchExercise : Exercise {
     override fun formatValue(value: Double): String {
         val sign = if (value > 0) "+" else "\u2212"
         val magnitude = abs(value)
-        val text = if (magnitude < 1.0) "%.2f".format(magnitude) else "%.1f".format(magnitude)
+        val text = if (magnitude < 1.0) "%.2f".format(Locale.ROOT, magnitude) else "%.1f".format(Locale.ROOT, magnitude)
         return "$sign$text dB"
     }
 

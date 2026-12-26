@@ -1,5 +1,6 @@
 package com.upmixtrainer.dsp
 
+import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.roundToInt
 
@@ -52,6 +53,28 @@ object LevelCompensation {
         val processedRms = Loudness.rmsDbfs(processed, offset)
         return referenceRms - processedRms
     }
+
+    /**
+     * Returns the gain in dB that makes [excerpt] as loud through [effect] as
+     * without it, to the ear (BS.1770) and on this very recording.
+     *
+     * Noise has as much treble and side signal as anything gets, so a gain
+     * found on noise is off by up to 10 dB on music, and the listener could
+     * answer by loudness.
+     *
+     * The effect is consumed: it has to be prepared again before it plays.
+     */
+    fun matchingGainDb(effect: StereoEffect, excerpt: FloatArray, sampleRate: Int): Double {
+        val processed = excerpt.copyOf()
+        effect.prepare(sampleRate)
+        effect.reset()
+        effect.process(processed, processed.size / 2)
+        val gainDb = ProgrammeLoudness.lkfs(excerpt, sampleRate) - ProgrammeLoudness.lkfs(processed, sampleRate)
+        return if (abs(gainDb) <= MAX_MATCHING_DB) gainDb else 0.0
+    }
+
+    /** More than any exercise needs: beyond it, one of the two is silent or broken. */
+    private const val MAX_MATCHING_DB = 24.0
 }
 
 /** ISO 1/3-octave centre frequencies and conversions used across categories. */

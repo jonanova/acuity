@@ -314,10 +314,11 @@ class RenderCore(
         return value.toFloat()
     }
 
-    private companion object {
-        const val CEILING = 0.891_25 // -1 dBFS
-        const val TRIM_SMOOTHING_SECONDS = 0.02
-        const val PAUSE_FADE_SECONDS = 0.015
+    companion object {
+        /** Where the safety limiter cuts in: -1 dBFS. */
+        const val CEILING = 0.891_25
+        private const val TRIM_SMOOTHING_SECONDS = 0.02
+        private const val PAUSE_FADE_SECONDS = 0.015
     }
 }
 

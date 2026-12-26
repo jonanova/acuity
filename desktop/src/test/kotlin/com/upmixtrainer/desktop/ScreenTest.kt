@@ -37,8 +37,9 @@ abstract class ScreenTest {
         width: Int = 1240,
         height: Int = 900,
         tracks: List<File> = emptyList(),
+        compensateLevel: Boolean = true,
     ) {
-        open(id, level, width, height, tracks)
+        open(id, level, width, height, tracks, compensateLevel)
         screen.act { screen.model.startSession() }
     }
 
@@ -48,6 +49,7 @@ abstract class ScreenTest {
         width: Int = 1240,
         height: Int = 900,
         tracks: List<File> = emptyList(),
+        compensateLevel: Boolean = true,
     ) {
         closeScreen()
         val store = TrainerStore(folder.newFolder())
@@ -57,6 +59,7 @@ abstract class ScreenTest {
                 rotationMode = "FOCUS",
                 categoryId = id,
                 questionCount = 50,
+                compensateLevel = compensateLevel,
             ),
         )
         store.saveStatistics(TrainingStatistics().recordLevel(id, level))

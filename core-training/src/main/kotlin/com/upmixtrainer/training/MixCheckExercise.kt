@@ -130,7 +130,7 @@ class MixCheckExercise : Exercise {
 
     override fun renderComparison(question: Question, level: LevelDefinition, sampleRate: Int, random: Random): RenderedComparison? {
         require(sampleRate == BandRecording.SAMPLE_RATE) { "the band is recorded at ${BandRecording.SAMPLE_RATE} Hz" }
-        val mix = PartMix.create(BandRecording.load(BandPassage.values().random(random)), sampleRate)
+        val mix = PartMix.create(BandRecording.load(BandPassage.draw(random)), sampleRate)
         val reference = ProgramMaterial(BAND_MATERIAL, loopOf(mix.render(), sampleRate))
         return RenderedComparison(reference, hidesReference(level)) { code ->
             val fault = MixFault.of(code)
