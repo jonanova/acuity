@@ -6,6 +6,8 @@ middle number (1.2.0 to 1.3.0), bug fixes alone raise the last one (1.2.0 to
 
 ## Unreleased
 
+## 1.5.0 (2026-12-26)
+
 ### Added
 
 - After the last trial you see how the session went, also in practice: "Your last
