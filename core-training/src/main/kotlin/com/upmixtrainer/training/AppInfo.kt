@@ -1,5 +1,8 @@
 package com.upmixtrainer.training
 
+import com.upmixtrainer.media.BandSong
+import com.upmixtrainer.media.RECORDINGS
+
 /**
  * Identity, version and the notices the application has to carry.
  *
@@ -88,10 +91,24 @@ object AppInfo {
             "and cannot separate the two, so it is not a hearing test and is no substitute " +
             "for an audiological examination. If you suspect hearing loss, see an audiologist."
 
+    /** What the built-in tracks are, for every text that lists them. */
+    const val BUILT_IN_SET =
+        "speech, voice and guitar, a funk groove, two bands, an electronic track and a dense mix"
+
+    /** Under "Music" in the preferences. */
+    const val MUSIC_HINT =
+        "The tracks training plays. Use material you know well \u2014 the skill transfers through real mixes, not through test tones."
+
+    /** Under "Compensate loudness" in the preferences. */
+    const val LOUDNESS_HINT = "Train on timbre and space, not on which version is louder."
+
+    /** The licence of a track the listener has added. */
+    const val OWN_FILE_LICENCE = "User-supplied file; rights are the user's responsibility"
+
     /** Material and licensing position. */
-    const val MATERIAL_NOTICE =
-        "The built-in set is seven short excerpts of real recordings, and one band recorded on " +
-            "separate channels, all under licences that allow redistribution. They are credited in the manual, under About and disclaimer. A " +
+    val MATERIAL_NOTICE =
+        "The built-in set is ${RECORDINGS.size} short excerpts of real recordings, and ${BandSong.values().size} songs " +
+            "recorded on separate channels, all under licences that allow redistribution. They are credited in the manual, under About and disclaimer. A " +
             "track being free to download does not make it free to redistribute, which is why " +
             "no others are bundled. Any audio you load stays on your own machine and is never " +
             "transmitted anywhere."

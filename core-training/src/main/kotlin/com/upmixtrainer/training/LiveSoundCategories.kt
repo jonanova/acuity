@@ -68,7 +68,7 @@ class FeedbackNotchExercise : Exercise {
     override val processedLabel: String = "Live system"
     override val taskTypes: Set<TaskType> = setOf(TaskType.MATCH)
     override val scoringRule: ScoringRule = ScoringRule()
-    override val errorUnit: String = "1/3 oct"
+    override val errorUnit: String = THIRD_OCTAVES
     override val optionsAreFrequencies: Boolean = true
 
     /**
@@ -309,11 +309,15 @@ class MixSetup(
         source.setOffsetDb(index, decibelsOf(position) - source.balancedLevelDb(index))
     }
 
-    /** Where each fader belongs, for the comparison after committing. */
-    fun referencePositions(): List<Double> =
-        startingOffsetsDb.indices.map {
-            positionOf(source.balancedLevelDb(it) + globalTrimDb)
-        }
+    /**
+     * Where each fader belongs, for the comparison after committing.
+     *
+     * [loudnessDb] is how much louder than the reference the listener has set
+     * the whole mix, which is not judged. Without it a fader could stand on its
+     * mark and still be called wrong.
+     */
+    fun referencePositions(loudnessDb: Double = globalTrimDb): List<Double> =
+        startingOffsetsDb.indices.map { positionOf(source.balancedLevelDb(it) + loudnessDb) }
 
     /**
      * Fader positions with the overall level removed.

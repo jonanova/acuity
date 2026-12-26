@@ -44,6 +44,15 @@ internal fun handleShortcut(event: KeyEvent, model: DesktopTrainerModel): Boolea
     return true
 }
 
+/** What the keys above do at this moment, for the line under the question. */
+internal val DesktopUiState.keyHints: String
+    get() = listOfNotNull(
+        "Space switch version".takeIf { comparisonAvailable || isDiscrimination },
+        "P play/pause",
+        "1-${minOf(optionLabels.size, DIGIT_KEYS.size)} pick an answer".takeIf { !isMatch && !revealAnswer && optionLabels.isNotEmpty() },
+        if (canContinue) "Enter next trial" else "Enter confirm",
+    ).joinToString("  -  ")
+
 /** Whether the session is in front, not another page, Preferences or the calibration. */
 private val DesktopUiState.showsQuestion: Boolean
     get() = inSession && destination == Destination.TRAIN && !showPreferences && calibration == null

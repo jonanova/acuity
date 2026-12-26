@@ -283,6 +283,17 @@ class SessionEngine(
     )
 }
 
+/** "Room modes: 9 of 20 correct, level 1 to 2", for the end of a session. */
+val SessionSummary.resultLine: String
+    get() {
+        val levels = if (startLevel == endLevel) "level $endLevel" else "level $startLevel to $endLevel"
+        return "${CategoryRegistry.entry(exerciseId).workingTitle}: $correctCount of $questionCount correct, $levels"
+    }
+
+/** "Your last session: 14 of 20 correct", over all categories of the session. */
+val List<SessionSummary>.resultTitle: String
+    get() = "Your last session: ${sumOf { it.correctCount }} of ${sumOf { it.questionCount }} correct"
+
 data class AnswerResult(
     val answered: AnsweredQuestion,
     val levelChange: LevelChange?,
@@ -290,6 +301,26 @@ data class AnswerResult(
     val errorUnit: String,
 )
 
-/** ", out by 1.5 dB", or nothing for answers that have no distance. */
+/**
+ * ", out by 1.5 dB", where that says more than the two answers do.
+ *
+ * It does for frequencies and levels. "First" and "Second" are no distance
+ * apart, nor are left and right, and with 2:1 and 8:1 anyone sees it.
+ */
 val AnswerResult.distancePhrase: String
-    get() = if (errorUnit.isBlank()) "" else ", out by " + String.format(Locale.ROOT, "%.1f", errorInUnit) + " $errorUnit"
+    get() {
+        val answers = listOf(answered.question.correctOption, answered.chosenOption)
+        val comparable = answered.question.isMatch ||
+            answers.all { it.label.any(Char::isDigit) } && answers.map { it.value > 0 }.distinct().size == 1
+        val amount = if (errorUnit == THIRD_OCTAVES) errorInUnit / 3 else errorInUnit
+        val text = String.format(Locale.ROOT, "%.1f", amount).removeSuffix(".0")
+        return when {
+            !comparable || text == "0" -> ""
+            errorUnit == THIRD_OCTAVES -> ", out by ${octavesInWords(amount)}"
+            errorUnit == "dB" -> ", out by $text dB"
+            else -> ""
+        }
+    }
+
+/** The unit of errors between frequencies: people say it in octaves. */
+internal const val THIRD_OCTAVES = "1/3 oct"

@@ -6,6 +6,39 @@ middle number (1.2.0 to 1.3.0), bug fixes alone raise the last one (1.2.0 to
 
 ## Unreleased
 
+### Added
+
+- After the last trial you see how the session went, also in practice: "Your last
+  session: 14 of 20 correct", and the level you reached.
+
+### Fixed
+
+- The new logo is now inside the app as well. The top bar and the page "About"
+  still showed the old blue bars.
+- Mac and Windows: at the hardest levels the question did not fit its answers. It
+  asked "How much has been added?" when the answers were "First" and "Second".
+- Mac and Windows: small letters sat too low in buttons and labels, and some were
+  cut off at the bottom.
+- Low-pass and high-pass filter: every curve has its number at its cutoff. Before,
+  the numbers of all high-pass curves lay on top of each other in a corner. A click
+  on a number now chooses its curve.
+- Mac and Windows: with more than nine answers, the list moves to the correct one
+  after you have answered. Before, it could be out of sight.
+- Mix balance: a fader could stand on its mark and still be shown as wrong. Marks
+  and figures now say the same.
+- A wrong answer says how far off you were only where that helps, and in words
+  people use: "out by 2 octaves", not "out by 200000.0 us".
+- Mac and Windows: the line at the bottom names only the keys that do something at
+  that moment.
+- Mac and Windows: in a long session the dots of your answers no longer squeeze
+  "correct" and "wrong" into two lines.
+- Mac and Windows: while the sound is paused, the app says "Paused on A" instead of
+  "Now hearing A".
+- Distortion and clipping: the two hardest levels promised "4 amounts" but ask which
+  of two versions is distorted. Their names say so now.
+- "About" counts all the recordings and songs in the app. It still spoke of one
+  band.
+
 ## 1.4.0 (2026-12-26)
 
 ### Added

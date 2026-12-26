@@ -10,7 +10,6 @@ import com.upmixtrainer.dsp.RoomModeEffect
 import com.upmixtrainer.dsp.StereoEffect
 import com.upmixtrainer.dsp.ThirdOctave
 import com.upmixtrainer.media.MaterialDifficulty
-import java.util.Locale
 import kotlin.math.abs
 
 /**
@@ -35,7 +34,7 @@ class RoomModeExercise : Exercise {
     override val processedLabel: String = "In the room"
     override val taskTypes: Set<TaskType> = setOf(TaskType.IDENTIFY)
     override val scoringRule: ScoringRule = ScoringRule(nearMissCredit = 0.25)
-    override val errorUnit: String = "steps"
+    override val errorUnit: String = THIRD_OCTAVES
     override val optionsAreFrequencies: Boolean = true
     override val levelCompensationAvailable: Boolean = true
 
@@ -253,7 +252,8 @@ class DistortionExercise : Exercise {
                 index < 6 -> MaterialDifficulty.MEDIUM
                 else -> MaterialDifficulty.HARD
             },
-            name = "${values.size} amounts, down to ${values.min()} dB in",
+            name = if (index + 1 >= discriminationFromLevel) "Which of two has it, ${decibels(values.min())} in"
+            else "${values.size} amounts, down to ${decibels(values.min())} in",
         )
     }
 
@@ -261,7 +261,7 @@ class DistortionExercise : Exercise {
         if (level.level >= discriminationFromLevel) TaskType.DISCRIMINATE else TaskType.IDENTIFY
 
     override fun formatValue(value: Double): String =
-        "${if (value < 1.0) "%.2f".format(Locale.ROOT, value) else "%.1f".format(Locale.ROOT, value)} dB in"
+        "${decibels(value)} in"
 
     override fun error(chosen: Double, correct: Double): Double = abs(chosen - correct)
 
@@ -294,8 +294,8 @@ class LevelMatchExercise : Exercise {
     override val titleKey: String = "category_level_match_title"
     override val asksAboutLoudness: Boolean = true
     override val instructionKey: String = "instruction_level_match"
-    override val referenceLabel: String = "A"
-    override val processedLabel: String = "B"
+    override val referenceLabel: String = "Reference"
+    override val processedLabel: String = "Changed"
     override val taskTypes: Set<TaskType> = setOf(TaskType.IDENTIFY, TaskType.DISCRIMINATE)
     override val scoringRule: ScoringRule = ScoringRule(nearMissCredit = 0.25)
     override val errorUnit: String = "dB"
@@ -336,7 +336,7 @@ class LevelMatchExercise : Exercise {
                 index < 6 -> MaterialDifficulty.MEDIUM
                 else -> MaterialDifficulty.HARD
             },
-            name = "down to ${values.minOf { abs(it) }} dB",
+            name = "Down to ${decibels(values.minOf(::abs))}",
         )
     }
 
@@ -345,9 +345,7 @@ class LevelMatchExercise : Exercise {
 
     override fun formatValue(value: Double): String {
         val sign = if (value > 0) "+" else "\u2212"
-        val magnitude = abs(value)
-        val text = if (magnitude < 1.0) "%.2f".format(Locale.ROOT, magnitude) else "%.1f".format(Locale.ROOT, magnitude)
-        return "$sign$text dB"
+        return "$sign${decibels(abs(value))}"
     }
 
     override fun error(chosen: Double, correct: Double): Double = abs(chosen - correct)

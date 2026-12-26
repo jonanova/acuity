@@ -10,6 +10,8 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.em
 
 /**
  * Dark by default (FR-33).
@@ -36,6 +38,21 @@ private val LightColours = lightColorScheme(
     surface = Color(0xFFFFFFFF),
 )
 
+/**
+ * The lines are as high as their own letters need.
+ *
+ * Most texts set only a size of their own. The line height they inherit was a
+ * fixed one, for 16 sp: small letters sat at the bottom of it, too low in every
+ * button and cut off where the space was tight. More than this puts the extra
+ * space above the letters, so only paragraphs ask for more.
+ */
+private fun TextStyle.withFittingLines() = copy(lineHeight = 1.2.em)
+
+private val AcuityTypography = Typography().run {
+    // What a plain text and the text of a button inherit.
+    copy(bodyLarge = bodyLarge.withFittingLines(), labelLarge = labelLarge.withFittingLines())
+}
+
 @Composable
 fun UpmixTrainerTheme(
     useDarkTheme: Boolean = isSystemInDarkTheme() || true,
@@ -43,7 +60,7 @@ fun UpmixTrainerTheme(
 ) {
     MaterialTheme(
         colorScheme = if (useDarkTheme) DarkColours else LightColours,
-        typography = Typography(),
+        typography = AcuityTypography,
     ) {
         // Outside a Surface, text that states no colour of its own is black.
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, content = content)

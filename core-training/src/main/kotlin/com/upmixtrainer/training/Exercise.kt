@@ -168,8 +168,8 @@ interface Exercise {
      * right words differ per category: a width exercise wants "Original" and
      * "Processed", not "Flat" and "EQ".
      */
-    val referenceLabel: String get() = "A"
-    val processedLabel: String get() = "B"
+    val referenceLabel: String get() = "Reference"
+    val processedLabel: String get() = "Changed"
 
     /** One-line instruction shown beside the plot. */
     val instructionKey: String get() = "instruction_generic"

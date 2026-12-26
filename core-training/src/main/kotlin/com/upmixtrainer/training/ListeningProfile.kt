@@ -1,7 +1,6 @@
 package com.upmixtrainer.training
 
 import com.upmixtrainer.dsp.ThirdOctave
-import java.util.Locale
 import kotlinx.serialization.Serializable
 import kotlin.math.abs
 import kotlin.math.ln
@@ -113,7 +112,7 @@ data class ListeningProfile(
         get() {
             val low = minOf(left.lowestHz, right.lowestHz)
             val high = maxOf(left.highestHz, right.highestHz)
-            return "${formatHz(low)} \u2013 ${formatHz(high)}"
+            return "${ThirdOctave.format(low)} \u2013 ${ThirdOctave.format(high)}"
         }
 
     /** Human-readable summary for the settings screen. */
@@ -189,17 +188,4 @@ object ProfileFilter {
 
         return level.copy(optionValues = filtered)
     }
-}
-
-/**
- * A frequency for reading, not for an axis label.
- *
- * Keeps one decimal above a kilohertz, because the difference between 14 kHz
- * and 14.5 kHz is most of what a hearing test is telling you, and the plot
- * axis formatter throws it away.
- */
-private fun formatHz(value: Double): String = when {
-    value >= 10_000 -> "${"%.1f".format(Locale.ROOT, value / 1000.0).trimEnd('0').trimEnd('.')} kHz"
-    value >= 1_000 -> "${"%.1f".format(Locale.ROOT, value / 1000.0).trimEnd('0').trimEnd('.')} kHz"
-    else -> "${value.toInt()} Hz"
 }

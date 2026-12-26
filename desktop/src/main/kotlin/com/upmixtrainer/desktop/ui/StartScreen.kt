@@ -153,15 +153,15 @@ private fun RotationCards(state: DesktopUiState, model: DesktopTrainerModel) {
         RotationCard(
             modifier = Modifier.weight(1f),
             selected = state.rotationMode == RotationMode.MIXED,
-            title = "Mixed \u2014 rotate every 7\u201310 trials",
-            description = "Harder, and closer to real listening. Each category keeps its own level.",
+            title = RotationMode.MIXED.title,
+            description = RotationMode.MIXED.description,
             onClick = { model.setRotationMode(RotationMode.MIXED) },
         )
         RotationCard(
             modifier = Modifier.weight(1f),
             selected = state.rotationMode == RotationMode.FOCUS,
-            title = "Focus \u2014 one category",
-            description = "Drill a weak spot, then return to mixed.",
+            title = RotationMode.FOCUS.title,
+            description = RotationMode.FOCUS.description,
             onClick = { model.setRotationMode(RotationMode.FOCUS) },
         )
     }

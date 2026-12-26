@@ -131,9 +131,6 @@ object BandRecording {
         // The class path, so the same line works in the desktop jar and in the APK.
         readWav(BandRecording::class.java.getResourceAsStream("/multitrack/${song.folder}/$file")!!.use { it.readBytes() })
     } catch (e: Exception) {
-        throw UnsupportedMaterialException(
-            "The built-in recording \"${song.title}\" is missing or damaged. Reinstalling the app should restore it.",
-            e,
-        )
+        throw broken(song.title, e)
     }
 }

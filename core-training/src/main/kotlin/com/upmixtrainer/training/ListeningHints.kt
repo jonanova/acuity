@@ -74,14 +74,8 @@ object FrequencyCharacter {
         val octaves = ThirdOctave.stepsBetween(chosenHz, correctHz) / 3.0
         if (abs(octaves) < 0.15) return null
 
-        val distance = when {
-            abs(octaves) >= 1.75 -> "about ${Math.round(abs(octaves))} octaves"
-            abs(octaves) >= 0.75 -> "about an octave"
-            else -> "about a third of an octave"
-        }
-        val direction = if (octaves > 0) "higher" else "lower"
-        return "You were $distance too ${if (octaves > 0) "low" else "high"}: " +
-            "the change was $distance $direction than where you were listening."
+        val (missed, look) = if (octaves > 0) "low" to "higher" else "high" to "lower"
+        return "You were ${octavesInWords(abs(octaves))} too $missed: listen $look than where you were."
     }
 }
 
@@ -218,7 +212,7 @@ object ListeningHints {
                 "so a lively recording is easy to mistake for a driven one."
         }
         return ListeningHint(
-            listenFor = "It was ${"%.2f".format(Locale.ROOT, correct)} dB into clipping. Listen to cymbals " +
+            listenFor = "It was ${decibels(correct)} into clipping. Listen to cymbals " +
                 "and the leading edge of drum hits: clipping flattens the attack and replaces " +
                 "air with a fine grit.",
             why = "$direction The level is matched, so loudness is not the cue. Sustained " +
@@ -226,6 +220,7 @@ object ListeningHints {
         )
     }
 
+    /** "6 dB" and "0.25 dB", not "6.00 dB". */
     private fun levelMatchHint(correct: Double, chosen: Double): ListeningHint {
         val sameDirection = (correct > 0) == (chosen > 0)
         val why = if (!sameDirection) {
@@ -238,7 +233,7 @@ object ListeningHints {
                 "abstract."
         }
         return ListeningHint(
-            listenFor = "B was ${"%.2f".format(Locale.ROOT, kotlin.math.abs(correct))} dB " +
+            listenFor = "B was ${decibels(kotlin.math.abs(correct))} " +
                 (if (correct > 0) "louder" else "quieter") + " than A.",
             why = "$why Switch on a sustained passage rather than a transient one: a change of " +
                 "level is easiest to hear on something steady.",
@@ -524,6 +519,11 @@ object ListeningHints {
     }
 }
 
+/** "6 dB", "0.75 dB": no digit that says nothing. */
+internal fun decibels(value: Double): String = "${"%.2f".format(Locale.ROOT, value).trimEnd('0').trimEnd('.')} dB"
 
-
-
+/** "1 octave", "1.7 octaves": the same words wherever a distance between frequencies is named. */
+internal fun octavesInWords(octaves: Double): String {
+    val text = "%.1f".format(Locale.ROOT, octaves).removeSuffix(".0")
+    return "$text ${if (text == "1") "octave" else "octaves"}"
+}

@@ -42,6 +42,7 @@ import com.upmixtrainer.app.ui.components.ResponsePlot
 import com.upmixtrainer.app.ui.theme.AcuityColours
 import com.upmixtrainer.app.ui.theme.AcuityMetrics
 import com.upmixtrainer.dsp.ComparisonPath
+import com.upmixtrainer.training.Instructions
 import java.util.Locale
 
 /**
@@ -128,7 +129,7 @@ fun TrainingScreen(
 
         if (state.referenceHidden) {
             Text(
-                text = "The balanced mix stays hidden until you answer.",
+                text = Instructions.REFERENCE_HIDDEN,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

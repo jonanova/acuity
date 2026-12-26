@@ -3,12 +3,12 @@ package com.upmixtrainer.training
 import kotlin.random.Random
 
 /** How a session chooses which category each question comes from. */
-enum class RotationMode {
+enum class RotationMode(val title: String, val description: String) {
     /** One category for the whole session. */
-    FOCUS,
+    FOCUS("Focus \u2014 one category", "Drill a weak spot, then return to mixed."),
 
     /** Several categories, switching every few questions. */
-    MIXED,
+    MIXED("Mixed \u2014 rotate every 7\u201310 trials", "Harder, and closer to real listening. Each category keeps its own level."),
 }
 
 /**

@@ -83,7 +83,7 @@ object Manual {
                     "something.",
             ),
             p(
-                "Begin with Low-pass ID and Band ID. They train frequency recognition, " +
+                "Begin with Lowpass ID and Band ID. They train frequency recognition, " +
                     "which is the foundation the spectral half of the tool is built on, and " +
                     "they are where progress is most obvious early on.",
             ),
@@ -171,7 +171,7 @@ object Manual {
             p(
                 "Once those three are solid, learn the octaves between them: 200 Hz, " +
                     "400 Hz, 2 kHz, 4 kHz. Only then start on third-octaves. The first " +
-                    "three levels of Low-pass ID are built in exactly this order.",
+                    "three levels of Lowpass ID are built in exactly this order.",
             ),
             h("Attach frequencies to instruments"),
             p(
@@ -633,7 +633,7 @@ object Manual {
 
         return ManualSection(
             id = "category-${guide.categoryId}",
-            title = "${entry.number}. ${entry.workingTitle}",
+            title = entry.workingTitle,
             blocks = blocks,
         )
     }
@@ -643,9 +643,8 @@ object Manual {
         title = "Choosing programme material",
         blocks = listOf(
             p(
-                "The app ships with a built-in set - seven short excerpts of real " +
-                    "recordings (speech, voice and guitar, a funk groove, two bands, an " +
-                    "electronic track and a dense mix) - so it works immediately. That set " +
+                "The app ships with a built-in set - ${RECORDINGS.size} short excerpts of real " +
+                    "recordings (${AppInfo.BUILT_IN_SET}) - so it works immediately. That set " +
                     "is a starting point, not a destination.",
             ),
             h("Use your own music"),

@@ -1,20 +1,18 @@
 package com.upmixtrainer.desktop
 
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
 import com.upmixtrainer.desktop.media.DesktopFileProvider
+import com.upmixtrainer.desktop.ui.AcuityTheme
 import com.upmixtrainer.desktop.ui.DesktopTrainerModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,23 +21,6 @@ import kotlinx.coroutines.swing.Swing
 import java.awt.FileDialog
 import java.io.File
 import javax.swing.JFileChooser
-
-/**
- * Same dark palette as the Android app: critical listening happens in dim
- * rooms, and matching the two makes visual comparisons between platforms fair.
- */
-private val DarkColours = darkColorScheme(
-    primary = Color(0xFF4FC3F7),
-    onPrimary = Color(0xFF00243A),
-    secondary = Color(0xFF66BB6A),
-    background = Color(0xFF121619),
-    onBackground = Color(0xFFE3E6E9),
-    surface = Color(0xFF1B2126),
-    onSurface = Color(0xFFE3E6E9),
-    surfaceVariant = Color(0xFF2A323A),
-    onSurfaceVariant = Color(0xFFB4BDC6),
-    error = Color(0xFFEF5350),
-)
 
 fun main() = application {
     val scope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Swing) }
@@ -78,7 +59,7 @@ fun main() = application {
         onKeyEvent = { handleShortcut(it, model) },
     ) {
         LaunchedEffect(window) { keepPictureInPlace(window) }
-        MaterialTheme(colorScheme = DarkColours) {
+        AcuityTheme {
             TrainerApp(
                 model = model,
                 onPickFolder = { pickFolder(model.lastFolder())?.let(model::addFolder) },
@@ -119,12 +100,7 @@ private fun pickFiles(owner: java.awt.Frame, startIn: File?): List<File> {
     return dialog.files?.toList().orEmpty()
 }
 
-/**
- * The application mark: two level meters, the right one a step louder.
- *
- * It is the question the app asks: two versions, what is different? Drawn by
- * `desktop/icon/make-icons.swift`, with fewer steps where the icon is small.
- */
+/** The logo on the window, from the icon files; see [com.upmixtrainer.training.AppLogo]. */
 @Composable
 private fun trainerIcon(): androidx.compose.ui.graphics.painter.Painter? =
     remember {
@@ -137,20 +113,9 @@ private fun trainerIcon(): androidx.compose.ui.graphics.painter.Painter? =
         }.getOrNull()
     }
 
-/**
- * Enough for the session builder, with room to breathe.
- *
- * Sized so every category row is visible and the cards still clear the action
- * bar. Cards butted straight up against the bar read as clipped even when
- * nothing is missing.
- */
-private val COMPACT_WIDTH = 1240.dp
-private val COMPACT_HEIGHT = 754.dp
+/** Enough for every category row, and for the 660 dp of the preferences, which open inside the window. */
+internal val COMPACT_WIDTH = 1240.dp
+internal val COMPACT_HEIGHT = 754.dp
 
 /** What the training screen needs to show everything at once. */
-private val SESSION_HEIGHT = 900.dp
-
-
-
-
-
+internal val SESSION_HEIGHT = 900.dp

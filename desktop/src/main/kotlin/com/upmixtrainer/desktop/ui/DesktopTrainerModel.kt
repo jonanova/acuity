@@ -8,10 +8,7 @@ import com.upmixtrainer.training.TrainerStore
 import com.upmixtrainer.dsp.ChannelCheck
 import com.upmixtrainer.dsp.ChannelCheckSignal
 import com.upmixtrainer.dsp.ComparisonPath
-import com.upmixtrainer.dsp.FeedbackResonanceEffect
-import com.upmixtrainer.dsp.NotchFilterEffect
 import com.upmixtrainer.dsp.ResponseCurve
-import com.upmixtrainer.dsp.ResponseGrid
 import com.upmixtrainer.media.BuiltInSignalProvider
 import com.upmixtrainer.dsp.StereoEffect
 import com.upmixtrainer.media.MaterialPool
@@ -21,6 +18,8 @@ import com.upmixtrainer.media.UnsupportedMaterialException
 import com.upmixtrainer.training.AnswerResult
 import com.upmixtrainer.training.CategoryRegistry
 import com.upmixtrainer.training.FocusPlan
+import com.upmixtrainer.training.Instructions
+import com.upmixtrainer.training.SweepPlot
 import com.upmixtrainer.training.ListeningHint
 import com.upmixtrainer.training.ListeningHints
 import com.upmixtrainer.training.MixedPlan
@@ -237,7 +236,7 @@ data class DesktopUiState(
     val outputDescription: String = "",
     val outputTrimDb: Double = -6.0,
     val message: String? = null,
-    val summary: SessionSummary? = null,
+    val lastSession: List<SessionSummary> = emptyList(),
     /** Score per part from the session just finished; empty without mix check questions. */
     val mixCheckScores: List<PartScore> = emptyList(),
     val statistics: TrainingStatistics = TrainingStatistics(),
@@ -660,7 +659,7 @@ class DesktopTrainerModel(
                 correctCount = 0,
                 wrongCount = 0,
                 trialOutcomes = emptyList(),
-                summary = null,
+                lastSession = emptyList(),
                 mixCheckScores = emptyList(),
                 message = null,
                 verdict = Verdict.NONE,
@@ -786,14 +785,13 @@ class DesktopTrainerModel(
                     engine.stop()
                     val summaries = activeController.summaries()
                     persistStatistics(statistics.recordAll(summaries))
-                    val summary = activeController.summary()
                     // Recorded and over: a late track must not start playing,
                     // and another Enter must not record the session again.
                     controller = null
                     _state.update {
                         it.copy(
                             inSession = false,
-                            summary = summary,
+                            lastSession = summaries,
                             mixCheckScores = summaries
                                 .firstOrNull { s -> s.exerciseId == MixCheckExercise.ID }
                                 ?.let(MixCheckReport::of)
@@ -878,8 +876,8 @@ class DesktopTrainerModel(
                 _state.update {
                     it.copy(
                         categoryTitle = presentation.categoryTitle,
-                        instruction = instructionFor(exercise.instructionKey) +
-                            if (withheld) " The balanced mix stays hidden until you answer." else "",
+                        instruction = Instructions.of(exercise, question) +
+                            if (withheld) " ${Instructions.REFERENCE_HIDDEN}" else "",
                         referenceLabel = exercise.referenceLabel,
                         processedLabel = exercise.processedLabel,
                         categoryChanged = presentation.categoryChanged,
@@ -891,12 +889,7 @@ class DesktopTrainerModel(
                         correctToAdvance = progress.correctToAdvance,
                         wrongToRegress = progress.wrongToRegress,
                         atTopLevel = progress.atTopLevel,
-                        curves = when {
-                            setup != null -> emptyList()
-                            sweepStart != null -> sweepCurves(sweepStart, SWEEP_PLOT_Q, null)
-                            else -> runCatching { exercise.responseCurves(presentation.level) }
-                                .getOrDefault(emptyList())
-                        },
+                        curves = SweepPlot.of(exercise, question, presentation.level, sweepStart),
                         optionLabels = presentation.question.options.map { o -> o.label },
                         optionBadges = presentation.question.options.map { o -> o.badge },
                         selectedIndex = null,
@@ -1063,44 +1056,6 @@ class DesktopTrainerModel(
     }
 
     /**
-     * Moves one channel''s fader.
-     *
-     * Applied straight to the live mix. Hearing the change while the music
-     * plays is the entire exercise: balancing is a loop between ear and hand,
-     * not a value to be calculated.
-     */
-    /**
-     * The plot for a sweep question: the listener's own filter.
-     *
-     * Showing every candidate resonance, as the multiple-choice categories do,
-     * is meaningless here. There are no options to choose between, and
-     * highlighting one would hand over the answer. What a console shows is the
-     * curve you are currently applying, so that is what this shows: a dip that
-     * moves as the slider moves. Once the answer is committed the resonance
-     * that was actually ringing is drawn alongside it, so a miss is visible as
-     * well as audible.
-     */
-    private fun sweepCurves(
-        notchHz: Double,
-        q: Double,
-        revealedTargetHz: Double?,
-    ): List<ResponseCurve> {
-        val grid = ResponseGrid(points = 320)
-        val curves = mutableListOf<ResponseCurve>()
-
-        val notch = NotchFilterEffect(notchHz, depthDb = 15.0, q = q)
-        notch.prepare(SAMPLE_RATE)
-        curves += ResponseCurve.sample(notch, "Notch", grid, floorDb = -18.0)
-
-        if (revealedTargetHz != null) {
-            val ring = FeedbackResonanceEffect(revealedTargetHz, ringMixDb = 0.0, q = q)
-            ring.prepare(SAMPLE_RATE)
-            curves += ResponseCurve.sample(ring, "Ring", grid, floorDb = -18.0)
-        }
-        return curves
-    }
-
-    /**
      * Moves one channel's fader.
      *
      * The position is unitless, not decibels. Showing each channel's error in
@@ -1156,7 +1111,7 @@ class DesktopTrainerModel(
             it.copy(
                 matchValueHz = clamped,
                 activePath = ComparisonPath.B,
-                curves = sweepCurves(clamped, SWEEP_PLOT_Q, it.matchTargetHz),
+                curves = SweepPlot.curves(clamped, it.matchTargetHz),
             )
         }
     }
@@ -1374,7 +1329,7 @@ class DesktopTrainerModel(
             it.copy(
                 revealAnswer = true,
                 faderDeviationsDb = deviations,
-                faderReferencePositions = setup.referencePositions(),
+                faderReferencePositions = setup.referencePositions(loudnessDb = applied[0] - deviations[0]),
                 anchorChannel = setup.anchorChannel.takeUnless { anchorIsOut },
                 anchorName = measuredAgainst,
                 comparisonAvailable = true,
@@ -1437,7 +1392,7 @@ class DesktopTrainerModel(
                 isPaused = if (sweepable != null) true else it.isPaused,
                 matchTargetHz = target,
                 curves = if (target != null) {
-                    sweepCurves(it.matchValueHz, SWEEP_PLOT_Q, target)
+                    SweepPlot.curves(it.matchValueHz, target)
                 } else {
                     it.curves
                 },
@@ -1446,8 +1401,7 @@ class DesktopTrainerModel(
                     "Correct: the system was ringing at ${exercise.formatValue(target ?: 0.0)}."
                 } else {
                     "It was ringing at ${exercise.formatValue(target ?: 0.0)}. You notched " +
-                        "${exercise.formatValue(it.matchValueHz)}, out by " +
-                        String.format(Locale.ROOT, "%.1f", result.errorInUnit) + " ${result.errorUnit}."
+                        "${exercise.formatValue(it.matchValueHz)}${result.distancePhrase}."
                 },
                 hint = hint,
                 levelChangeMessage = result.levelChange?.let { change ->
@@ -1905,9 +1859,6 @@ class DesktopTrainerModel(
         store.saveStatistics(statistics)
     }
 
-    private fun instructionFor(key: String): String =
-        INSTRUCTIONS[key] ?: INSTRUCTIONS.getValue("instruction_generic")
-
     companion object {
         const val SAMPLE_RATE = 48_000
 
@@ -1919,36 +1870,6 @@ class DesktopTrainerModel(
          * show where the filter is pointing, not to be a measurement.
          */
         const val SWEEP_PLOT_Q = 8.0
-
-        private val INSTRUCTIONS = mapOf(
-            "instruction_generic" to "Compare the two versions and choose which setting is applied.",
-            "instruction_lowpass" to "Listen to both versions and choose the cutoff frequency of the low-pass filter being applied.",
-            "instruction_highpass" to "Listen to both versions and choose the cutoff frequency of the high-pass filter being applied.",
-            "instruction_band_id" to "Listen to both \"Flat\" and \"EQ\" and select which band represents the equalisation being applied.",
-            "instruction_interchannel_level" to "Listen to both versions and choose how far the image has moved left or right.",
-            "instruction_interchannel_delay" to "Listen to both versions and choose the delay between left and right.",
-            "instruction_width" to "Listen to both versions and choose how wide the processed version is.",
-            "instruction_dynamics" to "Listen to both versions and choose the compression ratio being applied.",
-            "instruction_bright_dull" to "Is the altered version brighter or duller than the reference?",
-            "instruction_full_thin" to "Is the altered version fuller or thinner than the reference?",
-            "instruction_coloured" to "How much resonant colouration has been added? Larger means more coloured.",
-            "instruction_reverberant" to "How reverberant is it? The value is the wet/dry mix, so larger means more reverberant.",
-            "instruction_noisy" to "How far below the programme does the noise sit? Larger means cleaner.",
-            "instruction_hum" to "How far below the programme does the hum sit? Larger means cleaner.",
-            "instruction_feedback" to "The system is ringing. Which frequency is feeding back?",
-            "instruction_room_modes" to "One low note is ringing longer and louder than the rest. " +
-            "Which frequency is the room resonating at?",
-        "instruction_stage_wash" to "Several microphones are open on the same source. " +
-            "How many?",
-        "instruction_distortion" to "The system is being driven into clipping. How far in? " +
-            "Levels are matched, so loudness is not the cue.",
-        "instruction_level_match" to "How much louder or quieter is B than A?",
-        "instruction_mix_balance" to "Several channels are out of balance. Set them so " +
-            "every instrument is clearly audible and sits with the rest, then commit and " +
-            "compare against the reference.",
-        "instruction_mix_check" to "One part of this mix is at the wrong level. Which one? The answers " +
-            "say whether it is too loud or too quiet. Loudness is matched, so it is not a clue.",
-        )
     }
 }
 

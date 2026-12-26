@@ -1,8 +1,8 @@
 package com.upmixtrainer.desktop.media
 
 import com.upmixtrainer.dsp.LoopBuffer
-import com.upmixtrainer.dsp.MaterialAnalysis
 import com.upmixtrainer.dsp.Loudness
+import com.upmixtrainer.dsp.MaterialAnalysis
 import com.upmixtrainer.media.MaterialCapability
 import com.upmixtrainer.media.MaterialDifficulty
 import com.upmixtrainer.media.MaterialKind
@@ -11,8 +11,7 @@ import com.upmixtrainer.media.MaterialProvider
 import com.upmixtrainer.media.MaterialReference
 import com.upmixtrainer.media.ProgramMaterial
 import com.upmixtrainer.media.UnsupportedMaterialException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.upmixtrainer.training.AppInfo
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
@@ -20,6 +19,8 @@ import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.UnsupportedAudioFileException
 import kotlin.math.min
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Audio files on the local disk, decoded with `javax.sound.sampled`.
@@ -87,7 +88,7 @@ class DesktopFileProvider(
                     id = reference.externalId,
                     title = reference.title,
                     source = file.parent ?: displayName,
-                    licence = "User-supplied file; rights are the user's responsibility",
+                    licence = AppInfo.OWN_FILE_LICENCE,
                     kind = MaterialKind.USER_IMPORT,
                     difficulty = MaterialDifficulty.HARD,
                     durationMs = decoded.frames * 1000L / decoded.sampleRate,

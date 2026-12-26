@@ -28,13 +28,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import com.upmixtrainer.training.Palette
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.upmixtrainer.dsp.ComparisonPath
+import com.upmixtrainer.dsp.ThirdOctave
+import com.upmixtrainer.training.Instructions
+import com.upmixtrainer.training.Palette
 import java.util.Locale
 
 /** Shared accent colours, kept in one place so verdicts read consistently. */
@@ -176,6 +178,7 @@ fun ComparisonControl(
     referenceLabel: String,
     processedLabel: String,
     activePath: ComparisonPath,
+    isPaused: Boolean,
     enabled: Boolean,
     /** False while the other side is still hidden, when Space does nothing. */
     canSwitch: Boolean,
@@ -242,32 +245,31 @@ fun ComparisonControl(
             }
         }
 
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val (dotColour, text) = when {
-                activePath == ComparisonPath.A ->
-                    TrainerColours.Accent to "Now hearing A - $referenceLabel"
-
-                revealAnswer && audition == AuditionTarget.CORRECT ->
-                    TrainerColours.Correct to "Now hearing the correct answer"
-
-                revealAnswer && audition == AuditionTarget.CHOSEN ->
-                    TrainerColours.Wrong to "Now hearing your answer"
-
-                else -> TrainerColours.Accent to "Now hearing B - $processedLabel"
-            }
-
-            Box(Modifier.size(8.dp).clip(CircleShape).background(dotColour))
-            Spacer(Modifier.width(8.dp))
-            Text(
-                if (canSwitch) "$text   (Space to switch)" else text,
-                fontSize = 12.sp,
-                color = TrainerColours.Muted,
-            )
+        val (colour, version) = when {
+            activePath == ComparisonPath.A -> TrainerColours.Accent to "A - $referenceLabel"
+            revealAnswer && audition == AuditionTarget.CORRECT -> TrainerColours.Correct to "the correct answer"
+            revealAnswer && audition == AuditionTarget.CHOSEN -> TrainerColours.Wrong to "your answer"
+            else -> TrainerColours.Accent to "B - $processedLabel"
         }
+        HearingLine(version, isPaused, canSwitch, colour)
+    }
+}
+
+/** Which version is heard, or would be if it were not paused. */
+@Composable
+private fun HearingLine(version: String, isPaused: Boolean, canSwitch: Boolean, colour: Color) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(if (isPaused) TrainerColours.Muted else colour))
+        Spacer(Modifier.width(8.dp))
+        Text(
+            (if (isPaused) "Paused on $version" else "Now hearing $version") + if (canSwitch) "   (Space to switch)" else "",
+            fontSize = 12.sp,
+            color = TrainerColours.Muted,
+        )
     }
 }
 
@@ -295,6 +297,9 @@ private fun PathButton(
             ButtonDefaults.buttonColors(
                 containerColor = accent.copy(alpha = 0.22f),
                 contentColor = accent,
+                // Still the version that plays, even while the other one is locked.
+                disabledContainerColor = accent.copy(alpha = 0.22f),
+                disabledContentColor = accent,
             )
         } else {
             ButtonDefaults.buttonColors(
@@ -481,6 +486,7 @@ fun CountdownBar(
 @Composable
 fun DiscriminationControl(
     activeSlot: Int,
+    isPaused: Boolean,
     enabled: Boolean,
     onSelectSlot: (Int) -> Unit,
     modifier: Modifier = Modifier,
@@ -493,19 +499,7 @@ fun DiscriminationControl(
             SlotButton("1", "First", activeSlot == 0, enabled, { onSelectSlot(0) }, Modifier.weight(1f))
             SlotButton("2", "Second", activeSlot == 1, enabled, { onSelectSlot(1) }, Modifier.weight(1f))
         }
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(TrainerColours.Accent))
-            Spacer(Modifier.width(8.dp))
-            Text(
-                "Now hearing presentation ${activeSlot + 1}   (Space to switch)",
-                fontSize = 12.sp,
-                color = TrainerColours.Muted,
-            )
-        }
+        HearingLine(if (activeSlot == 0) "1 - First" else "2 - Second", isPaused, canSwitch = true, TrainerColours.Accent)
     }
 }
 
@@ -565,6 +559,8 @@ fun NotchSweep(
     range: ClosedFloatingPointRange<Double>,
     enabled: Boolean,
     targetHz: Double?,
+    /** Null until the answer is in. */
+    correct: Boolean?,
     onValueChange: (Double) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -580,10 +576,14 @@ fun NotchSweep(
         ) {
             Text("NOTCH FILTER", fontSize = 9.sp, color = TrainerColours.Muted)
             Text(
-                formatHz(valueHz),
+                ThirdOctave.format(valueHz),
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
-                color = if (targetHz == null) TrainerColours.Accent else TrainerColours.Wrong,
+                color = when (correct) {
+                    null -> TrainerColours.Accent
+                    true -> TrainerColours.Correct
+                    false -> TrainerColours.Wrong
+                },
             )
         }
 
@@ -600,27 +600,20 @@ fun NotchSweep(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(formatHz(range.start), fontSize = 9.sp, color = TrainerColours.Muted)
+            Text(ThirdOctave.format(range.start), fontSize = 9.sp, color = TrainerColours.Muted)
             Text(
                 if (targetHz != null) {
-                    "It was ringing at ${formatHz(targetHz)}"
+                    "It was ringing at ${ThirdOctave.format(targetHz)}"
                 } else {
                     "Sweep until the ringing stops"
                 },
                 fontSize = 10.sp,
                 color = if (targetHz != null) TrainerColours.Correct else TrainerColours.Muted,
             )
-            Text(formatHz(range.endInclusive), fontSize = 9.sp, color = TrainerColours.Muted)
+            Text(ThirdOctave.format(range.endInclusive), fontSize = 9.sp, color = TrainerColours.Muted)
         }
     }
 }
-
-private fun formatHz(value: Double): String =
-    if (value >= 1000.0) {
-        "${(value / 100).toInt() / 10.0} kHz"
-    } else {
-        "${value.toInt()} Hz"
-    }
 
 /**
  * Channel faders.
@@ -672,7 +665,7 @@ fun FaderBank(
             )
             if (revealed) {
                 Text(
-                    "DB VS ${anchorName.uppercase()}",
+                    "dB vs $anchorName",
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,
                     color = TrainerColours.Muted,
@@ -763,8 +756,7 @@ fun FaderBank(
                     "no unit and overall loudness is not judged \u2014 only how the channels " +
                     "sit against each other."
             } else {
-                "The mark on each fader is where it belonged. Figures are dB against " +
-                    "$anchorName. One good balance, not the only one."
+                "${Instructions.FADER_MARKS} Figures are dB against $anchorName."
             },
             fontSize = 10.sp,
             color = if (!revealed) TrainerColours.Muted else TrainerColours.Accent,

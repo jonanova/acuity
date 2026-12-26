@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.upmixtrainer.app.ui.theme.AcuityColours
 import com.upmixtrainer.dsp.ThirdOctave
+import com.upmixtrainer.training.Instructions
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln
@@ -180,7 +181,7 @@ internal fun FaderBank(faders: Faders, enabled: Boolean, onMove: (Int, Double) -
             if (verdict == null) {
                 "Overall loudness is not judged, only how the channels sit against each other."
             } else {
-                "The mark on each fader is where it belonged. It is one good balance, not the only one."
+                Instructions.FADER_MARKS
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

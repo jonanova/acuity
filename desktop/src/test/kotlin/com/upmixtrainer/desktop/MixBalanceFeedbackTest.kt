@@ -30,11 +30,11 @@ class MixBalanceFeedbackTest : ScreenTest() {
             if (name == "Kick") {
                 assertEquals(feedback, others, texts.count { it == "ok" })
                 assertEquals(feedback, 0, texts.count { it == "ref" })
-                assertTrue("$texts", "DB VS THE OTHERS" in texts)
+                assertTrue("$texts", "dB vs the others" in texts)
             } else {
                 assertEquals(feedback, others - 1, texts.count { it == "ok" })
                 assertEquals(feedback, 1, texts.count { it == "ref" })
-                assertTrue("$texts", "DB VS KICK" in texts)
+                assertTrue("$texts", "dB vs Kick" in texts)
             }
             screen.press(Key.Enter)
         }

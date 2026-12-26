@@ -1,7 +1,5 @@
 package com.upmixtrainer.desktop
 
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.geometry.Offset
@@ -23,6 +21,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import com.upmixtrainer.desktop.audio.DesktopAudioEngine
+import com.upmixtrainer.desktop.ui.AcuityTheme
 import com.upmixtrainer.desktop.ui.DesktopTrainerModel
 import com.upmixtrainer.desktop.ui.DesktopUiState
 import com.upmixtrainer.dsp.ComparisonPath
@@ -46,7 +45,7 @@ import java.io.File
  * not tell which controls are on the screen. Call [SilentDevice.use] first.
  */
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
-class TestScreen(val width: Int, val height: Int, store: TrainerStore) : AutoCloseable {
+class TestScreen(val width: Int, val height: Int, store: TrainerStore, density: Float = 1f) : AutoCloseable {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val engine = DesktopAudioEngine()
@@ -64,7 +63,7 @@ class TestScreen(val width: Int, val height: Int, store: TrainerStore) : AutoClo
     private var frame = 0L
     private val scene = onUi {
         MultiLayerComposeScene(
-            density = Density(1f),
+            density = Density(density),
             size = IntSize(width, height),
             coroutineContext = Dispatchers.Main,
             composeSceneContext = object : ComposeSceneContext {
@@ -84,7 +83,7 @@ class TestScreen(val width: Int, val height: Int, store: TrainerStore) : AutoClo
                 }
             },
         ).apply {
-            setContent { MaterialTheme(colorScheme = darkColorScheme()) { TrainerApp(model, {}, {}) } }
+            setContent { AcuityTheme { TrainerApp(model, {}, {}) } }
             focusManager.requestFocus()
         }
     }
@@ -151,6 +150,12 @@ class TestScreen(val width: Int, val height: Int, store: TrainerStore) : AutoClo
     /** Everything on the screen that has a meaning, from back to front. */
     fun nodes(): List<SemanticsNode> = onUi(::allNodes)
 
+    /** Every single text, also those that count as one with the button around them. */
+    fun textNodes(): List<SemanticsNode> = onUi {
+        fun below(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::below)
+        owners.flatMap { below(it.unmergedRootSemanticsNode) }.filter { SemanticsProperties.Text in it.config }
+    }
+
     private fun allNodes(): List<SemanticsNode> {
         fun below(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::below)
         return owners.flatMap { below(it.rootSemanticsNode) }
@@ -164,6 +169,8 @@ class TestScreen(val width: Int, val height: Int, store: TrainerStore) : AutoClo
     }
 
     fun savePicture(file: File) {
+        // A click still glows for some frames.
+        repeat(10) { onUi(::draw) }
         file.parentFile.mkdirs()
         file.writeBytes(surface.makeImageSnapshot().encodeToData()!!.bytes)
     }

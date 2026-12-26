@@ -35,6 +35,8 @@ import com.upmixtrainer.training.CategoryFamily
 import com.upmixtrainer.training.CategoryRegistry
 import com.upmixtrainer.training.CategoryStatistics
 import com.upmixtrainer.training.RotationMode
+import com.upmixtrainer.training.resultLine
+import com.upmixtrainer.training.resultTitle
 
 /**
  * Building a session.
@@ -73,20 +75,24 @@ fun StartScreen(
                 Text("Playing the built-in set$own", fontSize = 11.sp, color = AcuityColours.Dim)
             }
 
+            if (state.lastSession.isNotEmpty()) {
+                item { InfoNote((listOf(state.lastSession.resultTitle) + state.lastSession.map { it.resultLine }).joinToString("\n")) }
+            }
+
             item { SectionLabel("Rotation") }
             item {
                 RotationCard(
                     selected = state.rotationMode == RotationMode.MIXED,
-                    title = "Mixed \u2014 rotate every 7\u201310 trials",
-                    description = "Harder, and closer to real listening. Each category keeps its own level.",
+                    title = RotationMode.MIXED.title,
+                    description = RotationMode.MIXED.description,
                     onClick = { model.setRotationMode(RotationMode.MIXED) },
                 )
             }
             item {
                 RotationCard(
                     selected = state.rotationMode == RotationMode.FOCUS,
-                    title = "Focus \u2014 one category",
-                    description = "Drill a weak spot, then return to mixed.",
+                    title = RotationMode.FOCUS.title,
+                    description = RotationMode.FOCUS.description,
                     onClick = { model.setRotationMode(RotationMode.FOCUS) },
                 )
             }

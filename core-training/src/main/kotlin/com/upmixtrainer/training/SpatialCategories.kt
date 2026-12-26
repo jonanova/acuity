@@ -112,8 +112,8 @@ class InterchannelDelayExercise : Exercise {
         LevelDefinition(4, listOf(-30_000.0, -10_000.0, -3000.0, 3000.0, 10_000.0, 30_000.0), MaterialDifficulty.MEDIUM, name = "3 to 30 ms, echo turning into colour"),
         LevelDefinition(5, listOf(-10_000.0, -3000.0, -1000.0, 1000.0, 3000.0, 10_000.0), MaterialDifficulty.MEDIUM, name = "1 to 10 ms, comb filtering only"),
         LevelDefinition(6, listOf(-3000.0, -1000.0, -300.0, 300.0, 1000.0, 3000.0), MaterialDifficulty.HARD, name = "0.3 to 3 ms, colour into position"),
-        LevelDefinition(7, listOf(-300.0, 300.0), MaterialDifficulty.HARD, name = "300 us: is the image off centre at all"),
-        LevelDefinition(8, listOf(-100.0, 100.0), MaterialDifficulty.HARD, name = "100 us, near the threshold"),
+        LevelDefinition(7, listOf(-300.0, 300.0), MaterialDifficulty.HARD, name = "300 \u00b5s: is the image off centre at all"),
+        LevelDefinition(8, listOf(-100.0, 100.0), MaterialDifficulty.HARD, name = "100 \u00b5s, near the threshold"),
     )
 
     /**
@@ -131,9 +131,9 @@ class InterchannelDelayExercise : Exercise {
         val side = if (value > 0.0) "R" else "L"
         val magnitude = abs(value)
         return if (magnitude >= 1000.0) {
-            "$side lags ${(magnitude / 100.0).roundToInt() / 10.0} ms"
+            "$side lags ${((magnitude / 100.0).roundToInt() / 10.0).toString().removeSuffix(".0")} ms"
         } else {
-            "$side lags ${magnitude.roundToInt()} us"
+            "$side lags ${magnitude.roundToInt()} \u00b5s"
         }
     }
 
