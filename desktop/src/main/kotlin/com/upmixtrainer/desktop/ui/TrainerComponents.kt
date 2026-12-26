@@ -725,29 +725,27 @@ fun FaderBank(
                     color = TrainerColours.Muted,
                     modifier = Modifier.width(26.dp),
                 )
-                if (revealed) {
-                    Text(
-                        when {
-                            isAnchor -> "ref"
-                            withinTolerance -> "ok"
-                            else -> {
-                                val d = deviation ?: 0.0
-                                "${if (d > 0) "+" else ""}${"%.1f".format(Locale.ROOT, d)}"
-                            }
-                        },
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = when {
-                            isAnchor -> TrainerColours.Accent
-                            withinTolerance -> TrainerColours.Correct
-                            else -> TrainerColours.Wrong
-                        },
-                        modifier = Modifier.width(42.dp),
-                    )
-                } else {
-                    // Or the faders would get shorter when the figures appear.
-                    Text("", Modifier.width(42.dp))
-                }
+                Text(
+                    when {
+                        // Its room is taken from the start, or the faders would
+                        // get shorter when the figures appear.
+                        !revealed -> ""
+                        isAnchor -> "ref"
+                        withinTolerance -> "ok"
+                        else -> {
+                            val d = deviation ?: 0.0
+                            "${if (d > 0) "+" else ""}${"%.1f".format(Locale.ROOT, d)}"
+                        }
+                    },
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = when {
+                        isAnchor -> TrainerColours.Accent
+                        withinTolerance -> TrainerColours.Correct
+                        else -> TrainerColours.Wrong
+                    },
+                    modifier = Modifier.width(42.dp),
+                )
             }
         }
         Text(

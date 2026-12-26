@@ -32,7 +32,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalMinimumInteractiveComponentEnforcement
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -51,7 +50,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.upmixtrainer.desktop.ui.ComparisonControl
@@ -232,14 +230,12 @@ private fun FirstQuestionPending(state: DesktopUiState, model: DesktopTrainerMod
 /**
  * Takes out height that only looks like space.
  *
- * Material sets the smallest print in lines of 24 sp and gives every control
- * room for a finger. With everything in one column that pushed the status out of
- * the window as soon as a verdict arrived.
+ * Material gives every control room for a finger. With everything in one column
+ * that pushed the status out of the window as soon as a verdict arrived.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Compact(content: @Composable () -> Unit) = CompositionLocalProvider(
-    LocalTextStyle provides LocalTextStyle.current.copy(lineHeight = TextUnit.Unspecified),
     LocalMinimumInteractiveComponentEnforcement provides false,
     content = content,
 )

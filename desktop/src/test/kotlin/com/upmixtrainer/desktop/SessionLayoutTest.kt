@@ -37,11 +37,11 @@ class SessionLayoutTest : ScreenTest() {
     @Test
     fun `the faders use the room there is and stay where they are`() {
         val levels = CategoryRegistry.availableExercises.first { it.id == MIX_BALANCE }.levels
-        for (level in levels) {
-            start(MIX_BALANCE, level.level)
+        for (letters in setOf(null, TALL_LETTERS)) for (level in levels) {
+            start(MIX_BALANCE, level.level, letters = letters)
             // The second wrong answer lowers the level, which adds a line to the verdict.
             repeat(2) {
-                val where = "level ${level.level}, trial ${state.trial}"
+                val where = "level ${level.level}, trial ${state.trial}, ${letters ?: "own letters"}"
                 val before = faders().map { it.fullBounds }
                 val step = before[1].top - before[0].top
                 if (before.size <= 6) assertEquals(where, 40f, step, 5f)

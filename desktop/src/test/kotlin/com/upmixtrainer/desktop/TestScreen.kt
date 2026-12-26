@@ -1,5 +1,8 @@
 package com.upmixtrainer.desktop
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.geometry.Offset
@@ -18,6 +21,9 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsOwner
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.platform.Font
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import com.upmixtrainer.desktop.audio.DesktopAudioEngine
@@ -45,7 +51,14 @@ import java.io.File
  * not tell which controls are on the screen. Call [SilentDevice.use] first.
  */
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
-class TestScreen(val width: Int, val height: Int, store: TrainerStore, density: Float = 1f) : AutoCloseable {
+class TestScreen(
+    val width: Int,
+    val height: Int,
+    store: TrainerStore,
+    density: Float = 1f,
+    /** Instead of the font of this computer. */
+    letters: FontFamily? = null,
+) : AutoCloseable {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val engine = DesktopAudioEngine()
@@ -83,7 +96,7 @@ class TestScreen(val width: Int, val height: Int, store: TrainerStore, density: 
                 }
             },
         ).apply {
-            setContent { AcuityTheme { TrainerApp(model, {}, {}) } }
+            setContent { AcuityTheme { WrittenIn(letters) { TrainerApp(model, {}, {}) } } }
             focusManager.requestFocus()
         }
     }
@@ -198,6 +211,28 @@ class TestScreen(val width: Int, val height: Int, store: TrainerStore, density: 
         /** Long enough for every animation to be over after one frame. */
         const val FRAME_NANOS = 1_000_000_000L
     }
+}
+
+/** The letters of Windows need lines of 1.33 times their size, those of the Mac 1.18. Geneva stands in for them on a Mac. */
+val TALL_LETTERS: FontFamily? =
+    File("/System/Library/Fonts/Geneva.ttf").takeIf { it.exists() }?.let { FontFamily(Font(it)) }
+
+@Composable
+private fun WrittenIn(letters: FontFamily?, content: @Composable () -> Unit) {
+    if (letters == null) return content()
+    fun TextStyle.written() = copy(fontFamily = letters)
+    MaterialTheme(
+        typography = MaterialTheme.typography.run {
+            Typography(
+                displayLarge.written(), displayMedium.written(), displaySmall.written(),
+                headlineLarge.written(), headlineMedium.written(), headlineSmall.written(),
+                titleLarge.written(), titleMedium.written(), titleSmall.written(),
+                bodyLarge.written(), bodyMedium.written(), bodySmall.written(),
+                labelLarge.written(), labelMedium.written(), labelSmall.written(),
+            )
+        },
+        content = content,
+    )
 }
 
 /** What a control says, line by line; an icon has only its description. */

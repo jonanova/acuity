@@ -32,6 +32,9 @@ private val DarkColours = darkColorScheme(
  * fixed one, for 16 sp: small letters sat at the bottom of it, too low in every
  * button and cut off where the space was tight. More than this puts the extra
  * space above the letters, so only paragraphs ask for more.
+ *
+ * It has to be a number: left open, the font decides, and the one of Windows
+ * takes an eighth more than the one of the Mac. What fits here is cut off there.
  */
 private fun TextStyle.withFittingLines() = copy(lineHeight = 1.2.em)
 

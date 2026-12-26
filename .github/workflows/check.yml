@@ -69,7 +69,7 @@ jobs:
           path: desktop/build/screens
           retention-days: 14
       - name: Keep the test reports
-        if: failure()
+        if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:
           name: Test reports, ${{ matrix.name }}

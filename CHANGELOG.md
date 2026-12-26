@@ -36,6 +36,8 @@ middle number (1.2.0 to 1.3.0), bug fixes alone raise the last one (1.2.0 to
   "Now hearing A".
 - Distortion and clipping: the two hardest levels promised "4 amounts" but ask which
   of two versions is distorted. Their names say so now.
+- Windows: in the mix exercises the faders moved a little at the moment the result
+  appeared, so the marks were not where you had been looking. They stay in place.
 - "About" counts all the recordings and songs in the app. It still spoke of one
   band.
 

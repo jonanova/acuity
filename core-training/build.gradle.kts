@@ -24,5 +24,6 @@ tasks.test {
     inputs.file(rootProject.file("CHANGELOG.md"))
     testLogging {
         events("passed", "skipped", "failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }
 }

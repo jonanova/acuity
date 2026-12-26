@@ -104,8 +104,10 @@ tasks.matching { it.name == "createDistributable" }.configureEach {
 
 tasks.test {
     useJUnit()
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 3)
     testLogging {
         events("passed", "skipped", "failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }
 }
 

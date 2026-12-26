@@ -105,9 +105,10 @@ class SilentDevice : MixerProvider() {
                     }
 
                     "write" -> {
-                        blocks.offer(measure(arguments[0] as ByteArray, bits))
-                        // A real line paces the render thread; this one only keeps it from spinning.
-                        LockSupport.parkNanos(100_000)
+                        // A real line paces the render thread. This one lets it run while a test
+                        // listens and rests once there is more than enough: on Windows even the
+                        // shortest rest takes about 15 ms, too long to take one after every block.
+                        if (!blocks.offer(measure(arguments[0] as ByteArray, bits))) LockSupport.parkNanos(100_000)
                         arguments[2]
                     }
 
