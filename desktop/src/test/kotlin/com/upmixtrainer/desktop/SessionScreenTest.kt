@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import com.upmixtrainer.desktop.ui.Destination
 import com.upmixtrainer.dsp.ComparisonPath
 import com.upmixtrainer.dsp.PlotGeometry
+import com.upmixtrainer.media.BandSong
 import com.upmixtrainer.training.CategoryRegistry
 import com.upmixtrainer.training.Exercise
 import org.junit.Assert.assertEquals
@@ -311,6 +312,24 @@ class SessionScreenTest : ScreenTest() {
                 assertTrue("${exercise.id} level ${level.level}: $tried", tried.containsAll(slots))
                 assertTrue("${exercise.id} level ${level.level}: $tried", tried.size >= 6)
             }
+        }
+    }
+
+    @Test
+    fun `the mix exercises name the song that plays, and take the next question from another one`() {
+        for (id in listOf("live-mix-balance", "live-mix-check")) {
+            start(id)
+            val named = List(5) {
+                val song = BandSong.values().single { state.nowPlaying == "${it.title}, ${it.artist}" }
+                if (state.faderNames.isNotEmpty()) {
+                    assertEquals(song.channels.map { it.name }.take(state.faderNames.size), state.faderNames)
+                }
+                screen.press(Key.One)
+                if (!state.revealAnswer) screen.press(Key.Enter)
+                screen.press(Key.Enter)
+                song
+            }
+            assertTrue("$id: $named", named.zipWithNext().none { (a, b) -> a == b })
         }
     }
 

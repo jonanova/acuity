@@ -91,6 +91,28 @@ class BandMixTest {
     }
 
     @Test
+    fun `the song that is named is the one that plays`() {
+        // No two songs have loops of the same length.
+        val songs = BandPassage.values().groupBy({ BandRecording.load(it, it.channels.take(1)).first().samples.size }, { it.song })
+        assertTrue(songs.toString(), songs.values.all { it.distinct().size == 1 })
+        fun titleOf(frames: Int) = songs.getValue(frames).first().let { "${it.title}, ${it.artist}" }
+
+        val check = MixCheckExercise()
+        val balance = MixBalanceExercise()
+        val random = Random(1)
+        val named = (0 until 12).map { i ->
+            val level = check.levels[i % check.levels.size]
+            val question = check.nextQuestion(0, level, TaskType.IDENTIFY, true, Random(1))
+            val reference = check.renderComparison(question, level, REFERENCE_SAMPLE_RATE, random)!!.reference
+            assertEquals(titleOf(reference.loop.loopFrames), reference.metadata.title)
+            val setup = balance.buildSetup(balance.levels[i % balance.levels.size], random, REFERENCE_SAMPLE_RATE)
+            assertEquals(titleOf(setup.source.loopFrames), setup.title)
+            setup.title
+        }
+        assertEquals("$named", BandSong.values().size, named.distinct().size)
+    }
+
+    @Test
     fun `mix balance starts wrong and loads none of the listener's songs`() = runBlocking {
         val exercise = MixBalanceExercise()
         for (level in exercise.levels) for (seed in 0 until 5) {
