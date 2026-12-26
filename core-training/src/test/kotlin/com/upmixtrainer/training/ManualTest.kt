@@ -1,5 +1,6 @@
 package com.upmixtrainer.training
 
+import com.upmixtrainer.media.BandRecording
 import com.upmixtrainer.media.RECORDINGS
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -147,6 +148,10 @@ class ManualTest {
         val text = Manual.section("about")!!.blocks
             .filterIsInstance<ManualBlock.Bullets>()
             .flatMap { it.items }
+        val band = text.single { it.startsWith(BandRecording.TITLE) }
+        for (part in listOf(BandRecording.ARTIST, BandRecording.LICENCE, BandRecording.LICENCE_URL, BandRecording.SOURCE_URL)) {
+            assertTrue("the band is not credited with $part", band.contains(part))
+        }
         for (recording in RECORDINGS) {
             val entry = text.single { it.startsWith(recording.title) }
             for (part in listOf(recording.artist, recording.licence, recording.licenceUrl, recording.sourceUrl)) {

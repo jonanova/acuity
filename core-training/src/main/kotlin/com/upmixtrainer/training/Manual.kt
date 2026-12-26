@@ -1,5 +1,6 @@
 package com.upmixtrainer.training
 
+import com.upmixtrainer.media.BandRecording
 import com.upmixtrainer.media.RECORDINGS
 
 /** A piece of manual content. */
@@ -568,7 +569,10 @@ object Manual {
                 "on a console: the kick goes where it belongs first, then every other " +
                 "fader is set against it. After committing you see how far each channel " +
                 "ended from the reference, in decibels relative to that anchor, so " +
-                "\"the hi-hat is 5 dB shy\" is directly actionable.\n\n" +
+                "\"the cymbals are 5 dB shy\" is directly actionable.\n\n" +
+                "The band is real, and the reference comes from its own mix of the song. The " +
+                "cymbals are the two microphones above the drum kit, so they carry a little of " +
+                "the kick and the snare too.\n\n" +
                 "Treat the reference as one good balance rather than the only one. " +
                 "Mixing is a judgement, and the tolerance reflects that; what the " +
                 "exercise can tell you reliably is when something is missing.",
@@ -579,7 +583,7 @@ object Manual {
             listOf(
                 "The singer first: can you follow every word without leaning in?",
                 "Kick and snare: do they push the song, or poke out of it?",
-                "Bass, guitar and keys: do they carry the singer or crowd them?",
+                "Bass and guitar: do they carry the singer or crowd them?",
                 "The gaps: what is left in the air just after a word or a snare hit stops?",
             ),
             "Calling a distant vocal too quiet when it is really too wet. Both push the " +
@@ -659,7 +663,7 @@ object Manual {
             h("Which track a question uses"),
             p(
                 "Each question picks a track at random. Your own tracks are used for every " +
-                    "exercise, except Mix balance and Mix check, which build their own mixes. " +
+                    "exercise, except Mix balance and Mix check, which mix a real band themselves. " +
                     "Of the built-in recordings, each exercise uses only those on which its " +
                     "effect can be heard: noise and hum on speech and on voice with guitar, for " +
                     "example, and width never on a mono one.",
@@ -744,7 +748,15 @@ object Manual {
                 RECORDINGS.map {
                     "${it.title}, by ${it.artist}. Licence: ${it.licence} (${it.licenceUrl}). " +
                         "Source: ${it.sourceUrl}"
-                },
+                } + (
+                    "${BandRecording.TITLE}, by ${BandRecording.ARTIST}, on separate channels. " +
+                        "Licence: ${BandRecording.LICENCE} (${BandRecording.LICENCE_URL}). " +
+                        "Source: ${BandRecording.SOURCE_URL}"
+                    ),
+            ),
+            p(
+                "Mix balance and Mix check use three passages of ${BandRecording.TITLE}, cut into loops, " +
+                    "and mix them anew. These passages and mixes are under the same licence.",
             ),
             h("Warranty"),
             p(AppInfo.WARRANTY_NOTICE),

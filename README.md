@@ -114,7 +114,7 @@ Good to know:
 | Persistent settings and statistics | Implemented and unit tested |
 | Play/pause holding position | Implemented and unit tested |
 | Training categories | 20 of 26 implemented, 6 catalogued as planned |
-| Mix check (which part of a generated mix is wrong, and which way) | Implemented and unit tested |
+| Mix check (which part of a mix is wrong, and which way) | Implemented and unit tested |
 | Windows desktop app (.exe) | Implemented, runs |
 | Mac desktop app (.dmg) | Builds and starts on Apple silicon with macOS 15 |
 | Android app | Not yet run on a physical device. Builds only with `-Pandroid.overrideVersionCheck=true` on Gradle 8.5, and without two unused files that do not compile (`DataStoreTrainerStore.kt`, `CsvExporter.kt`). Still missing: controls for Feedback ring-out and Mix balance, and correct marking of two-interval questions |
@@ -129,11 +129,11 @@ picks one **at random** and starts it at a point where the effect can actually
 be heard.
 
 Your own tracks are used for every exercise, except Mix balance and Mix check,
-which build their own mixes. Of the built-in ones, each exercise uses only those
-on which its effect can be heard: noise and hum on speech and on voice with
-guitar, for example, and width never on a mono one. The table is in
-`MaterialChoice`, and `MaterialUsefulnessTest` checks it: it runs every effect
-over every built-in track and compares the audible change.
+which mix a real band from its separate channels. Of the built-in ones, each
+exercise uses only those on which its effect can be heard: noise and hum on
+speech and on voice with guitar, for example, and width never on a mono one. The
+table is in `MaterialChoice`, and `MaterialUsefulnessTest` checks it: it runs
+every effect over every built-in track and compares the audible change.
 
 Rotation is not a convenience feature. A listener who hears the same eight bars
 for twenty questions starts recognising the passage rather than the processing.
@@ -155,6 +155,17 @@ guitar, a funk groove, two bands, an electronic track and a dense mix).
 | Band: Love and Grace | PlayingOutside | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/playingoutside/i-will-rise/love-and-grace/) |
 | Electronic: Macht Hoch die Tür | Timo Versemann | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freemusicarchive.org/music/timoversemann/goodbye-golgatha/macht-hoch-die-tur/) |
 | Dense mix: Shout Of Praise | Troy Sustarsic | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/troy-sustarsic/lord-youre-amazing/shout-of-praise/) |
+
+Mix balance and Mix check use three passages of one more song, recorded on
+separate channels:
+
+| Title | Artist | Licence | Source |
+| --- | --- | --- | --- |
+| Mix tape | Jim's Big Ego | [CC BY-SA 1.0](https://creativecommons.org/licenses/by-sa/1.0/) | [source](https://zenodo.org/records/4064926) (BASS-dB) |
+
+They are cut into loops and mixed anew. ShareAlike means that the files in
+`core-media/src/main/resources/multitrack` and mixes made from them stay under
+the same licence.
 
 The recordings are short excerpts, converted to 48 kHz and level-matched. The
 artists do not endorse this app. These licences cover the recordings, not the

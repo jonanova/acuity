@@ -5,12 +5,14 @@ import com.upmixtrainer.dsp.EffectChain
 import com.upmixtrainer.dsp.FeedbackResonanceEffect
 import com.upmixtrainer.dsp.LoopBuffer
 import com.upmixtrainer.dsp.MaterialPreference
-import com.upmixtrainer.dsp.MixBuilder
-import com.upmixtrainer.dsp.StemMixSource
-import com.upmixtrainer.dsp.MixElement
 import com.upmixtrainer.dsp.NotchFilterEffect
+import com.upmixtrainer.dsp.PartMix
+import com.upmixtrainer.dsp.StemMixSource
 import com.upmixtrainer.dsp.StereoEffect
 import com.upmixtrainer.dsp.ThirdOctave
+import com.upmixtrainer.media.BandChannel
+import com.upmixtrainer.media.BandPassage
+import com.upmixtrainer.media.BandRecording
 import com.upmixtrainer.media.MaterialDifficulty
 import com.upmixtrainer.media.MaterialKind
 import com.upmixtrainer.media.MaterialMetadata
@@ -412,11 +414,11 @@ class MixSetup(
  * The payoff is the comparison at the end. Once committed, the listener can
  * switch between their own mix and the reference balance and hear the
  * difference, with the per-channel errors shown. Being told "you were 4 dB out
- * on the hi-hat" teaches far more than a score, because it connects a number to
+ * on the cymbals" teaches far more than a score, because it connects a number to
  * something they just heard.
  *
- * The channels are rendered once per question and mixed live, so moving a
- * fader is heard immediately.
+ * It is a real band, and the reference is its own mix of the song. The channels
+ * are mixed live, so moving a fader is heard immediately.
  */
 class MixBalanceExercise : Exercise {
 
@@ -433,7 +435,7 @@ class MixBalanceExercise : Exercise {
     // from the other: a summed mix cannot give a channel back.
     override val suppliesOwnComparison: Boolean = true
 
-    private val elements = MixElement.DEFAULT
+    private val elements = BandRecording.CHANNELS
 
     /** How many channels, how many are out, by how much, and how close counts. */
     private data class Rung(
@@ -449,12 +451,12 @@ class MixBalanceExercise : Exercise {
         Rung(4, 2, 14.0, 3.5, "4 channels, two out"),
         Rung(5, 2, 12.0, 3.0, "5 channels"),
         Rung(6, 3, 10.0, 3.0, "6 channels, three out"),
-        Rung(7, 3, 9.0, 2.5, "Full band"),
-        Rung(8, 3, 8.0, 2.0, "Band and lead vocal"),
-        // The last two include both singers, where the judgement is between
-        // two voices rather than between a voice and a drum.
-        Rung(9, 4, 7.0, 2.0, "Two singers to balance"),
-        Rung(9, 4, 5.0, 1.5, "Two singers, fine balance"),
+        Rung(6, 3, 9.0, 2.5, "6 channels, closer"),
+        // From here on the backing singers are in, where the judgement is
+        // between voices rather than between a voice and a drum.
+        Rung(7, 3, 8.0, 2.0, "Whole band"),
+        Rung(7, 4, 7.0, 2.0, "Whole band, four out"),
+        Rung(7, 4, 5.0, 1.5, "Whole band, fine balance"),
     )
 
     override val levels: List<LevelDefinition> = rungs.mapIndexed { index, rung ->
@@ -470,7 +472,7 @@ class MixBalanceExercise : Exercise {
     private fun rungFor(level: LevelDefinition): Rung =
         rungs.getOrElse(level.level - 1) { rungs.first() }
 
-    fun channelsFor(level: LevelDefinition): List<MixElement> =
+    fun channelsFor(level: LevelDefinition): List<BandChannel> =
         elements.take(rungFor(level).channels)
 
     fun toleranceDbFor(level: LevelDefinition): Double = rungFor(level).toleranceDb
@@ -511,24 +513,26 @@ class MixBalanceExercise : Exercise {
         matchTolerance = rungFor(level).toleranceDb,
     )
 
-    /**
-     * Renders the channels and knocks several of them out of balance.
-     *
-     * A fresh arrangement each question, so neither the mix nor the answer can
-     * be learned.
-     */
+    /** The band, so that no track of the listener's is loaded, nor its sample rate used. It plays through [buildSetup]. */
+    override fun buildMaterial(sampleRate: Int, random: Random): ProgramMaterial =
+        ProgramMaterial(BAND_MATERIAL, LoopBuffer(FloatArray(2), BandRecording.SAMPLE_RATE))
+
+    /** Loads a passage of the band and knocks several of its channels out of balance. */
     fun buildSetup(level: LevelDefinition, random: Random, sampleRate: Int): MixSetup {
         val rung = rungFor(level)
         val available = channelsFor(level)
-        val seed = random.nextInt()
-        val stems = MixBuilder.renderStems(available, sampleRate, random = Random(seed))
-        val source = StemMixSource(stems, sampleRate)
+        require(sampleRate == BandRecording.SAMPLE_RATE) { "the band is recorded at ${BandRecording.SAMPLE_RATE} Hz" }
+        val names = available.map { it.name }
+        val passage = BandPassage.values().filter { it.channelNames.containsAll(names) }.random(random)
+        val source = StemMixSource(BandRecording.load(passage, available), sampleRate)
 
         // A random level on the whole mix, so the correct fader positions are
         // different every question and cannot be learned as a picture. The
         // scoring is gain-invariant, so this changes where the answer sits
-        // without changing what the answer is.
+        // without changing what the answer is. The master takes it back, so
+        // that every question plays at the same loudness.
         val trim = (random.nextDouble() * 2.0 - 1.0) * 6.0
+        source.setLoudness(PartMix.TARGET_LKFS - trim)
 
         val offsets = MutableList(available.size) { trim }
         val chosen = available.indices.shuffled(random).take(rung.misplaced.coerceAtMost(available.size))
@@ -536,19 +540,16 @@ class MixBalanceExercise : Exercise {
         for (index in chosen) {
             // Mostly pulled down, because that is the fault that hides a
             // channel; occasionally pushed up, so the listener cannot assume
-            // every error is in one direction.
+            // every error is in one direction. Never by less than counts as right.
             val magnitude = rung.spreadDb * (0.45 + random.nextDouble() * 0.55)
-            val offset = if (random.nextDouble() < 0.75) -magnitude else magnitude * 0.6
+            val offset = if (random.nextDouble() < 0.75) -magnitude else (magnitude * 0.6).coerceAtLeast(rung.toleranceDb + 0.5)
             offsets[index] = trim + offset
         }
         for (index in offsets.indices) source.setOffsetDb(index, offsets[index])
 
-        // The loudest part of the balanced mix anchors everything else. On
-        // this console that is the kick, which is what a live engineer builds
-        // a mix around anyway.
-        val anchor = available.indices.maxByOrNull { available[it].levelDb } ?: 0
-
-        return MixSetup(source, offsets, rung.toleranceDb, anchor, trim)
+        // The kick anchors everything else: it is what a live engineer builds
+        // a mix around.
+        return MixSetup(source, offsets, rung.toleranceDb, names.indexOf("Kick"), trim)
     }
 
     /**

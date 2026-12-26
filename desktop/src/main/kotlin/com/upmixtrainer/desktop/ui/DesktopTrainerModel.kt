@@ -255,7 +255,7 @@ data class DesktopUiState(
     /**
      * Whether a different take can be asked for.
      *
-     * Mix balance and mix check synthesise what they play and never use the
+     * Mix balance and mix check mix a band themselves and never use the
      * library, so there is nothing to swap there.
      */
     val canChangeTake: Boolean
@@ -804,10 +804,8 @@ class DesktopTrainerModel(
                 // Whatever can wait or fail comes first. Until the new question
                 // is certain to play, the old one stays, replays included.
                 //
-                // Channels are rendered once and mixed live, so moving a fader
-                // is heard immediately. The rendering itself synthesises eight
-                // seconds across every channel, which is far too much to do on
-                // the UI thread.
+                // The channels are mixed live, so moving a fader is heard
+                // immediately. Reading them all is too much for the UI thread.
                 val setup = if (exerciseForAudio is MixBalanceExercise) {
                     withContext(Dispatchers.Default) {
                         exerciseForAudio.buildSetup(

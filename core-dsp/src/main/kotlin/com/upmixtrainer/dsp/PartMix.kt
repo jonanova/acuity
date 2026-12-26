@@ -1,10 +1,5 @@
 package com.upmixtrainer.dsp
 
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
-import kotlin.random.Random
-
 /** The four things a mix-check question can get wrong. */
 enum class MixPart(val label: String) {
     VOCALS("Vocals"),
@@ -14,7 +9,7 @@ enum class MixPart(val label: String) {
 }
 
 /**
- * A ten-second song section built as three dry buses and one reverb return.
+ * A passage of a song built as three dry buses and one reverb return.
  *
  * Each part is set to its researched level relative to the whole mix, and
  * every rendered version is matched to [TARGET_LKFS]. The matching matters:
@@ -33,7 +28,7 @@ class PartMix private constructor(
 ) {
     private val dryParts = listOf(MixPart.VOCALS, MixPart.INSTRUMENTS, MixPart.DRUMS)
 
-    /** The mix with parts moved by these offsets, matched to TARGET_LKFS. Interleaved stereo, 10 s. */
+    /** The mix with parts moved by these offsets, matched to TARGET_LKFS. Interleaved stereo, as long as the channels. */
     fun render(offsetsDb: Map<MixPart, Double> = emptyMap()): FloatArray {
         val mix = assemble(offsetsDb, includeDry = dryParts.toSet(), includeReturn = true)
         val gain = decibelsToLinear(TARGET_LKFS - ProgrammeLoudness.lkfs(mix)).toFloat()
@@ -76,7 +71,6 @@ class PartMix private constructor(
 
     companion object {
         const val TARGET_LKFS = -20.0
-        const val SECONDS = 10
 
         /** Levels relative to the whole mix, in LU. */
         val TARGET_LU: Map<MixPart, Double> = mapOf(
@@ -86,28 +80,23 @@ class PartMix private constructor(
             MixPart.REVERB to -14.0,
         )
 
-        private val DRUM_NAMES = setOf("Kick", "Snare", "Hi-hat", "Tom")
-        private val VOCAL_NAMES = setOf("Lead vocal", "Harmony vocal")
+        private val DRUM_NAMES = setOf("Kick", "Snare", "Cymbals")
+        private val VOCAL_NAMES = setOf("Lead vocal", "Backing vocals")
         private const val HIGHPASS_HZ = 200.0
         private const val DECAY_SECONDS = 1.2
 
-        fun create(random: Random, sampleRate: Int = 48_000): PartMix {
-            val elements = arrangement(random)
-            val frames = SECONDS * sampleRate
-            val stems = MixBuilder.renderStems(elements, sampleRate, SECONDS, random)
-
-            // Same equal-power pan law as MixBuilder.build.
+        /** [stems] are the channels of a band, among them a singer, an instrument and a drum. */
+        fun create(stems: List<StemMixSource.Stem>, sampleRate: Int = 48_000): PartMix {
+            val frames = stems.minOf { it.samples.size }
             val dry = MixPart.values().filter { it != MixPart.REVERB }.associateWith { FloatArray(frames * 2) }
-            for ((element, stem) in elements.zip(stems)) {
-                val part = partOf(element.name)
-                val bus = dry.getValue(part)
+            for (stem in stems) {
+                val bus = dry.getValue(partOf(stem.name))
                 val gain = decibelsToLinear(stem.balancedLevelDb)
-                val angle = (stem.pan.coerceIn(-1.0, 1.0) + 1.0) * PI / 4.0
-                val left = cos(angle) * gain
-                val right = sin(angle) * gain
+                val left = stem.leftWeight * gain
+                val right = stem.rightWeight * gain
                 for (frame in 0 until frames) {
                     bus[frame * 2] += (stem.samples[frame] * left).toFloat()
-                    bus[frame * 2 + 1] += (stem.samples[frame] * right).toFloat()
+                    bus[frame * 2 + 1] += (stem.right[frame] * right).toFloat()
                 }
             }
 
@@ -123,22 +112,7 @@ class PartMix private constructor(
             }
             val returnGain = decibelsToLinear(TARGET_LU.getValue(MixPart.REVERB) - ProgrammeLoudness.lkfs(sends, sampleRate))
 
-            return PartMix(elements.map { it.name }, dry, wet, busGain, returnGain)
-        }
-
-        /** Kick, snare, hi-hat, bass and lead always; guitar and/or keys; tom and harmony by chance. */
-        private fun arrangement(random: Random): List<MixElement> {
-            val byName = MixElement.DEFAULT.associateBy { it.name }
-            val names = mutableListOf("Kick", "Snare", "Bass", "Hi-hat")
-            if (random.nextBoolean()) names += "Tom"
-            when (random.nextInt(3)) {
-                0 -> names += "Guitar"
-                1 -> names += "Keys"
-                else -> names += listOf("Guitar", "Keys")
-            }
-            names += "Lead vocal"
-            if (random.nextBoolean()) names += "Harmony vocal"
-            return names.map { byName.getValue(it) }
+            return PartMix(stems.map { it.name }, dry, wet, busGain, returnGain)
         }
 
         private fun partOf(name: String) = when (name) {

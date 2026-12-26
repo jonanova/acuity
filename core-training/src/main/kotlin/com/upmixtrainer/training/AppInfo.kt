@@ -88,8 +88,8 @@ object AppInfo {
 
     /** Material and licensing position. */
     const val MATERIAL_NOTICE =
-        "The built-in set is seven short excerpts of real recordings whose licences allow " +
-            "redistribution. They are credited in the manual, under About and disclaimer. A " +
+        "The built-in set is seven short excerpts of real recordings, and one band recorded on " +
+            "separate channels, all under licences that allow redistribution. They are credited in the manual, under About and disclaimer. A " +
             "track being free to download does not make it free to redistribute, which is why " +
             "no others are bundled. Any audio you load stays on your own machine and is never " +
             "transmitted anywhere."

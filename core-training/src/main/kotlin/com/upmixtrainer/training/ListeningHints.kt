@@ -154,7 +154,7 @@ object ListeningHints {
         val listenFor = when (fault.part to fault.tooMuch) {
             MixPart.VOCALS to true -> "The singer sits in front of the band, as if pasted on top, and the groove feels small."
             MixPart.VOCALS to false -> "You have to lean in for the words. The band swallows the ends of lines."
-            MixPart.INSTRUMENTS to true -> "Bass, guitar and keys crowd the singer, and the drums lose their edge."
+            MixPart.INSTRUMENTS to true -> "Bass and guitar crowd the singer, and the drums lose their edge."
             MixPart.INSTRUMENTS to false -> "Drums and voice are left on their own. The harmony is thin and the low end loses its floor."
             MixPart.DRUMS to true -> "Kick and snare jab out of the mix, and each hit pulls your ear off the singer."
             MixPart.DRUMS to false -> "The beat is there but does not push. Kick and snare sit behind the band."

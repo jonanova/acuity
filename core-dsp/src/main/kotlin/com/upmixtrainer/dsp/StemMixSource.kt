@@ -19,27 +19,33 @@ interface AudioSource {
  * A mix assembled at playback time from separate channels.
  *
  * Needed for the balance exercises, where the listener moves faders and has to
- * hear the result at once. Re-rendering eight seconds of synthesis on every
- * slider movement would be far too slow, and applying processing to a finished
- * stereo mix cannot recover a channel that has already been summed away.
+ * hear the result at once. Processing a finished stereo mix cannot recover a
+ * channel that has already been summed away.
  *
- * So the channels are rendered once when the question is set, and mixed here
- * per sample with gains that can change at any time. Moving a fader costs a
- * multiply.
+ * So the channels are kept apart and mixed here per sample, with gains that can
+ * change at any time. Moving a fader costs a multiply. They have to loop on
+ * their own: nothing is faded at the end.
  */
 class StemMixSource(
     private val stems: List<Stem>,
     val sampleRate: Int,
 ) : AudioSource {
 
-    /** One rendered channel, with where it sits and how loud it should be. */
+    /** One channel, with where it sits and how loud it should be. Mono unless [right] differs. */
     class Stem(
         val name: String,
-        val samples: DoubleArray,
+        val samples: FloatArray,
         val pan: Double,
         /** Fader position in a correctly balanced mix, in dB. */
         val balancedLevelDb: Double,
-    )
+        val right: FloatArray = samples,
+    ) {
+        // Equal power, so a fader move changes that channel's contribution
+        // without moving the whole image.
+        private val angle = (pan.coerceIn(-1.0, 1.0) + 1.0) * PI / 4.0
+        internal val leftWeight = cos(angle)
+        internal val rightWeight = sin(angle)
+    }
 
     /** Per-channel fader offset from the balanced position, in dB. */
     private val offsetsDb = DoubleArray(stems.size)
@@ -60,13 +66,22 @@ class StemMixSource(
     override var position: Int = 0
         private set
 
-    /**
-     * Scales the summed mix.
-     *
-     * Fixed rather than normalised per render, because a normalising step would
-     * quietly undo the fader the listener just moved.
-     */
-    private val masterGain: Double = stems.size.let { if (it == 0) 1.0 else 0.8 / kotlin.math.sqrt(it.toDouble()) }
+    /** Scales the summed mix. Only [setLoudness] moves it: following the mix would undo a fader move. */
+    private var masterGain: Double = 1.0
+
+    /** Sets the master so that the balanced mix plays at [lkfs]. For a new question, before it plays. */
+    fun setLoudness(lkfs: Double) {
+        val offsets = offsetsDb.copyOf()
+        offsetsDb.fill(0.0)
+        masterGain = 1.0
+        val balanced = FloatArray(loopFrames * 2)
+        reset()
+        read(balanced, loopFrames)
+        masterGain = decibelsToLinear(lkfs - ProgrammeLoudness.lkfs(balanced, sampleRate))
+        offsets.copyInto(offsetsDb)
+        appliedGain.fill(Double.NaN)
+        reset()
+    }
 
     fun channelNames(): List<String> = stems.map { it.name }
 
@@ -114,18 +129,11 @@ class StemMixSource(
             appliedGain[index] = target
             val step = if (framesToRead > 0) (target - start) / framesToRead else 0.0
 
-            // Equal power, so a fader move changes that channel's contribution
-            // without moving the whole image.
-            val angle = (stem.pan.coerceIn(-1.0, 1.0) + 1.0) * PI / 4.0
-            val leftWeight = cos(angle)
-            val rightWeight = sin(angle)
-
             var read = position
             var gain = start
             for (frame in 0 until framesToRead) {
-                val value = stem.samples[read]
-                out[frame * 2] += (value * gain * leftWeight).toFloat()
-                out[frame * 2 + 1] += (value * gain * rightWeight).toFloat()
+                out[frame * 2] += (stem.samples[read] * gain * stem.leftWeight).toFloat()
+                out[frame * 2 + 1] += (stem.right[read] * gain * stem.rightWeight).toFloat()
                 gain += step
                 read += 1
                 if (read >= loopFrames) read = 0

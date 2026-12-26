@@ -5,6 +5,8 @@ import com.upmixtrainer.dsp.LoopBuffer
 import com.upmixtrainer.dsp.MixPart
 import com.upmixtrainer.dsp.PartMix
 import com.upmixtrainer.dsp.StereoEffect
+import com.upmixtrainer.media.BandPassage
+import com.upmixtrainer.media.BandRecording
 import com.upmixtrainer.media.MaterialDifficulty
 import com.upmixtrainer.media.MaterialKind
 import com.upmixtrainer.media.MaterialMetadata
@@ -29,8 +31,24 @@ data class MixFault(val part: MixPart, val tooMuch: Boolean) {
     }
 }
 
+/** What plays in the two exercises that mix the band themselves. */
+internal val BAND_MATERIAL = MaterialMetadata(
+    id = "band",
+    title = "${BandRecording.TITLE}, ${BandRecording.ARTIST}",
+    artist = BandRecording.ARTIST,
+    source = BandRecording.SOURCE_URL,
+    licence = "${BandRecording.LICENCE}, ${BandRecording.LICENCE_URL}",
+    kind = MaterialKind.FULL_BAND,
+    difficulty = MaterialDifficulty.MEDIUM,
+    durationMs = 12_900,
+    sampleRate = BandRecording.SAMPLE_RATE,
+    channelCount = 2,
+)
+
 /**
  * Mix check: one part of a four-part mix is wrong; say which and which way.
+ *
+ * The mix is a real band, mixed here from its separate channels.
  *
  * The listener compares a balanced mix with one in which a part is too loud or
  * too quiet. Every version is matched in loudness, so the balance is the only
@@ -93,8 +111,9 @@ class MixCheckExercise : Exercise {
     override fun createEffect(value: Double, level: LevelDefinition, compensateLevel: Boolean): StereoEffect = BypassEffect
 
     override fun renderComparison(question: Question, level: LevelDefinition, sampleRate: Int, random: Random): RenderedComparison? {
-        val mix = PartMix.create(random, sampleRate)
-        val reference = ProgramMaterial(METADATA.copy(sampleRate = sampleRate), loopOf(mix.render(), sampleRate))
+        require(sampleRate == BandRecording.SAMPLE_RATE) { "the band is recorded at ${BandRecording.SAMPLE_RATE} Hz" }
+        val mix = PartMix.create(BandRecording.load(BandPassage.values().random(random)), sampleRate)
+        val reference = ProgramMaterial(BAND_MATERIAL, loopOf(mix.render(), sampleRate))
         return RenderedComparison(reference, hidesReference(level)) { code ->
             val fault = MixFault.of(code)
             val db = faultDb(fault.part, level) * if (fault.tooMuch) 1.0 else -1.0
@@ -102,22 +121,10 @@ class MixCheckExercise : Exercise {
         }
     }
 
-    // The default 50 ms crossfade would make the beat stumble at the loop point.
-    private fun loopOf(samples: FloatArray, sampleRate: Int) = LoopBuffer(samples, sampleRate, crossfadeMs = 10.0)
+    // The passages loop as they are. A crossfade would shorten them and make the beat stumble.
+    private fun loopOf(samples: FloatArray, sampleRate: Int) = LoopBuffer(samples, sampleRate, crossfadeMs = 0.0)
 
     companion object {
         const val ID = "live-mix-check"
-
-        private val METADATA = MaterialMetadata(
-            id = "mix-check",
-            title = "Generated mix",
-            source = "Acuity",
-            licence = "Generated at runtime; no third-party rights",
-            kind = MaterialKind.FULL_BAND,
-            difficulty = MaterialDifficulty.MEDIUM,
-            durationMs = 10_000,
-            sampleRate = 48_000,
-            channelCount = 2,
-        )
     }
 }
