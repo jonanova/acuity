@@ -51,6 +51,24 @@ class MixBalanceTest {
     }
 
     @Test
+    fun `a buried kick is named itself, not the channels measured against it`() = TestSession.use {
+        start(MIX_BALANCE)
+        balance()
+        // The whole mix belongs up to 6 dB higher or lower, at random. This is
+        // far enough out for the kick to be the wrong one in any case.
+        model.moveFader(0, MixSetup.positionOf(channels[0].levelDb - 15))
+        model.submit()
+
+        assertEquals(0.0, state.scorePercent, 0.0)
+        assertTrue(state.feedback!!, state.feedback!!.startsWith("Kick is furthest out"))
+        assertTrue(state.feedback!!, "against the others" in state.feedback!!)
+        val verdict = state.faders!!.verdict!!
+        assertEquals(-15.0, verdict.outByDb[0], 0.01)
+        for (channel in 1..3) assertEquals(0.0, verdict.outByDb[channel], 0.01)
+        assertNull("no single channel is the measure", verdict.measuredAgainst)
+    }
+
+    @Test
     fun `nothing tells the balance before the answer`() = TestSession.use {
         start(MIX_BALANCE)
         assertNull(state.faders!!.verdict)

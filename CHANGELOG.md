@@ -10,6 +10,8 @@ middle number (1.2.0 to 1.3.0), bug fixes alone raise the last one (1.2.0 to
 
 - Feedback ring-out: turning the notch onto the ringing stops it now. On levels 1
   and 2 it went on wherever the notch stood.
+- Android: when the kick is wrong in Mix balance, the kick is named. Before, the
+  answer named another channel that was right.
 
 ## 1.4.0 (2026-12-26)
 

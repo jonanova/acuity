@@ -126,7 +126,7 @@ internal fun FaderBank(faders: Faders, enabled: Boolean, onMove: (Int, Double) -
     Column {
         if (verdict != null) {
             Text(
-                "dB against ${faders.names[verdict.measuredAgainst]}",
+                "dB against ${verdict.measuredAgainst?.let(faders.names::get) ?: "the others"}",
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.End,
                 style = MaterialTheme.typography.labelMedium,
