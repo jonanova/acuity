@@ -86,6 +86,13 @@ class SilentDevice : MixerProvider() {
             return List(4) { part -> heard.map { it[part] }.sorted()[listen / 2] }
         }
 
+        /**
+         * [sound] of [writeSteadyTone] once everything has settled. Two seconds
+         * are left out, because compressor and distortion need up to one, and then
+         * it listens once round the tone, so that it does not matter where it starts.
+         */
+        fun settledSound(): List<Double> = sound(skip = 200, listen = 188)
+
         private fun line(): SourceDataLine {
             var bits = 0
             return fake("SilentLine") { method, arguments ->

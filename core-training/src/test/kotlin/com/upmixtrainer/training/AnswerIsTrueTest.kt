@@ -7,6 +7,7 @@ import com.upmixtrainer.dsp.ProgrammeLoudness
 import com.upmixtrainer.dsp.StereoEffect
 import com.upmixtrainer.media.BandPassage
 import com.upmixtrainer.media.BandRecording
+import com.upmixtrainer.media.BandSong
 import com.upmixtrainer.media.MaterialPool
 import com.upmixtrainer.media.MaterialReference
 import com.upmixtrainer.media.ProgramMaterial
@@ -111,7 +112,7 @@ class AnswerIsTrueTest {
             val claim = claims[exercise.id] ?: continue
             val session = TrainingSessionController(exercise, MaterialPool(listOf(track), Random(1)), SessionConfig(compensateLevel = false))
             val shown = runBlocking {
-                session.nextQuestion { ProgramMaterial(BAND_MATERIAL, LoopBuffer(noise(), RATE)) }
+                session.nextQuestion { ProgramMaterial(materialOf(BandSong.MIX_TAPE), LoopBuffer(noise(), RATE)) }
             }!!
             for (option in shown.question.options) {
                 val sound = claim.measure(session.auditionEffectFor(option.value, shown.question, shown.level))

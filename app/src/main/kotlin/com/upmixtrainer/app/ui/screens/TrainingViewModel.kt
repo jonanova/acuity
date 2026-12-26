@@ -371,7 +371,7 @@ class TrainingViewModel(
                         activeSlot = if (twoIntervals) FIRST else null,
                         audition = null,
                         isPlaying = true,
-                        materialTitle = material.metadata.title,
+                        materialTitle = mix?.title ?: material.metadata.title,
                     )
                 }
             } catch (e: UnsupportedMaterialException) {

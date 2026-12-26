@@ -21,10 +21,13 @@ class DifferentTrackTest : ScreenTest() {
     @Test
     fun `the sound goes on, however often the track is changed`() {
         for (exercise in listOf("live-room-modes", "live-stage-wash")) {
-            start(exercise)
-            changeTrack(times = 3_000)
-            assertEquals(exercise, 3_000, state.takeChanges)
-            assertTrue(exercise, SilentDevice.level() > 0.0)
+            // Matching the loudness takes 30 ms each time, so fewer with it.
+            for ((compensate, times) in listOf(false to 3_000, true to 300)) {
+                start(exercise, compensateLevel = compensate)
+                changeTrack(times)
+                assertEquals(exercise, times, state.takeChanges)
+                assertTrue(exercise, SilentDevice.level() > 0.0)
+            }
         }
     }
 
@@ -62,6 +65,6 @@ class DifferentTrackTest : ScreenTest() {
 
     private fun changedLevel(): Double {
         screen.act { screen.model.switchTo(ComparisonPath.B) }
-        return 20 * log10(SilentDevice.level())
+        return 20 * log10(SilentDevice.settledSound().first())
     }
 }

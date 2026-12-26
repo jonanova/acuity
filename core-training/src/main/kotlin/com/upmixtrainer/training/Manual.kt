@@ -1,6 +1,6 @@
 package com.upmixtrainer.training
 
-import com.upmixtrainer.media.BandRecording
+import com.upmixtrainer.media.BandSong
 import com.upmixtrainer.media.RECORDINGS
 
 /** A piece of manual content. */
@@ -571,7 +571,7 @@ object Manual {
                 "ended from the reference, in decibels relative to that anchor, so " +
                 "\"the cymbals are 5 dB shy\" is directly actionable. If the kick itself is " +
                 "the one that is out, it is named, and measured against the other channels.\n\n" +
-                "The band is real, and the reference comes from its own mix of the song. The " +
+                "The bands are real, and the reference comes from their own mix of the song. The " +
                 "cymbals are the two microphones above the drum kit, so they carry a little of " +
                 "the kick and the snare too.\n\n" +
                 "Treat the reference as one good balance rather than the only one. " +
@@ -750,15 +750,14 @@ object Manual {
                 RECORDINGS.map {
                     "${it.title}, by ${it.artist}. Licence: ${it.licence} (${it.licenceUrl}). " +
                         "Source: ${it.sourceUrl}"
-                } + (
-                    "${BandRecording.TITLE}, by ${BandRecording.ARTIST}, on separate channels. " +
-                        "Licence: ${BandRecording.LICENCE} (${BandRecording.LICENCE_URL}). " +
-                        "Source: ${BandRecording.SOURCE_URL}"
-                    ),
+                } + BandSong.values().map {
+                    "${it.title}, by ${it.artist}, on separate channels. Licence: ${it.licence} (${it.licenceUrl}). " +
+                        "Source: ${it.sourceUrl}"
+                },
             ),
             p(
-                "Mix balance and Mix check use three passages of ${BandRecording.TITLE}, cut into loops, " +
-                    "and mix them anew. These passages and mixes are under the same licence.",
+                "Mix balance and Mix check use passages of the last ${BandSong.values().size} songs, cut into loops, " +
+                    "and mix them anew. The passages and mixes of ${BandSong.MIX_TAPE.title} are under the same licence.",
             ),
             h("Warranty"),
             p(AppInfo.WARRANTY_NOTICE),

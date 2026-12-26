@@ -928,7 +928,7 @@ class DesktopTrainerModel(
                         isPaused = false,
                         correctAnswerLabel = null,
                         chosenAnswerLabel = null,
-                        nowPlaying = material.metadata.title,
+                        nowPlaying = mixSetup?.title ?: material.metadata.title,
                         outputDescription = engine.outputDescription,
                         busy = false,
                     )

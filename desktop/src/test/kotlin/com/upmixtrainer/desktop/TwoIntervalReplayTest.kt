@@ -59,7 +59,7 @@ class TwoIntervalReplayTest : ScreenTest() {
         repeat(2) {
             screen.press(Key.Spacebar)
             assertEquals(where, state.activePath, screen.audiblePath)
-            put(state.activePath, SilentDevice.sound(SETTLING_BLOCKS, LOOP_BLOCKS).map { 20 * log10(it.coerceAtLeast(1e-3)) })
+            put(state.activePath, SilentDevice.settledSound().map { 20 * log10(it.coerceAtLeast(1e-3)) })
         }
         assertEquals(where, 2, size)
     }
@@ -71,12 +71,6 @@ class TwoIntervalReplayTest : ScreenTest() {
          * 0.05 dB, and that must not go unnoticed.
          */
         val SPREAD_DB = listOf(0.035, 0.035, 0.035, 0.07)
-
-        /** Two seconds of sound. The distortion matches its own level and needs half a second for it. */
-        const val SETTLING_BLOCKS = 200
-
-        /** Once round the tone, so that it does not matter where in it the listening starts. */
-        const val LOOP_BLOCKS = 188
         val PARTS = listOf("left", "right", "difference", "peak")
     }
 }

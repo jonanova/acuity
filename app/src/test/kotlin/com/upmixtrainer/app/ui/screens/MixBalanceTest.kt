@@ -1,7 +1,7 @@
 package com.upmixtrainer.app.ui.screens
 
 import com.upmixtrainer.dsp.ComparisonPath
-import com.upmixtrainer.media.BandRecording
+import com.upmixtrainer.media.BandSong
 import com.upmixtrainer.training.MixSetup
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,7 +16,7 @@ class MixBalanceTest {
     @Test
     fun `a fader is heard at once`() = TestSession.use {
         start(MIX_BALANCE)
-        assertEquals(listOf("Kick", "Snare", "Bass", "Lead vocal"), state.faders!!.names)
+        assertEquals(channels.map { it.name }, state.faders!!.names)
         val before = rms(heardSecond())
 
         for (channel in 0..3) model.moveFader(channel, 0.0)
@@ -40,7 +40,7 @@ class MixBalanceTest {
     fun `a buried channel is named with how far it is out`() = TestSession.use {
         start(MIX_BALANCE)
         balance()
-        model.moveFader(2, MixSetup.positionOf(BandRecording.CHANNELS[2].levelDb - 9))
+        model.moveFader(2, MixSetup.positionOf(channels[2].levelDb - 9))
         model.submit()
 
         assertEquals(0.0, state.scorePercent, 0.0)
@@ -90,7 +90,7 @@ class MixBalanceTest {
         assertTrue(state.curves.isEmpty())
         assertNotNull(state.faders)
         // No track of the listener is playing.
-        assertEquals("Mix tape, Jim's Big Ego", state.materialTitle)
+        assertTrue(state.materialTitle, BandSong.values().any { state.materialTitle == "${it.title}, ${it.artist}" })
     }
 
     @Test
@@ -106,8 +106,12 @@ class MixBalanceTest {
         assertTrue(rms(heardSecond()) > 0.0)
     }
 
+    /** The four channels of the song on the screen. */
+    private val TestSession.channels
+        get() = BandSong.values().single { state.materialTitle.startsWith(it.title) }.channels.take(4)
+
     private fun TestSession.balance(louderByDb: Double = 0.0) {
-        for ((channel, element) in BandRecording.CHANNELS.take(state.faders!!.names.size).withIndex()) {
+        for ((channel, element) in channels.withIndex()) {
             model.moveFader(channel, MixSetup.positionOf(element.levelDb + louderByDb))
         }
     }

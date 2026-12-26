@@ -80,7 +80,7 @@ class PartMix private constructor(
         )
 
         private val DRY_PARTS = listOf(MixPart.VOCALS, MixPart.INSTRUMENTS, MixPart.DRUMS)
-        private val DRUM_NAMES = setOf("Kick", "Snare", "Cymbals")
+        private val DRUM_NAMES = setOf("Kick", "Snare", "Cymbals", "Percussion")
         private val VOCAL_NAMES = setOf("Lead vocal", "Backing vocals")
         private const val HIGHPASS_HZ = 200.0
         private const val DECAY_SECONDS = 1.2

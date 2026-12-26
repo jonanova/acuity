@@ -34,7 +34,7 @@ class PartMixTest {
     }
 
     @Test fun `moving every part together changes nothing, so reverb follows the faders`() {
-        val mix = mixes.getValue(BandPassage.CHORUS)
+        val mix = mixes.getValue(BandPassage.MIX_TAPE_CHORUS)
         val balanced = mix.render()
         val lowered = mix.render(mapOf(MixPart.VOCALS to -6.0, MixPart.INSTRUMENTS to -6.0, MixPart.DRUMS to -6.0))
         for (i in balanced.indices) assertEquals(balanced[i], lowered[i], 1e-3f)

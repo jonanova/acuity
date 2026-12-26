@@ -29,11 +29,14 @@ class SessionVarietyTest {
                 if (shown.question.isMatch) session.answerMatch(shown.question.matchTarget!!, 500)
                 else session.answer(if (random.nextInt(3) > 0) shown.question.correctIndex else 0, 500)
                 val loop = shown.material.loop
-                Triple(shown.material.metadata.title, loop.position, loop.loopFrames)
+                val start = loop.position
+                val sound = FloatArray(PASSAGE_FRAMES * 2).also { loop.read(it, PASSAGE_FRAMES) }
+                loop.seek(start)
+                shown.material.metadata.title to sound.contentHashCode()
             }
             heard.zipWithNext().forEachIndexed { index, (a, b) -> assertNotEquals("${exercise.id}, questions ${index + 1} and ${index + 2}", a, b) }
             val fewest = when {
-                exercise.suppliesOwnComparison -> 3 // The band has no more.
+                exercise.suppliesOwnComparison -> 7 // Of nine.
                 exercise.materialPreference == MaterialPreference.QUIET_MOMENTS -> 4 // Two recordings with two real pauses each.
                 else -> 8
             }
@@ -50,5 +53,10 @@ class SessionVarietyTest {
         } finally {
             Locale.setDefault(before)
         }
+    }
+
+    private companion object {
+        /** Enough to tell two passages apart. */
+        const val PASSAGE_FRAMES = 4_800
     }
 }

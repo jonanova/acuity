@@ -228,13 +228,18 @@ class TrainingSessionController(
         return result
     }
 
-    /** What the listener will hear: the loop from its start, read before the player takes it over. */
+    /**
+     * What the listener will hear, read before the player takes it over. A short
+     * loop is read whole and from its beginning, so that the same recording is
+     * always matched by the same amount, wherever it starts to play.
+     */
     private var excerpt: FloatArray? = null
 
     private fun excerptOf(material: ProgramMaterial): FloatArray {
         val start = material.loop.position
         val frames = minOf(material.loop.loopFrames, EXCERPT_SECONDS * REFERENCE_SAMPLE_RATE)
         val samples = FloatArray(frames * 2)
+        if (frames == material.loop.loopFrames) material.loop.seek(0)
         material.loop.read(samples, frames)
         material.loop.seek(start)
         return samples

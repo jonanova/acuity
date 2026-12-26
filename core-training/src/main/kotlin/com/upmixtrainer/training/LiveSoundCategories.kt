@@ -13,6 +13,7 @@ import com.upmixtrainer.dsp.ThirdOctave
 import com.upmixtrainer.media.BandChannel
 import com.upmixtrainer.media.BandPassage
 import com.upmixtrainer.media.BandRecording
+import com.upmixtrainer.media.BandSong
 import com.upmixtrainer.media.MaterialDifficulty
 import com.upmixtrainer.media.MaterialKind
 import com.upmixtrainer.media.MaterialMetadata
@@ -281,6 +282,8 @@ class MixSetup(
      * answer sits without changing what the right answer is.
      */
     val globalTrimDb: Double = 0.0,
+    /** The song and who plays it, for the screen. */
+    val title: String = "",
 ) {
     val channelNames: List<String> get() = source.channelNames()
 
@@ -469,8 +472,6 @@ class MixBalanceExercise : Exercise {
     // from the other: a summed mix cannot give a channel back.
     override val suppliesOwnComparison: Boolean = true
 
-    private val elements = BandRecording.CHANNELS
-
     /** How many channels, how many are out, by how much, and how close counts. */
     private data class Rung(
         val channels: Int,
@@ -506,8 +507,15 @@ class MixBalanceExercise : Exercise {
     private fun rungFor(level: LevelDefinition): Rung =
         rungs.getOrElse(level.level - 1) { rungs.first() }
 
-    fun channelsFor(level: LevelDefinition): List<BandChannel> =
-        elements.take(rungFor(level).channels)
+    /** The passages in which enough channels play for [level], and in which its smallest error can be heard. */
+    fun passagesFor(level: LevelDefinition): List<BandPassage> = BandPassage.values().filter {
+        it.channels.size >= rungFor(level).channels &&
+            // Bass and guitar cover a kick that is 2 dB out.
+            !(it == BandPassage.AN_EVENING_TO_MYSELF_CHORUS && rungFor(level).spreadDb < 7.0)
+    }
+
+    fun channelsFor(level: LevelDefinition, passage: BandPassage): List<BandChannel> =
+        passage.channels.take(rungFor(level).channels)
 
     fun toleranceDbFor(level: LevelDefinition): Double = rungFor(level).toleranceDb
 
@@ -547,17 +555,17 @@ class MixBalanceExercise : Exercise {
         matchTolerance = rungFor(level).toleranceDb,
     )
 
-    /** The band, so that no track of the listener's is loaded, nor its sample rate used. It plays through [buildSetup]. */
+    /** Stands in for the band, so that no track of the listener's is loaded, nor its sample rate used. What plays, and its name, comes from [buildSetup]. */
     override fun buildMaterial(sampleRate: Int, random: Random): ProgramMaterial =
-        ProgramMaterial(BAND_MATERIAL, LoopBuffer(FloatArray(2), BandRecording.SAMPLE_RATE))
+        ProgramMaterial(materialOf(BandSong.values().first()), LoopBuffer(FloatArray(2), BandRecording.SAMPLE_RATE))
 
     /** Loads a passage of the band and knocks several of its channels out of balance. */
     fun buildSetup(level: LevelDefinition, random: Random, sampleRate: Int): MixSetup {
         val rung = rungFor(level)
-        val available = channelsFor(level)
+        val passage = BandPassage.draw(random, passagesFor(level))
+        val available = channelsFor(level, passage)
         require(sampleRate == BandRecording.SAMPLE_RATE) { "the band is recorded at ${BandRecording.SAMPLE_RATE} Hz" }
         val names = available.map { it.name }
-        val passage = BandPassage.draw(random, BandPassage.values().filter { it.channelNames.containsAll(names) })
         val source = StemMixSource(BandRecording.load(passage, available), sampleRate)
 
         // A random level on the whole mix, so the correct fader positions are
@@ -583,7 +591,7 @@ class MixBalanceExercise : Exercise {
 
         // The kick anchors everything else: it is what a live engineer builds
         // a mix around.
-        return MixSetup(source, offsets, rung.toleranceDb, names.indexOf("Kick"), trim)
+        return MixSetup(source, offsets, rung.toleranceDb, names.indexOf("Kick"), trim, materialOf(passage.song).title)
     }
 
     /**

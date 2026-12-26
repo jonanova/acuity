@@ -7,6 +7,7 @@ import com.upmixtrainer.dsp.PartMix
 import com.upmixtrainer.dsp.StereoEffect
 import com.upmixtrainer.media.BandPassage
 import com.upmixtrainer.media.BandRecording
+import com.upmixtrainer.media.BandSong
 import com.upmixtrainer.media.MaterialDifficulty
 import com.upmixtrainer.media.MaterialKind
 import com.upmixtrainer.media.MaterialMetadata
@@ -31,16 +32,16 @@ data class MixFault(val part: MixPart, val tooMuch: Boolean) {
     }
 }
 
-/** What plays in the two exercises that mix the band themselves. */
-internal val BAND_MATERIAL = MaterialMetadata(
-    id = "band",
-    title = "${BandRecording.TITLE}, ${BandRecording.ARTIST}",
-    artist = BandRecording.ARTIST,
-    source = BandRecording.SOURCE_URL,
-    licence = "${BandRecording.LICENCE}, ${BandRecording.LICENCE_URL}",
+/** What plays in the two exercises that mix a band themselves. */
+internal fun materialOf(song: BandSong) = MaterialMetadata(
+    id = "band-${song.folder}",
+    title = "${song.title}, ${song.artist}",
+    artist = song.artist,
+    source = song.sourceUrl,
+    licence = "${song.licence}, ${song.licenceUrl}",
     kind = MaterialKind.FULL_BAND,
     difficulty = MaterialDifficulty.MEDIUM,
-    durationMs = 12_900,
+    durationMs = 15_000,
     sampleRate = BandRecording.SAMPLE_RATE,
     channelCount = 2,
 )
@@ -48,7 +49,7 @@ internal val BAND_MATERIAL = MaterialMetadata(
 /**
  * Mix check: one part of a four-part mix is too loud or too quiet; say which.
  *
- * The mix is a real band, mixed here from its separate channels.
+ * The mix is a real band, one of four songs, mixed here from its separate channels.
  *
  * The listener compares a balanced mix with one in which a part is too loud or
  * too quiet. Every version is matched in loudness, so the balance is the only
@@ -130,8 +131,9 @@ class MixCheckExercise : Exercise {
 
     override fun renderComparison(question: Question, level: LevelDefinition, sampleRate: Int, random: Random): RenderedComparison? {
         require(sampleRate == BandRecording.SAMPLE_RATE) { "the band is recorded at ${BandRecording.SAMPLE_RATE} Hz" }
-        val mix = PartMix.create(BandRecording.load(BandPassage.draw(random)), sampleRate)
-        val reference = ProgramMaterial(BAND_MATERIAL, loopOf(mix.render(), sampleRate))
+        val passage = BandPassage.draw(random)
+        val mix = PartMix.create(BandRecording.load(passage), sampleRate)
+        val reference = ProgramMaterial(materialOf(passage.song), loopOf(mix.render(), sampleRate))
         return RenderedComparison(reference, hidesReference(level)) { code ->
             val fault = MixFault.of(code)
             val db = faultDb(fault.part, level) * if (fault.tooMuch) 1.0 else -1.0

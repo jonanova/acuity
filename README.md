@@ -162,16 +162,20 @@ guitar, a funk groove, two bands, an electronic track and a dense mix).
 | Electronic: Macht Hoch die Tür | Timo Versemann | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freemusicarchive.org/music/timoversemann/goodbye-golgatha/macht-hoch-die-tur/) |
 | Dense mix: Shout Of Praise | Troy Sustarsic | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://freemusicarchive.org/music/troy-sustarsic/lord-youre-amazing/shout-of-praise/) |
 
-Mix balance and Mix check use three passages of one more song, recorded on
+Mix balance and Mix check use nine passages of four more songs, recorded on
 separate channels:
 
 | Title | Artist | Licence | Source |
 | --- | --- | --- | --- |
 | Mix tape | Jim's Big Ego | [CC BY-SA 1.0](https://creativecommons.org/licenses/by-sa/1.0/) | [source](https://zenodo.org/records/4064926) (BASS-dB) |
+| Extraordinary | Tom McKenzie | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://zenodo.org/records/19683001) (AlbumDB) |
+| An Evening To Myself | Tom McKenzie | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://zenodo.org/records/19683001) (AlbumDB) |
+| Let The Light In | Tom McKenzie | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [source](https://zenodo.org/records/19683001) (AlbumDB) |
 
-They are cut into loops and mixed anew. ShareAlike means that the files in
-`core-media/src/main/resources/multitrack` and mixes made from them stay under
-the same licence.
+They are cut into loops and mixed anew; some tracks are added up to one channel,
+and a few quiet ones are left out. ShareAlike means that the files in
+`core-media/src/main/resources/multitrack/mix-tape` and mixes made from them stay
+under the same licence.
 
 The recordings are short excerpts, converted to 48 kHz and level-matched. The
 artists do not endorse this app. These licences cover the recordings, not the

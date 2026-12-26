@@ -6,6 +6,12 @@ middle number (1.2.0 to 1.3.0), bug fixes alone raise the last one (1.2.0 to
 
 ## Unreleased
 
+### Added
+
+- Three more songs in Mix balance and Mix check: "Extraordinary", "An Evening To
+  Myself" and "Let The Light In" by Tom McKenzie. With "Mix tape" that makes nine
+  passages, and never the same song twice in a row.
+
 ### Changed
 
 - New app icon, the same on computer and phone: two level meters, the right one a
@@ -21,8 +27,7 @@ middle number (1.2.0 to 1.3.0), bug fixes alone raise the last one (1.2.0 to
 - In ten exercises one version was louder than the other, by up to 10 dB, so you
   could answer without hearing what the question was about. Both versions are now
   equally loud on the recording that is playing, also with your own songs.
-- Mix balance and Mix check never play the same passage twice in a row, and most
-  other exercises start in twice as many places of each recording.
+- Most exercises start in twice as many places of each recording.
 - High-pass filter starts at 100 Hz instead of 63 Hz. On small speakers nobody
   could hear the lower steps.
 - Numbers look the same everywhere: some buttons said "3,0 dB", others "0.5 dB".

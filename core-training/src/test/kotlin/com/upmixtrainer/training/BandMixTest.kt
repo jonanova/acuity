@@ -5,6 +5,7 @@ import com.upmixtrainer.dsp.ProgrammeLoudness
 import com.upmixtrainer.dsp.StemMixSource
 import com.upmixtrainer.media.BandPassage
 import com.upmixtrainer.media.BandRecording
+import com.upmixtrainer.media.BandSong
 import com.upmixtrainer.media.MaterialPool
 import com.upmixtrainer.media.MaterialReference
 import kotlinx.coroutines.runBlocking
@@ -28,27 +29,29 @@ class BandMixTest {
         val exercise = MixCheckExercise()
         // One seed for each passage.
         val seeds = BandPassage.values().map { p -> (0..99).first { BandPassage.values().random(Random(it)) == p } }
-        val missed = seeds.parallelStream().map { seed ->
+        // A few at a time: each holds a dozen mixes in memory.
+        val missed = seeds.chunked(3).flatMap { some -> some.parallelStream().map { seed ->
             exercise.levels.distinctBy { l -> l.optionValues.size to exercise.faultDb(MIX_PARTS.first(), l) }.flatMap { level ->
                 val question = exercise.nextQuestion(0, level, TaskType.IDENTIFY, true, Random(1))
                 val comparison = exercise.renderComparison(question, level, REFERENCE_SAMPLE_RATE, Random(seed))!!
                 val sounds = listOf("balanced" to Hearing.analyse(samples(comparison.reference.loop))) +
                     level.optionValues.map { exercise.formatValue(it) to Hearing.analyse(samples(comparison.version(it))) }
                 sounds.indices.flatMap { a -> (0 until a).map { b -> sounds[a] to sounds[b] } }
-                    .map { (a, b) -> "level ${level.level}, seed $seed: ${a.first} / ${b.first}" to change(a.second, b.second) }
+                    .map { (a, b) -> "level ${level.level}, ${BandPassage.values()[seeds.indexOf(seed)]}: ${a.first} / ${b.first}" to change(a.second, b.second) }
                     .filter { it.second < Hearing.AUDIBLE_DB }
             }
-        }.collect(Collectors.toList()).flatten()
+        }.collect(Collectors.toList()).flatten() }
         assertTrue(missed.joinToString("\n") { "${it.first}: %.1f dB".format(it.second) }, missed.isEmpty())
     }
 
     @Test
     fun `every channel is missed when its fader is as little out as it ever starts`() {
         val exercise = MixBalanceExercise()
-        val missed = exercise.levels.flatMap { l -> BandPassage.values().map { l to it } }.parallelStream().flatMap { (level, passage) ->
-            val channels = exercise.channelsFor(level)
-            if (!passage.channelNames.containsAll(channels.map { it.name })) return@flatMap emptyList<String>().stream()
-            val source = StemMixSource(BandRecording.load(passage, channels), REFERENCE_SAMPLE_RATE)
+        val missed = BandPassage.values().flatMap { passage ->
+            val all = BandRecording.load(passage)
+            exercise.levels.filter { passage in exercise.passagesFor(it) }.parallelStream().flatMap { level ->
+            val channels = exercise.channelsFor(level, passage)
+            val source = StemMixSource(all.take(channels.size), REFERENCE_SAMPLE_RATE)
             source.setLoudness(-20.0)
             fun heard(): Hearing.Sound {
                 val out = FloatArray(source.loopFrames * 2)
@@ -67,7 +70,8 @@ class BandMixTest {
                     else "level ${level.level}, $passage: ${channels[i].name} by %.1f dB changes %.1f dB".format(db, change)
                 }
             }.stream()
-        }.collect(Collectors.toList())
+            }.collect(Collectors.toList())
+        }
         assertTrue(missed.joinToString("\n"), missed.isEmpty())
     }
 
@@ -82,6 +86,7 @@ class BandMixTest {
             assertEquals("seed $seed", -20.0, ProgrammeLoudness.lkfs(out, REFERENCE_SAMPLE_RATE), 0.2)
             assertTrue("seed $seed peaks at ${out.maxOf { abs(it) }}", out.maxOf { abs(it) } < 0.89f)
             assertEquals("Kick", setup.anchorName)
+            assertTrue(setup.title, BandSong.values().any { setup.title == "${it.title}, ${it.artist}" })
         }
     }
 
@@ -95,7 +100,6 @@ class BandMixTest {
         val pool = MaterialPool(listOf(MaterialReference("test", "1", "A song")), Random(1))
         val shown = TrainingSessionController(exercise, pool, SessionConfig(questionCount = 10))
             .nextQuestion { error("the user's song was loaded") }!!
-        assertEquals("Mix tape, Jim's Big Ego", shown.material.metadata.title)
         assertEquals(BandRecording.SAMPLE_RATE, shown.material.metadata.sampleRate)
     }
 
