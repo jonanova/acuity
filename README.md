@@ -117,7 +117,7 @@ Good to know:
 | Mix check (which part of a generated mix is wrong, and which way) | Implemented and unit tested |
 | Windows desktop app (.exe) | Implemented, runs |
 | Mac desktop app (.dmg) | Builds and starts on Apple silicon with macOS 15 |
-| Android app | Not yet run on a physical device. Builds only with `-Pandroid.overrideVersionCheck=true` on Gradle 8.5, and without two unused files that do not compile (`DataStoreTrainerStore.kt`, `CsvExporter.kt`). |
+| Android app | Not yet run on a physical device. Builds only with `-Pandroid.overrideVersionCheck=true` on Gradle 8.5 |
 | CSV export, localisation | Started; the apps do not use them yet |
 | Binaural categories | Not started |
 

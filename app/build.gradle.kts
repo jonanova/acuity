@@ -28,7 +28,6 @@ android {
         // Kept in step with AppInfo.VERSION, which the desktop installer and
         // the in-application About page also read from.
         versionName = "1.0.0"
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
