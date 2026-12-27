@@ -285,8 +285,6 @@ class MixSetup(
 ) {
     val channelNames: List<Words> get() = source.channelNames().map(BandChannel::labelOf)
 
-    val anchorName: Words get() = channelNames.getOrElse(anchorChannel) { Words("the anchor", "Der Anker") }
-
     val misplacedChannels: List<Int> =
         startingOffsetsDb.indices.filter { abs(startingOffsetsDb[it] - globalTrimDb) > 0.01 }
 

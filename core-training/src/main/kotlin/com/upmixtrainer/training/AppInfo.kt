@@ -86,22 +86,22 @@ object AppInfo {
     val HEARING_SAFETY_NOTICE = Words(
         "Do not listen too loud. This app plays long tones and noise, often through headphones. " +
             "Loud sound for a long time damages your hearing, and that never heals. " +
-            "Choose a comfortable volume during the calibration. Take a break about every " +
+            "Set a comfortable volume before you start. Take a break about every " +
             "twenty minutes. Turn it down at once if anything is unpleasant.",
         "Hör nicht zu laut. Diese App spielt lange Töne und Rauschen, oft über Kopfhörer. " +
             "Lauter Klang über lange Zeit schadet deinem Gehör, und das heilt nie wieder. " +
-            "Wähl beim Kalibrieren eine angenehme Lautstärke. Mach ungefähr alle zwanzig " +
+            "Stell vor dem Anfangen eine angenehme Lautstärke ein. Mach ungefähr alle zwanzig " +
             "Minuten eine Pause. Dreh sofort leiser, wenn etwas unangenehm ist.",
     )
 
     /** The limits of what the results mean. */
     val ACCURACY_NOTICE = Words(
         "Your score says how you did today, with this music and these headphones or speakers. " +
-            "The calibration measures your ears and your headphones together and cannot tell " +
+            "The app always measures your ears and your headphones together and cannot tell " +
             "them apart. So it is not a hearing test and does not replace one. If you think that " +
             "you hear badly, see an ear doctor or an audiologist.",
         "Dein Ergebnis sagt, wie es heute lief, mit dieser Musik und diesen Kopfhörern oder Boxen. " +
-            "Die Kalibrierung misst deine Ohren und deine Kopfhörer zusammen und kann sie nicht " +
+            "Die App misst immer deine Ohren und deine Kopfhörer zusammen und kann sie nicht " +
             "trennen. Sie ist also kein Hörtest und ersetzt keinen. Wenn du glaubst, dass du " +
             "schlecht hörst, geh zum Ohrenarzt oder zu einem Hörakustiker.",
     )

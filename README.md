@@ -303,10 +303,12 @@ These are tracked as work, not as finished features:
   it.
 - Six categories are catalogued but not implemented, including all three that
   need binaural rendering.
-- The Android screens have no interaction tests. `app/src/test` tests a training
-  session without a device: marking, playback, saving. The desktop tests use the
-  session screen with mouse and keys, but neither in a real window nor with a
-  real sound device.
+- The screens of both apps are drawn and used by tests, but neither in a real
+  window, nor on a real phone, nor with a real sound device. The tests of the
+  Android screens are in `desktop/src/test` (`PhoneTest`, `PhoneTourTest`), because
+  a computer can draw them without an emulator. They use the letters of the
+  computer, so a line may break elsewhere on a phone.
+- The hearing calibration exists only on Mac and Windows.
 - The German texts and the plain help pages have not been proofread by a person, and
   no child has tried them. Tests only measure how easy the sentences are.
 

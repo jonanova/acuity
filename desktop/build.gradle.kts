@@ -29,6 +29,13 @@ dependencies {
     testImplementation(libs.junit)
 }
 
+// The screens of the Android app need nothing of a phone but what
+// `src/test/kotlin/androidx` stands in for. So they are drawn and tested here too.
+kotlin.sourceSets.test {
+    kotlin.srcDir(rootProject.file("app/src/main/kotlin"))
+    kotlin.exclude("**/MainActivity.kt", "**/DeviceAudioEngine.kt", "**/AudioFileDecoder.kt", "**/LocalFileProvider.kt")
+}
+
 val osName: String = System.getProperty("os.name")
 val isMacOs = osName.startsWith("Mac")
 

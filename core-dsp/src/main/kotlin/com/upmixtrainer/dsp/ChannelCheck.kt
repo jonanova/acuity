@@ -47,6 +47,19 @@ enum class ChannelCheck(val label: Words, val expectation: Words) {
             "Das sollte breit klingen und keine Mitte haben. Wird es sehr leise oder verschwindet, mischt irgendetwas links und rechts zusammen.",
         ),
     ),
+    ;
+
+    companion object {
+        /** Above the checks. */
+        val PURPOSE = Words(
+            "Check first that left and right really come out left and right. Otherwise you cannot do the exercises about space.",
+            "Prüf zuerst, ob links und rechts wirklich links und rechts ankommen. Sonst kannst du die Übungen zum Raum nicht lösen.",
+        )
+
+        /** What to expect of the one that plays. As long as none does, the most important one is introduced. */
+        fun advice(playing: ChannelCheck?): Words = playing?.expectation
+            ?: (Words("The most important one is \"${OUT_OF_PHASE.label.en}\". ", "Am wichtigsten ist „${OUT_OF_PHASE.label.de}“. ") + OUT_OF_PHASE.expectation)
+    }
 }
 
 /** Generates the [ChannelCheck] signals. */

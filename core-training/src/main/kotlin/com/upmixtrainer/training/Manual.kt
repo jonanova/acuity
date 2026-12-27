@@ -79,12 +79,12 @@ object Manual {
                     "Nimm Kopfhörer mit Kabel, wenn du welche hast. Kabellose verändern den Klang ein wenig von selbst.",
                 ),
                 w(
-                    "Do the channel check. You find it in Preferences, under Audio and devices. It tells you whether left and right really come out left and right.",
-                    "Mach die Kanalprüfung. Du findest sie in den Einstellungen unter Audio und Geräte. Sie zeigt dir, ob links und rechts wirklich links und rechts ankommen.",
+                    "Do the channel check. You find it in Preferences. It tells you whether left and right really come out left and right.",
+                    "Mach die Kanalprüfung. Du findest sie in den Einstellungen. Sie zeigt dir, ob links und rechts wirklich links und rechts ankommen.",
                 ),
                 w(
-                    "Do the calibration. It measures which tones you can hear with your headphones. Then the app does not ask you about tones that you cannot hear.",
-                    "Mach die Kalibrierung. Sie misst, welche Töne du mit deinen Kopfhörern hörst. Dann fragt dich die App nicht nach Tönen, die du nicht hören kannst.",
+                    "On Mac and Windows, do the calibration too. It measures which tones you can hear with your headphones. Then the app does not ask you about tones that you cannot hear.",
+                    "Mach auf Mac und Windows auch die Kalibrierung. Sie misst, welche Töne du mit deinen Kopfhörern hörst. Dann fragt dich die App nicht nach Tönen, die du nicht hören kannst.",
                 ),
                 w(
                     "Add five to ten songs that you know very well. If you know how a song sounds, you notice at once when something is different.",
@@ -129,13 +129,13 @@ object Manual {
             h("Levels", "Stufen"),
             p(
                 "Most exercises have eight levels. If you are right three times in a row, you go up one level. " +
-                    "If you are wrong twice in a row, you go down one. The bar beside the level shows how far you are.",
+                    "If you are wrong twice in a row, you go down one. The bar under the level shows how far you are.",
                 "Die meisten Übungen haben acht Stufen. Liegst du dreimal hintereinander richtig, steigst du eine Stufe auf. " +
-                    "Liegst du zweimal hintereinander falsch, gehst du eine zurück. Der Balken neben der Stufe zeigt, wie weit du bist.",
+                    "Liegst du zweimal hintereinander falsch, gehst du eine zurück. Der Balken unter der Stufe zeigt, wie weit du bist.",
             ),
             p(
-                "Every exercise has its own level. In an Assessment it is saved at once, so you lose nothing when you close the app.",
-                "Jede Übung hat ihre eigene Stufe. Beim Test wird sie sofort gespeichert. Du verlierst also nichts, wenn du die App schließt.",
+                "Every exercise has its own level. In an Assessment every new level is saved at once, even if you then close the app in the middle.",
+                "Jede Übung hat ihre eigene Stufe. Beim Test wird jede neue Stufe sofort gespeichert, auch wenn du die App danach mittendrin schließt.",
             ),
             h("Practice and Assessment", "Üben und Test"),
             ManualBlock.Table(
@@ -274,8 +274,8 @@ object Manual {
                 "Ist eine Seite nur ganz wenig zu spät, gibt es gar kein Echo. Der Klang neigt sich nur zu einer Seite.",
             ),
             p(
-                "Perhaps the calibration showed that your ears are different. Then these exercises are harder for you. That is not your fault.",
-                "Vielleicht hat die Kalibrierung gezeigt, dass deine Ohren verschieden sind. Dann sind diese Übungen für dich schwerer. Dafür kannst du nichts.",
+                "Perhaps one of your ears hears better than the other. Then these exercises are harder for you. That is not your fault.",
+                "Vielleicht hört eins deiner Ohren besser als das andere. Dann sind diese Übungen für dich schwerer. Dafür kannst du nichts.",
             ),
         ),
     )
@@ -472,16 +472,18 @@ object Manual {
             h("The sound does not move to the side", "Der Klang rückt nicht zur Seite"),
             p(
                 "Then something mixes left and right together after the app. Try \"${CHANNEL_CHECK.en}\" in the channel check: " +
-                    "it should sound wide. If it nearly disappears, that is the reason.",
+                    "it should sound wide. If it nearly disappears, that is the reason. " +
+                    "On an Android phone it can be the setting Mono audio. It is in the settings of the phone, under Accessibility.",
                 "Dann mischt etwas hinter der App links und rechts zusammen. Probier „${CHANNEL_CHECK.de}“ in der Kanalprüfung aus: " +
-                    "Das sollte breit klingen. Verschwindet es fast, ist das der Grund.",
+                    "Das sollte breit klingen. Verschwindet es fast, ist das der Grund. " +
+                    "Auf einem Android-Handy kann es die Einstellung Mono-Audio sein. Sie steht in den Einstellungen vom Handy unter Bedienungshilfen.",
             ),
             h("I cannot hear the highest tones", "Ich höre die höchsten Töne nicht"),
             p(
-                "Do the calibration. After it, the app asks you only about tones that you can hear. Many people do not hear the highest ones, " +
-                    "and the older they get, the more are missing.",
-                "Mach die Kalibrierung. Danach fragt dich die App nur nach Tönen, die du hören kannst. Viele Menschen hören die höchsten nicht, " +
-                    "und je älter sie werden, desto mehr fehlen.",
+                "Many people do not hear the highest ones, and the older they get, the more are missing. " +
+                    "On Mac and Windows, do the calibration. After it, the app asks you only about tones that you can hear.",
+                "Viele Menschen hören die höchsten nicht, und je älter sie werden, desto mehr fehlen. " +
+                    "Mach auf Mac und Windows die Kalibrierung. Danach fragt dich die App nur nach Tönen, die du hören kannst.",
             ),
             h("I suddenly make more mistakes", "Ich mache plötzlich mehr Fehler"),
             p(

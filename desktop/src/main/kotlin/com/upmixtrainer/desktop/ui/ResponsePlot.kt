@@ -143,18 +143,15 @@ private fun DrawScope.drawBadge(
     geometry: PlotGeometry,
 ) {
     if (curve.badge.isEmpty()) return
-    val x = geometry.xFor(curve.badgeFrequencyHz, size.width)
     val y = geometry.yFor(curve.badgeMagnitudeDb, size.height)
     val measured = textMeasurer.measure(curve.badge.text, TextStyle(color = colour, fontSize = 13.sp))
     val frequencies = textMeasurer.measure("20", labelStyle).size.height
-    // No room beyond the tip of a curve that fills the height: beside it, then.
-    val atTheEdge = abs(curve.badgeMagnitudeDb) >= geometry.rangeDb - 1
     // Outside the curve, so the badge never sits on the line it labels.
     val offsetY = if (curve.badgeMagnitudeDb >= 0) -measured.size.height - 4f else 4f
     drawText(
         measured,
         topLeft = Offset(
-            (if (atTheEdge) x + 8f else x - measured.size.width / 2f).coerceIn(0f, size.width - measured.size.width),
+            geometry.badgeLeft(curve, measured.size.width, size.width),
             (y + offsetY).coerceIn(0f, size.height - measured.size.height - frequencies),
         ),
     )

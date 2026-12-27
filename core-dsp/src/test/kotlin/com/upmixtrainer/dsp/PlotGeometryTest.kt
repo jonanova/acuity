@@ -46,6 +46,23 @@ class PlotGeometryTest {
     }
 
     @Test
+    fun `the name of a curve never lies on its tip`() {
+        fun left(hz: Double, db: Double, width: Float = this.width) = geometry.badgeLeft(
+            ResponseCurve(Words.same("Ring"), doubleArrayOf(hz), doubleArrayOf(db)),
+            60,
+            width,
+        )
+
+        assertEquals("beyond the tip", geometry.xFor(1000.0, width) - 30f, left(1000.0, 6.0), 0.01f)
+        for (hz in listOf(20.0, 63.0, 1000.0, 12_500.0, 16_000.0, 20_000.0)) for (db in listOf(12.0, -12.0)) for (width in listOf(300f, 1000f)) {
+            val left = left(hz, db, width)
+            val tip = geometry.xFor(hz, width)
+            assertTrue("$hz Hz, $width: $left", left >= 0f && left + 60f <= width)
+            assertTrue("$hz Hz, $width: $left is on the tip at $tip", left >= tip + 8f || left + 60f <= tip - 8f)
+        }
+    }
+
+    @Test
     fun `x and frequency conversions round trip`() {
         for (frequency in listOf(20.0, 100.0, 440.0, 1000.0, 6300.0, 20_000.0)) {
             val x = geometry.xFor(frequency, width)

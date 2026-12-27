@@ -66,10 +66,10 @@ class EveryTextTest {
         for (level in balance.levels) for (seed in 1..6) {
             val setup = balance.buildSetup(level, Random(seed), REFERENCE_SAMPLE_RATE)
             val left = setup.currentOffsetsDb()
-            add("mix balance", setup.title, setup.anchorName, Verdicts.balance(setup, left, false), Verdicts.balance(setup, left, true))
+            add("mix balance", setup.title, Verdicts.comparedWith(setup.channelNames[setup.anchorChannel]), Verdicts.comparedWith(null), Verdicts.balance(setup, left, false), Verdicts.balance(setup, left, true))
             add("mix balance", *setup.channelNames.toTypedArray())
         }
-        add("level", Verdicts.levelChange(LevelChange(1, 2)), Verdicts.levelChange(LevelChange(2, 1)))
+        add("level", Verdicts.levelChange(LevelChange(1, 2)), Verdicts.levelChange(LevelChange(2, 1)), Verdicts.correctInARow(1, 3))
 
         for (mode in TrainingMode.values()) add("mode", mode.displayName, mode.consequence)
         for (mode in RotationMode.values()) add("rotation", mode.title, mode.description)
@@ -118,6 +118,18 @@ class EveryTextTest {
             listOf(words.en, words.de).any { "Words(" in it || "null" in it || Regex("\\{[A-Z]}").containsMatchIn(it) || "  " in it || " ." in it || ".." in it }
         }
         assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+    }
+
+    /** The Android app has none, and shows the same manual. */
+    @Test
+    fun `the manual says where there is a calibration`() {
+        val about = Regex("calibrat|kalibrier", RegexOption.IGNORE_CASE)
+        val manual = Manual.sections.flatMap { section -> section.blocks.flatMap { it.texts } } + AppInfo.notices
+        val told = manual.filter { about.containsMatchIn(it.en) || about.containsMatchIn(it.de) }
+        assertTrue("nothing about it", told.isNotEmpty())
+        for (words in told) for (text in listOf(words.en, words.de)) {
+            assertTrue("\"$text\" is not true on Android", "Mac" in text && "Windows" in text)
+        }
     }
 
     @Test

@@ -199,10 +199,7 @@ private fun AudioPage(state: DesktopUiState, model: DesktopTrainerModel) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         PageHeader(
             PreferencePage.AUDIO,
-            tr(
-                "Check first that left and right really come out left and right. Otherwise you cannot do the exercises about space.",
-                "Prüf zuerst, ob links und rechts wirklich links und rechts ankommen. Sonst kannst du die Übungen zum Raum nicht lösen.",
-            ),
+            ChannelCheck.PURPOSE.text,
         )
 
         Text(
@@ -227,11 +224,7 @@ private fun AudioPage(state: DesktopUiState, model: DesktopTrainerModel) {
             OutlinedButton(onClick = model::stopCheck) { Text(tr("Stop", "Stopp"), fontSize = 11.sp) }
             Spacer(Modifier.height(10.dp))
         }
-        InfoNote(
-            state.activeCheck?.expectation?.text ?: ChannelCheck.OUT_OF_PHASE.let { check ->
-                tr("The most important one is \"${check.label.en}\". ", "Am wichtigsten ist „${check.label.de}“. ") + check.expectation.text
-            },
-        )
+        InfoNote(ChannelCheck.advice(state.activeCheck).text)
 
         Spacer(Modifier.height(22.dp))
         SettingSwitch(

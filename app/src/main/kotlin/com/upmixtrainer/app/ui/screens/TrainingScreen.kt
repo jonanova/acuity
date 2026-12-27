@@ -1,21 +1,26 @@
 package com.upmixtrainer.app.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -33,8 +38,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -46,6 +54,9 @@ import com.upmixtrainer.language.Words
 import com.upmixtrainer.language.tr
 import com.upmixtrainer.training.CORRECT_ANSWER
 import com.upmixtrainer.training.Instructions
+import com.upmixtrainer.training.ListeningHint
+import com.upmixtrainer.training.SessionProgress
+import com.upmixtrainer.training.Verdicts
 import com.upmixtrainer.training.YOUR_ANSWER
 
 /**
@@ -58,11 +69,13 @@ import com.upmixtrainer.training.YOUR_ANSWER
  *
  * On a phone the same elements stack vertically, with the plot still given the
  * most space, because the plot is where the answer is chosen. What does not fit
- * scrolls; the verdict and the controls below it always stay in view.
+ * scrolls; the controls always stay in view.
  */
 @Composable
 fun TrainingScreen(
     viewModel: TrainingViewModel,
+    /** Opens the page of the manual about an exercise. */
+    onHelp: (categoryId: String) -> Unit,
     onFinished: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -76,144 +89,209 @@ fun TrainingScreen(
     // Next after the last question ends the session, so it also leaves it.
     LaunchedEffect(state.summary) { if (state.summary != null) onFinished() }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        // Title and the way out, on one line. Leaving a session was previously
-        // impossible without finishing all its trials or killing the
-        // application: onFinished existed but only fired on completion, and
-        // there was no back handling at all.
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
+    val scroll = rememberScrollState()
+    LaunchedEffect(state.trial, state.revealAnswer) { scroll.scrollTo(0) }
+    BoxWithConstraints(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        // On a phone lying on its side the controls alone fill the height. Then all of it scrolls.
+        val low = maxHeight < 400.dp
+        Column(
+            modifier = (if (low) Modifier.verticalScroll(scroll) else Modifier).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                text = state.categoryTitle.text.uppercase(),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Light,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.weight(1f),
-            )
-            OutlinedButton(onClick = onFinished) { Text(tr("End session", "Training beenden")) }
-        }
-
-        val hasQuestion = state.trial > 0
-        if (hasQuestion) {
-            Question(state, viewModel, Modifier.weight(1f, fill = false))
-        } else if (state.loading) {
-            LoadingSign(tr("Loading the first question\u2026", "Die erste Frage wird geladen\u2026"))
-        }
-
-        state.warning?.let { warning ->
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.15f),
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(Modifier.padding(12.dp)) {
-                    Text(warning.text, style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = viewModel::dismissWarning) { Text("OK") }
+            // The title has a line of its own. Beside a button there is no room for
+            // the long words of German, which were cut in two there.
+            Column {
+                Text(
+                    text = state.categoryTitle.text.uppercase(),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Light,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(
+                        onClick = { state.categoryId?.let(onHelp) },
+                        // Its text lines up with the title, the glow of a tap goes a little beyond.
+                        modifier = Modifier.offset(x = (-8).dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp),
+                    ) {
+                        Text(tr("What should I listen for?", "Worauf soll ich achten?"), fontSize = 13.sp)
+                    }
+                    OutlinedButton(onClick = onFinished, contentPadding = PaddingValues(horizontal = 14.dp)) {
+                        Text(tr("End session", "Training beenden"), fontSize = 13.sp)
+                    }
                 }
             }
-        }
 
-        state.feedback?.let { feedback ->
-            Text(
-                text = feedback.text,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
+            val hasQuestion = state.trial > 0
+            if (hasQuestion) {
+                Question(state, viewModel, scroll.takeUnless { low }, if (low) Modifier else Modifier.weight(1f, fill = false))
+            } else if (state.loading) {
+                LoadingSign(tr("Loading the first question\u2026", "Die erste Frage wird geladen\u2026"))
+            }
 
-        if (state.referenceHidden) {
-            Text(
-                text = Instructions.REFERENCE_HIDDEN.text,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+            state.warning?.let { warning ->
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.15f),
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(warning.text, style = MaterialTheme.typography.bodyMedium)
+                        TextButton(onClick = viewModel::dismissWarning) { Text("OK") }
+                    }
+                }
+            }
 
-        state.clock?.let { ClockBar(it, startsWith = state.processedLabel.text) }
-        state.sweep?.let { NotchSweep(it, enabled = !state.revealAnswer, viewModel::sweepTo) }
+            if (state.referenceHidden) {
+                Text(
+                    text = Instructions.REFERENCE_HIDDEN.text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
 
-        // A mix has nothing to be compared with until it is handed in.
-        if (hasQuestion && (state.faders == null || state.revealAnswer)) {
-            ComparisonControls(state, viewModel)
-        }
+            state.clock?.let { ClockBar(it, startsWith = state.processedLabel.text) }
+            if (!state.revealAnswer) state.sweep?.let { NotchSweep(it, enabled = true, viewModel::sweepTo) }
 
-        // A question that failed to load cannot be answered, only skipped.
-        val canContinue = state.revealAnswer || state.loadFailed
-        if (hasQuestion && state.loading) {
-            LoadingSign(tr("Loading the next question\u2026", "Die nächste Frage wird geladen\u2026"))
-        } else if (hasQuestion || canContinue) {
-            Button(
-                onClick = if (canContinue) viewModel::nextQuestion else viewModel::submit,
-                enabled = canContinue || state.selectedIndex != null ||
-                    state.sweep != null || state.faders != null,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(if (canContinue) tr("Next question", "Nächste Frage") else tr("Confirm answer", "Antwort bestätigen"))
+            // A mix has nothing to be compared with until it is handed in.
+            if (hasQuestion && (state.faders == null || state.revealAnswer)) {
+                ComparisonControls(state, viewModel)
+            }
+
+            // A question that failed to load cannot be answered, only skipped.
+            val canContinue = state.revealAnswer || state.loadFailed
+            if (hasQuestion && state.loading) {
+                LoadingSign(tr("Loading the next question\u2026", "Die nächste Frage wird geladen\u2026"))
+            } else if (hasQuestion || canContinue) {
+                Button(
+                    onClick = if (canContinue) viewModel::nextQuestion else viewModel::submit,
+                    enabled = canContinue || state.selectedIndex != null ||
+                        state.sweep != null || state.faders != null,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(if (canContinue) tr("Next question", "Nächste Frage") else tr("Confirm answer", "Antwort bestätigen"))
+                }
+            }
+
+            if (hasQuestion) {
+                StatusStrip(
+                    level = state.level,
+                    trial = state.trial,
+                    totalTrials = state.totalTrials,
+                    scorePercent = state.scorePercent,
+                    progress = state.progress,
+                )
             }
         }
+    }
+}
 
-        if (hasQuestion) {
-            StatusStrip(
-                level = state.level,
-                trial = state.trial,
-                totalTrials = state.totalTrials,
-                scorePercent = state.scorePercent,
+/** What to listen for next time, set apart from the verdict. */
+@Composable
+private fun Hint(hint: ListeningHint) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Text(tr("LISTEN FOR", "ACHTE AUF"), fontSize = 9.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        Text(hint.listenFor.text, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold)
+        hint.why?.let { Text(it.text, fontSize = 12.sp, lineHeight = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+}
+
+/** What is asked, or how it was answered, and the answers to choose from. */
+@Composable
+private fun Question(
+    state: TrainingUiState,
+    model: TrainingViewModel,
+    /** How far it is scrolled, if it does that by itself and not with the whole screen. */
+    scroll: ScrollState?,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(modifier) {
+        val room = maxHeight
+        Column(if (scroll != null) Modifier.verticalScroll(scroll) else Modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (state.curves.isEmpty()) {
+                Task(state)
+            } else {
+                // The first of the answers below shows its top edge: otherwise nobody would look for them there.
+                val more = if (state.revealAnswer || state.optionLabels.isNotEmpty()) 40.dp else 0.dp
+                TextAndPlot(room - more, text = { Task(state) }) {
+                    val sweep = state.sweep
+                    ResponsePlot(
+                        curves = state.curves,
+                        // The plot of a sweep is the listener's notch, then the ringing.
+                        selectedIndex = if (sweep != null) 0.takeUnless { sweep.correct } else state.selectedIndex,
+                        correctIndex = if (sweep != null) 1 else state.correctIndex,
+                        revealAnswer = state.revealAnswer,
+                        onSelect = model::select,
+                    )
+                }
+            }
+
+            // Once it is only there to be looked at, it leaves its place to the plot.
+            if (state.revealAnswer) state.sweep?.let { NotchSweep(it, enabled = false, onSweep = {}) }
+            state.faders?.let { FaderBank(it, enabled = !state.revealAnswer, model::moveFader) }
+
+            // The option grid is always present, even when a plot is shown: the plot
+            // is the fast path for people who think in curves, the grid is the
+            // accessible path and the only path for non-spectral categories.
+            AnswerGrid(
+                labels = state.optionLabels.map { it.text },
+                badges = state.optionBadges,
+                selectedIndex = state.selectedIndex,
+                correctIndex = state.correctIndex,
+                revealAnswer = state.revealAnswer,
+                onSelect = model::select,
             )
         }
     }
 }
 
-/** What is asked, and the answers to choose from. */
+/** The question and what plays, and after the answer the verdict in their place. */
 @Composable
-private fun Question(state: TrainingUiState, model: TrainingViewModel, modifier: Modifier = Modifier) {
-    val scroll = rememberScrollState()
-    LaunchedEffect(state.trial) { scroll.scrollTo(0) }
-    Column(
-        modifier.verticalScroll(scroll),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(state.instruction.text, style = MaterialTheme.typography.bodyMedium)
-        Text(
-            text = state.materialTitle.text,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
-        if (state.curves.isNotEmpty()) {
-            val sweep = state.sweep
-            ResponsePlot(
-                curves = state.curves,
-                // The plot of a sweep is the listener's notch, then the ringing.
-                selectedIndex = if (sweep != null) 0.takeUnless { sweep.correct } else state.selectedIndex,
-                correctIndex = if (sweep != null) 1 else state.correctIndex,
-                revealAnswer = state.revealAnswer,
-                onSelect = model::select,
-                modifier = Modifier.fillMaxWidth(),
+private fun Task(state: TrainingUiState) {
+    val feedback = state.feedback
+    Column(verticalArrangement = Arrangement.spacedBy(if (feedback == null) 12.dp else 8.dp)) {
+        Text((feedback ?: state.instruction).text, style = MaterialTheme.typography.bodyMedium)
+        if (feedback == null) {
+            Text(
+                text = state.materialTitle.text,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        state.levelChange?.let {
+            Text(it.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+        }
+        state.hint?.let { Hint(it) }
+    }
+}
 
-        state.faders?.let { FaderBank(it, enabled = !state.revealAnswer, model::moveFader) }
-
-        // The option grid is always present, even when a plot is shown: the plot
-        // is the fast path for people who think in curves, the grid is the
-        // accessible path and the only path for non-spectral categories.
-        AnswerGrid(
-            labels = state.optionLabels.map { it.text },
-            badges = state.optionBadges,
-            selectedIndex = state.selectedIndex,
-            correctIndex = state.correctIndex,
-            revealAnswer = state.revealAnswer,
-            onSelect = model::select,
-        )
+/** The [plot] below the [text], as high as [room] allows, so that both can be seen without scrolling. */
+@Composable
+private fun TextAndPlot(room: Dp, text: @Composable () -> Unit, plot: @Composable () -> Unit) {
+    Layout({
+        Box { text() }
+        Box { plot() }
+    }) { (textBox, plotBox), constraints ->
+        val above = textBox.measure(constraints.copy(minHeight = 0))
+        val top = above.height + 12.dp.roundToPx()
+        val height = (room - top.toDp()).coerceIn(100.dp, 260.dp).roundToPx()
+        val below = plotBox.measure(Constraints.fixed(constraints.maxWidth, height))
+        layout(constraints.maxWidth, top + height) {
+            above.place(0, 0)
+            below.place(0, top)
+        }
     }
 }
 
@@ -397,7 +475,7 @@ private fun ComparisonButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier,
-        contentPadding = NarrowPadding,
+        contentPadding = PaddingValues(4.dp),
         colors = if (active) {
             ButtonDefaults.buttonColors(containerColor = colour, contentColor = AcuityColours.OnAccent)
         } else {
@@ -407,29 +485,58 @@ private fun ComparisonButton(
             )
         },
     ) {
-        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, fontSize = 13.sp, lineHeight = 15.sp, textAlign = TextAlign.Center)
     }
 }
 
-/** Level, trial and score, always visible, as on the desktop trainers. */
+/** Level, trial, score and the way to the next level, always visible, as on the desktop trainers. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StatusStrip(
     level: Int,
     trial: Int,
     totalTrials: Int,
     scorePercent: Double,
+    progress: SessionProgress?,
     modifier: Modifier = Modifier,
 ) {
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surface)
             .padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(24.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        StatusItem(tr("Level", "Stufe"), level.toString())
-        StatusItem(tr("Question", "Frage"), "$trial / $totalTrials")
-        StatusItem(tr("Score", "Ergebnis"), Words.percent(scorePercent / 100.0).text)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            StatusItem(tr("Level", "Stufe"), level.toString())
+            StatusItem(tr("Question", "Frage"), "$trial / $totalTrials")
+            StatusItem(tr("Score", "Ergebnis"), Words.percent(scorePercent / 100.0).text)
+        }
+        progress?.let { NextLevel(it) }
+    }
+}
+
+/** A bar that is full when the next level is reached. */
+@Composable
+private fun NextLevel(progress: SessionProgress) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        repeat(progress.correctToAdvance) { index ->
+            Box(
+                Modifier
+                    .size(width = 18.dp, height = 5.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(
+                        if (index < progress.correctStreak || progress.atTopLevel) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.surfaceVariant,
+                    ),
+            )
+        }
+        Text(
+            if (progress.atTopLevel) tr("Top level", "Höchste Stufe") else Verdicts.correctInARow(progress.correctStreak, progress.correctToAdvance).text,
+            modifier = Modifier.padding(start = 4.dp),
+            fontSize = 11.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

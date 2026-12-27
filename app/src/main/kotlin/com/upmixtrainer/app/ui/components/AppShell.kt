@@ -25,12 +25,17 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.upmixtrainer.app.ui.Destination
 import com.upmixtrainer.app.ui.theme.AcuityColours
+import com.upmixtrainer.app.ui.theme.AcuityMetrics
+import com.upmixtrainer.language.tr
 import com.upmixtrainer.training.AppInfo
 import com.upmixtrainer.training.AppLogo
 import com.upmixtrainer.training.TrainingMode
@@ -66,29 +71,30 @@ fun AcuityTopBar(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth().background(AcuityColours.Chrome)) {
-        Row(
-            Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BrandMark(Modifier.size(26.dp, 24.dp))
-            Spacer(Modifier.width(10.dp))
-            Text(
-                AppInfo.NAME.uppercase(),
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 3.sp,
-                color = Color.White,
-            )
-
-            Spacer(Modifier.weight(1f))
-
-            ModeSwitch(mode, onModeChange, modeChangeEnabled)
-            Spacer(Modifier.width(8.dp))
+        Row(Modifier.fillMaxWidth().height(56.dp).padding(end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Gets what the way to the settings leaves, however large the letters are.
+            Row(Modifier.weight(1f).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                BrandMark(Modifier.size(26.dp, 24.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    AppInfo.NAME.uppercase(),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 2.sp,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                ModeSwitch(mode, onModeChange, modeChangeEnabled)
+            }
+            val name = tr("Preferences", "Einstellungen")
             Box(
                 Modifier
-                    .size(40.dp)
+                    .size(AcuityMetrics.TouchTarget)
                     .clip(RoundedCornerShape(8.dp))
-                    .clickable(onClick = onOpenPreferences),
+                    .clickable(onClick = onOpenPreferences)
+                    .semantics { contentDescription = name },
                 contentAlignment = Alignment.Center,
             ) {
                 GearGlyph()
@@ -130,7 +136,7 @@ private fun ModeSwitch(
                     .clip(RoundedCornerShape(5.dp))
                     .background(fill)
                     .clickable(enabled = enabled && !selected) { onModeChange(option) }
-                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                    .padding(horizontal = 9.dp, vertical = 11.dp),
             ) {
                 Text(
                     option.displayName.text,

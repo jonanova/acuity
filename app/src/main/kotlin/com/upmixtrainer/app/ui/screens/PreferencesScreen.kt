@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -31,6 +32,7 @@ import com.upmixtrainer.app.ui.AppUiState
 import com.upmixtrainer.app.ui.AppViewModel
 import com.upmixtrainer.app.ui.components.BrandMark
 import com.upmixtrainer.app.ui.theme.AcuityColours
+import com.upmixtrainer.dsp.ChannelCheck
 import com.upmixtrainer.language.Language
 import com.upmixtrainer.language.tr
 import com.upmixtrainer.media.BuiltInSignalProvider
@@ -48,6 +50,9 @@ import com.upmixtrainer.training.AppInfo
 fun PreferencesScreen(
     state: AppUiState,
     model: AppViewModel,
+    /** The channel check that plays, if one does. */
+    activeCheck: ChannelCheck?,
+    onCheck: (ChannelCheck) -> Unit,
     onAddMusic: () -> Unit,
     onRemoveTrack: (MaterialReference) -> Unit,
     onClose: () -> Unit,
@@ -150,6 +155,11 @@ fun PreferencesScreen(
             }
         }
 
+        item { SettingsLabel(tr("Channel check", "Kanalprüfung")) }
+        item { Text(ChannelCheck.PURPOSE.text, fontSize = 12.sp, color = AcuityColours.Muted) }
+        items(ChannelCheck.entries) { check -> CheckRow(check.label.text, playing = check == activeCheck) { onCheck(check) } }
+        item { InfoNote(ChannelCheck.advice(activeCheck).text) }
+
         item { SettingsLabel(tr("Listening", "Hören")) }
         item {
             SettingSwitch(
@@ -206,6 +216,25 @@ fun PreferencesScreen(
         }
 
         item { Spacer(Modifier.height(16.dp)) }
+    }
+}
+
+/** One of the channel checks. A tap plays it, another one stops it. */
+@Composable
+private fun CheckRow(label: String, playing: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(8.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(if (playing) AcuityColours.Selected else AcuityColours.Sunken)
+            .border(1.dp, if (playing) AcuityColours.Accent else AcuityColours.Outline, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 14.dp),
+    ) {
+        val colour = if (playing) AcuityColours.Accent else AcuityColours.Body
+        Text(label, fontSize = 13.sp, color = colour, modifier = Modifier.weight(1f))
+        Text(if (playing) tr("Stop", "Stopp") else tr("Play", "Abspielen"), fontSize = 12.sp, color = colour)
     }
 }
 

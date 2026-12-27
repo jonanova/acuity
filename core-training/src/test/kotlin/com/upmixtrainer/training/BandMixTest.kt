@@ -85,7 +85,7 @@ class BandMixTest {
             repeat(2) { setup.source.seek(0); setup.source.read(out, setup.source.loopFrames) }
             assertEquals("seed $seed", -20.0, ProgrammeLoudness.lkfs(out, REFERENCE_SAMPLE_RATE), 0.2)
             assertTrue("seed $seed peaks at ${out.maxOf { abs(it) }}", out.maxOf { abs(it) } < 0.89f)
-            assertEquals("Kick", setup.anchorName.en)
+            assertEquals("Kick", setup.channelNames[setup.anchorChannel].en)
             assertTrue(setup.title.en, BandSong.values().any { setup.title.en == "${it.title}, ${it.artist}" })
         }
     }

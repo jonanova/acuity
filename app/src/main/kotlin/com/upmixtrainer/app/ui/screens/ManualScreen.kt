@@ -18,10 +18,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,15 +40,21 @@ import com.upmixtrainer.training.ManualSection
  * cannot differ between them.
  */
 @Composable
-fun ManualScreen(modifier: Modifier = Modifier) {
-    var openSection by remember { mutableStateOf<ManualSection?>(null) }
-    val section = openSection
-
+fun ManualScreen(
+    /** The id of the open section, or null for the contents. */
+    page: String?,
+    helpsWithQuestion: Boolean,
+    onOpen: (String) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val section = page?.let(Manual::section)
     if (section == null) {
-        ManualContents(onOpen = { openSection = it }, modifier = modifier)
+        ManualContents(onOpen = { onOpen(it.id) }, modifier = modifier)
     } else {
-        BackHandler { openSection = null }
-        ManualSectionView(section, onBack = { openSection = null }, modifier = modifier)
+        BackHandler(onBack = onBack)
+        val whereTo = if (helpsWithQuestion) tr("Back to the question", "Zurück zur Frage") else tr("Contents", "Inhalt")
+        ManualSectionView(section, whereTo, onBack, modifier)
     }
 }
 
@@ -108,6 +110,7 @@ private fun ManualContents(onOpen: (ManualSection) -> Unit, modifier: Modifier) 
 @Composable
 private fun ManualSectionView(
     section: ManualSection,
+    whereTo: String,
     onBack: () -> Unit,
     modifier: Modifier,
 ) {
@@ -125,7 +128,7 @@ private fun ManualSectionView(
                         .clickable(onClick = onBack)
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                 ) {
-                    Text("\u2039 " + tr("Contents", "Inhalt"), fontSize = 12.sp, color = AcuityColours.Body)
+                    Text("\u2039 $whereTo", fontSize = 12.sp, color = AcuityColours.Body)
                 }
             }
             Spacer(Modifier.height(6.dp))
