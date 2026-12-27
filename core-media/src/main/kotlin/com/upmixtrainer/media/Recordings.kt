@@ -1,5 +1,7 @@
 package com.upmixtrainer.media
 
+import com.upmixtrainer.language.Words
+
 /**
  * One recording that ships with the app, with everything its licence asks us to
  * say about it.
@@ -12,7 +14,7 @@ data class Recording(
     val file: String,
     val channels: Int,
     val durationMs: Long,
-    val title: String,
+    val title: Words,
     val artist: String,
     val kind: MaterialKind,
     val difficulty: MaterialDifficulty,
@@ -36,7 +38,7 @@ val RECORDINGS: List<Recording> = listOf(
         file = "fender-funk.wav",
         channels = 2,
         durationMs = 19_440,
-        title = "Groove: Fender Funk",
+        title = Words.same("Groove: Fender Funk"),
         artist = "Mr Smith",
         kind = MaterialKind.FULL_BAND,
         difficulty = MaterialDifficulty.EASY,
@@ -49,7 +51,7 @@ val RECORDINGS: List<Recording> = listOf(
         file = "aimless.wav",
         channels = 2,
         durationMs = 18_880,
-        title = "Voice and guitar: Aimless",
+        title = Words("Voice and guitar: Aimless", "Gesang und Gitarre: Aimless"),
         artist = "Josh Woodward",
         kind = MaterialKind.VOICE_AND_GUITAR,
         difficulty = MaterialDifficulty.EASY,
@@ -63,7 +65,7 @@ val RECORDINGS: List<Recording> = listOf(
         file = "psalm-23.wav",
         channels = 1,
         durationMs = 21_050,
-        title = "Speech: Psalm 23 (World English Bible)",
+        title = Words("Speech: Psalm 23 (World English Bible)", "Sprache: Psalm 23 (World English Bible)"),
         artist = "Stefan Schmelz, LibriVox",
         kind = MaterialKind.SPEECH,
         difficulty = MaterialDifficulty.MEDIUM,
@@ -76,7 +78,7 @@ val RECORDINGS: List<Recording> = listOf(
         file = "ready-for-the-king.wav",
         channels = 2,
         durationMs = 19_720,
-        title = "Band: Ready For the King",
+        title = Words.same("Band: Ready For the King"),
         artist = "Troy Sustarsic",
         kind = MaterialKind.FULL_BAND,
         difficulty = MaterialDifficulty.MEDIUM,
@@ -89,7 +91,7 @@ val RECORDINGS: List<Recording> = listOf(
         file = "love-and-grace.wav",
         channels = 2,
         durationMs = 20_050,
-        title = "Band: Love and Grace",
+        title = Words.same("Band: Love and Grace"),
         artist = "PlayingOutside",
         kind = MaterialKind.FULL_BAND,
         difficulty = MaterialDifficulty.MEDIUM,
@@ -102,7 +104,7 @@ val RECORDINGS: List<Recording> = listOf(
         file = "macht-hoch-die-tur.wav",
         channels = 2,
         durationMs = 22_550,
-        title = "Electronic: Macht Hoch die Tür",
+        title = Words("Electronic: Macht Hoch die Tür", "Elektronisch: Macht Hoch die Tür"),
         artist = "Timo Versemann",
         kind = MaterialKind.ELECTRONIC,
         difficulty = MaterialDifficulty.MEDIUM,
@@ -115,7 +117,7 @@ val RECORDINGS: List<Recording> = listOf(
         file = "shout-of-praise.wav",
         channels = 2,
         durationMs = 17_350,
-        title = "Dense mix: Shout Of Praise",
+        title = Words("Dense mix: Shout Of Praise", "Dichter Mix: Shout Of Praise"),
         artist = "Troy Sustarsic",
         kind = MaterialKind.DENSE_MIX,
         difficulty = MaterialDifficulty.HARD,

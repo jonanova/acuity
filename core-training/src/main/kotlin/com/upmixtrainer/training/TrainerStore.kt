@@ -1,5 +1,6 @@
 package com.upmixtrainer.training
 
+import com.upmixtrainer.language.Language
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.serializer
@@ -28,7 +29,12 @@ data class TrainerSettings(
     val outputTrimDb: Double = -6.0,
     /** Calibration for the listening setup; see [ListeningProfile]. */
     val profile: ListeningProfile = ListeningProfile.untested(),
-)
+    /** Code of the [Language] the listener has chosen, or null as long as the app goes by the computer. */
+    val language: String? = null,
+) {
+    /** What the app should speak on a computer or phone set to [ofComputer]. */
+    fun languageOn(ofComputer: Language): Language = Language.of(language) ?: ofComputer
+}
 
 /**
  * JSON files in a directory the caller chooses.

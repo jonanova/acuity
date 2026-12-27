@@ -20,7 +20,7 @@ class SweepPlotTest {
     @Test
     fun `after it the ringing stands beside the notch`() {
         val (notch, ring) = SweepPlot.curves(notchHz = 250.0, ringHz = 4000.0)
-        assertEquals("Ring", ring.badge)
+        assertEquals("Ring", ring.badge.en)
         assertTrue(near(250.0, notch.badgeFrequencyHz))
         assertTrue(ring.badgeMagnitudeDb > 3)
         assertTrue(near(4000.0, ring.badgeFrequencyHz))

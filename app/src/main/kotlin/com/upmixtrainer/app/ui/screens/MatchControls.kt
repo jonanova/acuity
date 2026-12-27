@@ -28,7 +28,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.upmixtrainer.app.ui.theme.AcuityColours
 import com.upmixtrainer.dsp.ThirdOctave
+import com.upmixtrainer.language.Words
+import com.upmixtrainer.language.tr
 import com.upmixtrainer.training.Instructions
+import com.upmixtrainer.training.Verdicts
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.exp
@@ -51,7 +54,11 @@ internal fun ClockBar(clock: Clock, startsWith: String) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (clock.running) "Time left" else "The clock starts when you first hear \"$startsWith\".",
+                if (clock.running) {
+                    tr("Time left", "Zeit übrig")
+                } else {
+                    tr("The clock starts when you hear \"$startsWith\".", "Die Uhr läuft los, wenn du „$startsWith“ hörst.")
+                },
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -76,17 +83,18 @@ internal fun NotchSweep(sweep: Sweep, enabled: Boolean, onSweep: (Double) -> Uni
     val low = ln(sweep.range.start)
     val span = ln(sweep.range.endInclusive) - low
     fun placeOf(hz: Double) = ((ln(hz) - low) / span).toFloat()
+    val notchName = tr("Notch filter", "Kerbfilter")
 
     Column {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "Notch filter",
+                notchName,
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                ThirdOctave.format(sweep.valueHz),
+                ThirdOctave.format(sweep.valueHz).text,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = when {
@@ -97,9 +105,9 @@ internal fun NotchSweep(sweep: Sweep, enabled: Boolean, onSweep: (Double) -> Uni
             )
         }
         MarkedSlider(
-            name = "Notch filter",
+            name = notchName,
             value = placeOf(sweep.valueHz),
-            valueText = ThirdOctave.format(sweep.valueHz),
+            valueText = ThirdOctave.format(sweep.valueHz).text,
             mark = sweep.targetHz?.let(::placeOf),
             enabled = enabled,
             onChange = { onSweep(exp(low + it * span)) },
@@ -107,7 +115,7 @@ internal fun NotchSweep(sweep: Sweep, enabled: Boolean, onSweep: (Double) -> Uni
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             for (end in listOf(sweep.range.start, sweep.range.endInclusive)) {
                 Text(
-                    ThirdOctave.format(end),
+                    ThirdOctave.format(end).text,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -127,8 +135,9 @@ internal fun FaderBank(faders: Faders, enabled: Boolean, onMove: (Int, Double) -
     val verdict = faders.verdict
     Column {
         if (verdict != null) {
+            val against = verdict.measuredAgainst?.let(faders.names::get) ?: Verdicts.THE_OTHERS
             Text(
-                "dB against ${verdict.measuredAgainst?.let(faders.names::get) ?: "the others"}",
+                tr("dB, compared with ${against.en}", "dB, verglichen mit: ${against.de}"),
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.End,
                 style = MaterialTheme.typography.labelMedium,
@@ -149,14 +158,14 @@ internal fun FaderBank(faders: Faders, enabled: Boolean, onMove: (Int, Double) -
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    name,
+                    name.text,
                     modifier = Modifier.width(100.dp),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colour,
                 )
                 Box(Modifier.weight(1f)) {
                     MarkedSlider(
-                        name = name,
+                        name = name.text,
                         value = (position / FULL_SCALE).toFloat(),
                         valueText = "${position.toInt()}",
                         mark = verdict?.belongsAt?.get(index)?.let { (it / FULL_SCALE).toFloat() },
@@ -167,9 +176,9 @@ internal fun FaderBank(faders: Faders, enabled: Boolean, onMove: (Int, Double) -
                 Text(
                     when {
                         verdict == null || outBy == null -> "${position.toInt()}"
-                        index == verdict.measuredAgainst -> "ref"
+                        index == verdict.measuredAgainst -> "0"
                         abs(outBy) <= verdict.toleranceDb -> "ok"
-                        else -> "%+.1f".format(Locale.ROOT, outBy)
+                        else -> Words.figure("%+.1f".format(Locale.ROOT, outBy)).text
                     },
                     modifier = Modifier.width(40.dp),
                     textAlign = TextAlign.End,
@@ -179,11 +188,7 @@ internal fun FaderBank(faders: Faders, enabled: Boolean, onMove: (Int, Double) -
             }
         }
         Text(
-            if (verdict == null) {
-                "Overall loudness is not judged, only how the channels sit against each other."
-            } else {
-                Instructions.FADER_MARKS
-            },
+            (if (verdict == null) Instructions.FADERS else Instructions.FADER_MARKS).text,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

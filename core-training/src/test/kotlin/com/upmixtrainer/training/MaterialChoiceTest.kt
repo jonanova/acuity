@@ -4,6 +4,7 @@ import com.upmixtrainer.dsp.LoopBuffer
 import com.upmixtrainer.dsp.Loudness
 import com.upmixtrainer.dsp.MaterialAnalysis
 import com.upmixtrainer.dsp.PinkNoise
+import com.upmixtrainer.language.Words
 import com.upmixtrainer.media.BuiltInSignalProvider
 import com.upmixtrainer.media.MaterialDifficulty
 import com.upmixtrainer.media.MaterialKind
@@ -33,7 +34,7 @@ class MaterialChoiceTest {
     private suspend fun load(reference: MaterialReference) = ProgramMaterial(
         metadata = MaterialMetadata(
             id = reference.externalId,
-            title = reference.title,
+            title = Words.same(reference.title),
             source = "test",
             licence = "test",
             kind = MaterialKind.USER_IMPORT,

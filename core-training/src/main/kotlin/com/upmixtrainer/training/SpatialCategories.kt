@@ -6,6 +6,7 @@ import com.upmixtrainer.dsp.MaterialPreference
 import com.upmixtrainer.dsp.InterchannelLevelEffect
 import com.upmixtrainer.dsp.StereoEffect
 import com.upmixtrainer.dsp.StereoWidthEffect
+import com.upmixtrainer.language.Words
 import com.upmixtrainer.media.MaterialDifficulty
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -25,8 +26,8 @@ class InterchannelLevelExercise : Exercise {
     override val id: String = "cat06-interchannel-level"
     override val titleKey: String = "category_interchannel_level_title"
     override val instructionKey: String = "instruction_interchannel_level"
-    override val referenceLabel: String = "Centred"
-    override val processedLabel: String = "Panned"
+    override val referenceLabel: Words = Words("Centred", "Mittig")
+    override val processedLabel: Words = Words("Panned", "Verschoben")
     override val taskTypes: Set<TaskType> = setOf(TaskType.IDENTIFY, TaskType.DISCRIMINATE)
     override val scoringRule: ScoringRule = ScoringRule()
     override val errorUnit: String = "dB"
@@ -36,14 +37,14 @@ class InterchannelLevelExercise : Exercise {
     override val materialPreference: MaterialPreference = MaterialPreference.STEREO_RICH
 
     override val levels: List<LevelDefinition> = listOf(
-        LevelDefinition(1, listOf(-12.0, 12.0), MaterialDifficulty.EASY, name = "Hard left or right"),
-        LevelDefinition(2, listOf(-12.0, -6.0, 6.0, 12.0), MaterialDifficulty.EASY, name = "Four positions"),
-        LevelDefinition(3, listOf(-9.0, -6.0, -3.0, 3.0, 6.0, 9.0), MaterialDifficulty.EASY, name = "3 dB steps"),
-        LevelDefinition(4, listOf(-6.0, -4.0, -2.0, 2.0, 4.0, 6.0), MaterialDifficulty.MEDIUM, name = "2 dB steps"),
-        LevelDefinition(5, listOf(-3.0, -2.0, -1.0, 1.0, 2.0, 3.0), MaterialDifficulty.MEDIUM, name = "1 dB steps"),
-        LevelDefinition(6, listOf(-2.0, -1.5, -1.0, -0.5, 0.5, 1.0, 1.5, 2.0), MaterialDifficulty.MEDIUM, name = "Half dB steps"),
-        LevelDefinition(7, listOf(-1.0, -0.75, -0.5, -0.25, 0.25, 0.5, 0.75, 1.0), MaterialDifficulty.HARD, name = "Quarter dB steps"),
-        LevelDefinition(8, listOf(-0.5, -0.4, -0.3, -0.2, -0.1, 0.1, 0.2, 0.3, 0.4, 0.5), MaterialDifficulty.HARD, name = "Tenth dB steps"),
+        LevelDefinition(1, listOf(-12.0, 12.0), MaterialDifficulty.EASY, name = Words("Hard left or right", "Ganz links oder ganz rechts")),
+        LevelDefinition(2, listOf(-12.0, -6.0, 6.0, 12.0), MaterialDifficulty.EASY, name = Words("Four positions", "Vier Positionen")),
+        LevelDefinition(3, listOf(-9.0, -6.0, -3.0, 3.0, 6.0, 9.0), MaterialDifficulty.EASY, name = Words("3 dB steps", "3-dB-Schritte")),
+        LevelDefinition(4, listOf(-6.0, -4.0, -2.0, 2.0, 4.0, 6.0), MaterialDifficulty.MEDIUM, name = Words("2 dB steps", "2-dB-Schritte")),
+        LevelDefinition(5, listOf(-3.0, -2.0, -1.0, 1.0, 2.0, 3.0), MaterialDifficulty.MEDIUM, name = Words("1 dB steps", "1-dB-Schritte")),
+        LevelDefinition(6, listOf(-2.0, -1.5, -1.0, -0.5, 0.5, 1.0, 1.5, 2.0), MaterialDifficulty.MEDIUM, name = Words("0.5 dB steps", "0,5-dB-Schritte")),
+        LevelDefinition(7, listOf(-1.0, -0.75, -0.5, -0.25, 0.25, 0.5, 0.75, 1.0), MaterialDifficulty.HARD, name = Words("0.25 dB steps", "0,25-dB-Schritte")),
+        LevelDefinition(8, listOf(-0.5, -0.4, -0.3, -0.2, -0.1, 0.1, 0.2, 0.3, 0.4, 0.5), MaterialDifficulty.HARD, name = Words("0.1 dB steps", "0,1-dB-Schritte")),
     )
 
     /**
@@ -56,8 +57,9 @@ class InterchannelLevelExercise : Exercise {
     override fun taskTypeFor(level: LevelDefinition): TaskType =
         if (level.level >= 8) TaskType.DISCRIMINATE else TaskType.IDENTIFY
 
-    override fun formatValue(value: Double): String =
-        if (value > 0.0) "R +${trim(value)} dB" else "L +${trim(-value)} dB"
+    override fun formatValue(value: Double): Words =
+        // Right and left start with the same letters in German.
+        Words.figure(if (value > 0.0) "R +${trim(value)} dB" else "L +${trim(-value)} dB")
 
     private fun trim(value: Double): String =
         if (value == value.roundToInt().toDouble()) value.roundToInt().toString() else value.toString()
@@ -82,8 +84,8 @@ class InterchannelDelayExercise : Exercise {
     override val id: String = "cat07-interchannel-delay"
     override val titleKey: String = "category_interchannel_delay_title"
     override val instructionKey: String = "instruction_interchannel_delay"
-    override val referenceLabel: String = "Aligned"
-    override val processedLabel: String = "Delayed"
+    override val referenceLabel: Words = Words("Aligned", "Gleichzeitig")
+    override val processedLabel: Words = Words("Delayed", "Verzögert")
     override val taskTypes: Set<TaskType> = setOf(TaskType.IDENTIFY, TaskType.DISCRIMINATE)
     override val scoringRule: ScoringRule = ScoringRule()
     override val errorUnit: String = "us"
@@ -106,14 +108,14 @@ class InterchannelDelayExercise : Exercise {
         // because position is an immediate cue and comb filtering is not. The
         // hardest rungs are therefore the middle ones, and the shortest delays
         // are asked as detection rather than identification.
-        LevelDefinition(1, listOf(-100_000.0, 100_000.0), MaterialDifficulty.EASY, name = "100 ms slapback, left or right"),
-        LevelDefinition(2, listOf(-100_000.0, -30_000.0, 30_000.0, 100_000.0), MaterialDifficulty.EASY, name = "30 and 100 ms, distinct repeats"),
-        LevelDefinition(3, listOf(-100_000.0, -30_000.0, -10_000.0, 10_000.0, 30_000.0, 100_000.0), MaterialDifficulty.EASY, name = "10 to 100 ms"),
-        LevelDefinition(4, listOf(-30_000.0, -10_000.0, -3000.0, 3000.0, 10_000.0, 30_000.0), MaterialDifficulty.MEDIUM, name = "3 to 30 ms, echo turning into colour"),
-        LevelDefinition(5, listOf(-10_000.0, -3000.0, -1000.0, 1000.0, 3000.0, 10_000.0), MaterialDifficulty.MEDIUM, name = "1 to 10 ms, comb filtering only"),
-        LevelDefinition(6, listOf(-3000.0, -1000.0, -300.0, 300.0, 1000.0, 3000.0), MaterialDifficulty.HARD, name = "0.3 to 3 ms, colour into position"),
-        LevelDefinition(7, listOf(-300.0, 300.0), MaterialDifficulty.HARD, name = "300 \u00b5s: is the image off centre at all"),
-        LevelDefinition(8, listOf(-100.0, 100.0), MaterialDifficulty.HARD, name = "100 \u00b5s, near the threshold"),
+        LevelDefinition(1, listOf(-100_000.0, 100_000.0), MaterialDifficulty.EASY, name = Words("100 ms slapback, left or right", "Echo nach 100 ms, links oder rechts")),
+        LevelDefinition(2, listOf(-100_000.0, -30_000.0, 30_000.0, 100_000.0), MaterialDifficulty.EASY, name = Words("30 and 100 ms, distinct repeats", "30 und 100 ms, deutliches Echo")),
+        LevelDefinition(3, listOf(-100_000.0, -30_000.0, -10_000.0, 10_000.0, 30_000.0, 100_000.0), MaterialDifficulty.EASY, name = Words("10 to 100 ms", "10 bis 100 ms")),
+        LevelDefinition(4, listOf(-30_000.0, -10_000.0, -3000.0, 3000.0, 10_000.0, 30_000.0), MaterialDifficulty.MEDIUM, name = Words("3 to 30 ms, echo turning into colour", "3 bis 30 ms, aus Echo wird Klangfarbe")),
+        LevelDefinition(5, listOf(-10_000.0, -3000.0, -1000.0, 1000.0, 3000.0, 10_000.0), MaterialDifficulty.MEDIUM, name = Words("1 to 10 ms, comb filtering only", "1 bis 10 ms, nur noch Klangfarbe")),
+        LevelDefinition(6, listOf(-3000.0, -1000.0, -300.0, 300.0, 1000.0, 3000.0), MaterialDifficulty.HARD, name = Words("0.3 to 3 ms, colour into position", "0,3 bis 3 ms, aus Klangfarbe wird Richtung")),
+        LevelDefinition(7, listOf(-300.0, 300.0), MaterialDifficulty.HARD, name = Words("300 \u00b5s: is the image off centre at all", "300 \u00b5s: Ist der Klang überhaupt aus der Mitte?")),
+        LevelDefinition(8, listOf(-100.0, 100.0), MaterialDifficulty.HARD, name = Words("100 \u00b5s, near the threshold", "100 \u00b5s, kaum noch hörbar")),
     )
 
     /**
@@ -127,14 +129,14 @@ class InterchannelDelayExercise : Exercise {
     override fun taskTypeFor(level: LevelDefinition): TaskType =
         if (level.level >= 7) TaskType.DISCRIMINATE else TaskType.IDENTIFY
 
-    override fun formatValue(value: Double): String {
+    override fun formatValue(value: Double): Words {
         val side = if (value > 0.0) "R" else "L"
         val magnitude = abs(value)
-        return if (magnitude >= 1000.0) {
-            "$side lags ${((magnitude / 100.0).roundToInt() / 10.0).toString().removeSuffix(".0")} ms"
-        } else {
-            "$side lags ${magnitude.roundToInt()} \u00b5s"
-        }
+        val delay = Words.figure(
+            if (magnitude >= 1000.0) "${((magnitude / 100.0).roundToInt() / 10.0).toString().removeSuffix(".0")} ms"
+            else "${magnitude.roundToInt()} \u00b5s",
+        )
+        return Words("$side lags ${delay.en}", "$side ${delay.de} später")
     }
 
     override fun error(chosen: Double, correct: Double): Double = abs(chosen - correct)
@@ -173,8 +175,8 @@ class StereoWidthExercise : Exercise {
     override val id: String = "cat08-width"
     override val titleKey: String = "category_width_title"
     override val instructionKey: String = "instruction_width"
-    override val referenceLabel: String = "Original"
-    override val processedLabel: String = "Processed"
+    override val referenceLabel: Words = Words.same("Original")
+    override val processedLabel: Words = Words("Processed", "Bearbeitet")
     // IDENTIFY only. A match control for width was declared here once but
     // never implemented, which meant the exercise advertised a mode the
     // engine could never produce.
@@ -185,20 +187,20 @@ class StereoWidthExercise : Exercise {
     override val materialPreference: MaterialPreference = MaterialPreference.STEREO_RICH
 
     override val levels: List<LevelDefinition> = listOf(
-        LevelDefinition(1, listOf(0.0, 2.0), MaterialDifficulty.EASY, name = "Mono or very wide"),
-        LevelDefinition(2, listOf(0.0, 0.5, 1.5, 2.0), MaterialDifficulty.EASY, name = "Four widths"),
-        LevelDefinition(3, listOf(0.0, 0.25, 0.5, 0.75, 1.5, 2.0), MaterialDifficulty.EASY, name = "Narrow side detail"),
-        LevelDefinition(4, listOf(0.4, 0.6, 0.8, 1.2, 1.4, 1.6), MaterialDifficulty.MEDIUM, name = "20 % steps"),
-        LevelDefinition(5, listOf(0.6, 0.7, 0.8, 0.9, 1.1, 1.2, 1.3, 1.4), MaterialDifficulty.MEDIUM, name = "10 % steps"),
-        LevelDefinition(6, listOf(0.75, 0.8, 0.85, 0.9, 0.95, 1.05, 1.1, 1.15, 1.2), MaterialDifficulty.MEDIUM, name = "5 % steps"),
-        LevelDefinition(7, listOf(0.85, 0.9, 0.95, 1.05, 1.1, 1.15), MaterialDifficulty.HARD, name = "Close to unchanged"),
-        LevelDefinition(8, listOf(0.9, 0.94, 0.97, 1.03, 1.06, 1.1), MaterialDifficulty.HARD, name = "3 % steps"),
+        LevelDefinition(1, listOf(0.0, 2.0), MaterialDifficulty.EASY, name = Words("Mono or very wide", "Mono oder sehr breit")),
+        LevelDefinition(2, listOf(0.0, 0.5, 1.5, 2.0), MaterialDifficulty.EASY, name = Words("Four widths", "Vier Breiten")),
+        LevelDefinition(3, listOf(0.0, 0.25, 0.5, 0.75, 1.5, 2.0), MaterialDifficulty.EASY, name = Words("Narrow side detail", "Feine Stufen im Schmalen")),
+        LevelDefinition(4, listOf(0.4, 0.6, 0.8, 1.2, 1.4, 1.6), MaterialDifficulty.MEDIUM, name = Words("20 % steps", "20-%-Schritte")),
+        LevelDefinition(5, listOf(0.6, 0.7, 0.8, 0.9, 1.1, 1.2, 1.3, 1.4), MaterialDifficulty.MEDIUM, name = Words("10 % steps", "10-%-Schritte")),
+        LevelDefinition(6, listOf(0.75, 0.8, 0.85, 0.9, 0.95, 1.05, 1.1, 1.15, 1.2), MaterialDifficulty.MEDIUM, name = Words("5 % steps", "5-%-Schritte")),
+        LevelDefinition(7, listOf(0.85, 0.9, 0.95, 1.05, 1.1, 1.15), MaterialDifficulty.HARD, name = Words("Close to unchanged", "Fast unverändert")),
+        LevelDefinition(8, listOf(0.9, 0.94, 0.97, 1.03, 1.06, 1.1), MaterialDifficulty.HARD, name = Words("3 % steps", "3-%-Schritte")),
     )
 
-    override fun formatValue(value: Double): String = when {
-        value == 0.0 -> "Mono"
-        value < 1.0 -> "Narrow ${(value * 100).roundToInt()} %"
-        else -> "Wide ${(value * 100).roundToInt()} %"
+    override fun formatValue(value: Double): Words = when {
+        value == 0.0 -> Words.same("Mono")
+        value < 1.0 -> Words("Narrow", "Schmal") + " ${(value * 100).roundToInt()} %"
+        else -> Words("Wide", "Breit") + " ${(value * 100).roundToInt()} %"
     }
 
     override fun error(chosen: Double, correct: Double): Double = abs(chosen - correct)
@@ -224,8 +226,8 @@ class DynamicsExercise : Exercise {
     override val id: String = "cat13-dynamics"
     override val titleKey: String = "category_dynamics_title"
     override val instructionKey: String = "instruction_dynamics"
-    override val referenceLabel: String = "Uncompressed"
-    override val processedLabel: String = "Compressed"
+    override val referenceLabel: Words = Words("Uncompressed", "Unkomprimiert")
+    override val processedLabel: Words = Words("Compressed", "Komprimiert")
     override val taskTypes: Set<TaskType> = setOf(TaskType.IDENTIFY, TaskType.DISCRIMINATE)
     override val scoringRule: ScoringRule = ScoringRule()
     override val errorUnit: String = ":1"
@@ -241,14 +243,14 @@ class DynamicsExercise : Exercise {
     private val attackMs = 5.0
 
     override val levels: List<LevelDefinition> = listOf(
-        LevelDefinition(1, listOf(2.0, 20.0), MaterialDifficulty.EASY, 50.0, "Gentle or crushed"),
-        LevelDefinition(2, listOf(2.0, 4.0, 20.0), MaterialDifficulty.EASY, 50.0, "Three ratios"),
-        LevelDefinition(3, listOf(1.5, 2.0, 4.0, 8.0, 20.0), MaterialDifficulty.EASY, 100.0, "Five ratios"),
-        LevelDefinition(4, listOf(1.5, 2.0, 3.0, 4.0, 8.0), MaterialDifficulty.MEDIUM, 100.0, "Closer ratios"),
-        LevelDefinition(5, listOf(1.25, 1.5, 2.0, 2.5, 3.0, 4.0), MaterialDifficulty.MEDIUM, 200.0, "Slower release"),
-        LevelDefinition(6, listOf(1.2, 1.4, 1.6, 2.0, 2.5, 3.0), MaterialDifficulty.MEDIUM, 200.0, "Fine ratios"),
-        LevelDefinition(7, listOf(1.1, 1.2, 1.4, 1.6, 1.8, 2.0), MaterialDifficulty.HARD, 400.0, "Very gentle"),
-        LevelDefinition(8, listOf(1.05, 1.1, 1.2, 1.3, 1.5), MaterialDifficulty.HARD, 400.0, "Near transparent"),
+        LevelDefinition(1, listOf(2.0, 20.0), MaterialDifficulty.EASY, 50.0, Words("Gentle or crushed", "Sanft oder platt gedrückt")),
+        LevelDefinition(2, listOf(2.0, 4.0, 20.0), MaterialDifficulty.EASY, 50.0, Words("Three ratios", "Drei Stärken")),
+        LevelDefinition(3, listOf(1.5, 2.0, 4.0, 8.0, 20.0), MaterialDifficulty.EASY, 100.0, Words("Five ratios", "Fünf Stärken")),
+        LevelDefinition(4, listOf(1.5, 2.0, 3.0, 4.0, 8.0), MaterialDifficulty.MEDIUM, 100.0, Words("Closer ratios", "Stärken dichter beieinander")),
+        LevelDefinition(5, listOf(1.25, 1.5, 2.0, 2.5, 3.0, 4.0), MaterialDifficulty.MEDIUM, 200.0, Words("Slower release", "Lässt langsamer los")),
+        LevelDefinition(6, listOf(1.2, 1.4, 1.6, 2.0, 2.5, 3.0), MaterialDifficulty.MEDIUM, 200.0, Words("Fine ratios", "Feine Stufen")),
+        LevelDefinition(7, listOf(1.1, 1.2, 1.4, 1.6, 1.8, 2.0), MaterialDifficulty.HARD, 400.0, Words("Very gentle", "Sehr sanft")),
+        LevelDefinition(8, listOf(1.05, 1.1, 1.2, 1.3, 1.5), MaterialDifficulty.HARD, 400.0, Words("Near transparent", "Fast nicht zu hören")),
     )
 
     /**
@@ -260,7 +262,7 @@ class DynamicsExercise : Exercise {
     override fun taskTypeFor(level: LevelDefinition): TaskType =
         if (level.level >= 8) TaskType.DISCRIMINATE else TaskType.IDENTIFY
 
-    override fun formatValue(value: Double): String = "${trim(value)}:1"
+    override fun formatValue(value: Double): Words = Words.figure("${trim(value)}:1")
 
     private fun trim(value: Double): String =
         if (value == value.roundToInt().toDouble()) value.roundToInt().toString() else value.toString()

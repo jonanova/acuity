@@ -287,10 +287,10 @@ class ResponseCurveTest {
 
     @Test
     fun `categories name their comparison paths in domain terms`() {
-        assertEquals("Flat", LowpassIdExercise().referenceLabel)
-        assertEquals("Filtered", LowpassIdExercise().processedLabel)
-        assertEquals("EQ", BandIdExercise().processedLabel)
-        assertEquals("Original", StereoWidthExercise().referenceLabel)
+        assertEquals("Flat", LowpassIdExercise().referenceLabel.en)
+        assertEquals("Filtered", LowpassIdExercise().processedLabel.en)
+        assertEquals("EQ", BandIdExercise().processedLabel.en)
+        assertEquals("Original", StereoWidthExercise().referenceLabel.en)
     }
 }
 

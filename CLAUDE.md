@@ -26,14 +26,15 @@ you call a change done, or offer to merge, publish or install it:
 
 1. **Find every place first.** Before you replace something (a logo, a sound, a
    sentence, a number), search for all the places it appears: Mac, Windows,
-   Android, inside the app, icons, manual, README. Write the list down and tick it
-   off.
+   Android, inside the app, icons, manual, README, German and English. Write the
+   list down and tick it off.
 2. **Keep one source.** If the same thing is written in two places, make it one
    and let both use it. The logo is `AppLogo`, texts are in `core-training`.
    `WrittenOnceTest` and `IconFilesTest` hold this.
-3. **Look at every screen.** Run `ScreenTourTest` and open all the pictures in
-   `desktop/build/screens`, not only those of the screen you changed. Then start
-   the built app and look at the change there.
+3. **Look at every screen.** Run the tests called `*TourTest` and open all the
+   pictures in `desktop/build/screens/en` and `/de` (each has `app`, `sessions` and
+   `manual`), not only those of the screen you changed. Then start the built app
+   and look at the change there.
 4. **Use it as the listener does.** For a change to an exercise, go through some
    questions at the first and the last level, and ask: can it be heard at a normal
    volume, does the track suit it, is exactly one answer right?
@@ -43,6 +44,14 @@ you call a change done, or offer to merge, publish or install it:
    cannot hear, so sound always needs a person. The Android screens need a device
    or an emulator. While something on this list is open, do not offer to publish:
    say what is missing and ask for that.
+
+## Texts
+
+Every text the listener sees is written in English and German in the same place:
+`Words(en, de)`, or `tr(en, de)` on a screen. German says "du". Help pages have to
+be clear to a child of ten; what only professionals need goes under "For experts".
+
+## The check on GitHub
 
 `.github/workflows/check.yml` runs all tests and builds the Mac, Windows and
 Android app for every pull request. It also keeps the pictures of all screens, as

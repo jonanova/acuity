@@ -9,6 +9,7 @@ import com.upmixtrainer.dsp.PartMix
 import com.upmixtrainer.dsp.StemMixSource
 import com.upmixtrainer.dsp.StereoEffect
 import com.upmixtrainer.dsp.ThirdOctave
+import com.upmixtrainer.language.Words
 import com.upmixtrainer.media.BandChannel
 import com.upmixtrainer.media.BandPassage
 import com.upmixtrainer.media.BandRecording
@@ -69,8 +70,8 @@ class FeedbackNotchExercise : Exercise {
     override val id: String = "live-feedback-notch"
     override val titleKey: String = "category_feedback_title"
     override val instructionKey: String = "instruction_feedback"
-    override val referenceLabel: String = "Bypass"
-    override val processedLabel: String = "Live system"
+    override val referenceLabel: Words = Words("Bypass", "Ohne Rückkopplung")
+    override val processedLabel: Words = Words("Live system", "Live-Anlage")
     override val taskTypes: Set<TaskType> = setOf(TaskType.MATCH)
     override val scoringRule: ScoringRule = ScoringRule()
     override val errorUnit: String = THIRD_OCTAVES
@@ -108,18 +109,18 @@ class FeedbackNotchExercise : Exercise {
         val q: Double,
         val toleranceSteps: Double,
         val range: ClosedFloatingPointRange<Double>,
-        val description: String,
+        val description: Words,
     )
 
     private val rungs = listOf(
-        Rung(1.2, 6.0, 40.0, 2.0, 125.0..8000.0, "Howling, wide tolerance"),
-        Rung(0.8, 4.0, 50.0, 1.5, 125.0..8000.0, "Howling, 1/2 octave"),
-        Rung(-0.2, 3.0, 60.0, 1.5, 100.0..10000.0, "Ringing, 1/2 octave"),
-        Rung(-0.4, 1.0, 70.0, 1.0, 100.0..10000.0, "Ringing, 1/3 octave"),
-        Rung(-0.6, 0.0, 80.0, 1.0, 80.0..12500.0, "Shorter ring"),
-        Rung(-0.8, -3.0, 90.0, 1.0, 80.0..12500.0, "Quiet ring"),
-        Rung(-1.0, -5.0, 100.0, 1.0, 63.0..16000.0, "Full range"),
-        Rung(-1.3, -7.0, 120.0, 1.0, 63.0..16000.0, "Barely colouring the voice"),
+        Rung(1.2, 6.0, 40.0, 2.0, 125.0..8000.0, Words("Howling, wide tolerance", "Lautes Pfeifen, ungefähr genügt")),
+        Rung(0.8, 4.0, 50.0, 1.5, 125.0..8000.0, Words("Howling, 1/2 octave", "Lautes Pfeifen, 1/2 Oktave genau")),
+        Rung(-0.2, 3.0, 60.0, 1.5, 100.0..10000.0, Words("Ringing, 1/2 octave", "Nachklingen, 1/2 Oktave genau")),
+        Rung(-0.4, 1.0, 70.0, 1.0, 100.0..10000.0, Words("Ringing, 1/3 octave", "Nachklingen, 1/3 Oktave genau")),
+        Rung(-0.6, 0.0, 80.0, 1.0, 80.0..12500.0, Words("Shorter ring", "Kürzeres Nachklingen")),
+        Rung(-0.8, -3.0, 90.0, 1.0, 80.0..12500.0, Words("Quiet ring", "Leises Nachklingen")),
+        Rung(-1.0, -5.0, 100.0, 1.0, 63.0..16000.0, Words("Full range", "Ganzer Bereich")),
+        Rung(-1.3, -7.0, 120.0, 1.0, 63.0..16000.0, Words("Barely colouring the voice", "Färbt die Stimme kaum")),
     )
 
     override val levels: List<LevelDefinition> = rungs.mapIndexed { index, rung ->
@@ -141,7 +142,7 @@ class FeedbackNotchExercise : Exercise {
     private fun rungFor(level: LevelDefinition): Rung =
         rungs.getOrElse(level.level - 1) { rungs.first() }
 
-    override fun formatValue(value: Double): String = ThirdOctave.format(value)
+    override fun formatValue(value: Double): Words = ThirdOctave.format(value)
 
     override fun error(chosen: Double, correct: Double): Double =
         abs(ThirdOctave.stepsBetween(correct, chosen))
@@ -280,11 +281,11 @@ class MixSetup(
      */
     val globalTrimDb: Double = 0.0,
     /** The song and who plays it, for the screen. */
-    val title: String = "",
+    val title: Words = Words.NONE,
 ) {
-    val channelNames: List<String> get() = source.channelNames()
+    val channelNames: List<Words> get() = source.channelNames().map(BandChannel::labelOf)
 
-    val anchorName: String get() = channelNames.getOrElse(anchorChannel) { "the anchor" }
+    val anchorName: Words get() = channelNames.getOrElse(anchorChannel) { Words("the anchor", "Der Anker") }
 
     val misplacedChannels: List<Int> =
         startingOffsetsDb.indices.filter { abs(startingOffsetsDb[it] - globalTrimDb) > 0.01 }
@@ -463,8 +464,8 @@ class MixBalanceExercise : Exercise {
     override val id: String = "live-mix-balance"
     override val titleKey: String = "category_mix_balance_title"
     override val instructionKey: String = "instruction_mix_balance"
-    override val referenceLabel: String = "Your mix"
-    override val processedLabel: String = "Reference"
+    override val referenceLabel: Words = Words("Your mix", "Dein Mix")
+    override val processedLabel: Words = Words("Reference", "Vorlage")
     override val taskTypes: Set<TaskType> = setOf(TaskType.MATCH)
     override val scoringRule: ScoringRule = ScoringRule()
     override val errorUnit: String = "dB"
@@ -479,20 +480,20 @@ class MixBalanceExercise : Exercise {
         val misplaced: Int,
         val spreadDb: Double,
         val toleranceDb: Double,
-        val description: String,
+        val description: Words,
     )
 
     private val rungs = listOf(
-        Rung(4, 1, 18.0, 4.0, "4 channels, one badly out"),
-        Rung(4, 2, 14.0, 3.5, "4 channels, two out"),
-        Rung(5, 2, 12.0, 3.0, "5 channels"),
-        Rung(6, 3, 10.0, 3.0, "6 channels, three out"),
-        Rung(6, 3, 9.0, 2.5, "6 channels, closer"),
+        Rung(4, 1, 18.0, 4.0, Words("4 channels, one badly out", "4 Kanäle, einer liegt weit daneben")),
+        Rung(4, 2, 14.0, 3.5, Words("4 channels, two out", "4 Kanäle, zwei liegen daneben")),
+        Rung(5, 2, 12.0, 3.0, Words("5 channels", "5 Kanäle")),
+        Rung(6, 3, 10.0, 3.0, Words("6 channels, three out", "6 Kanäle, drei liegen daneben")),
+        Rung(6, 3, 9.0, 2.5, Words("6 channels, closer", "6 Kanäle, genauer")),
         // From here on the backing singers are in, where the judgement is
         // between voices rather than between a voice and a drum.
-        Rung(7, 3, 8.0, 2.0, "Whole band"),
-        Rung(7, 4, 7.0, 2.0, "Whole band, four out"),
-        Rung(7, 4, 5.0, 1.5, "Whole band, fine balance"),
+        Rung(7, 3, 8.0, 2.0, Words("Whole band", "Ganze Band")),
+        Rung(7, 4, 7.0, 2.0, Words("Whole band, four out", "Ganze Band, vier liegen daneben")),
+        Rung(7, 4, 5.0, 1.5, Words("Whole band, fine balance", "Ganze Band, sehr genau")),
     )
 
     override val levels: List<LevelDefinition> = rungs.mapIndexed { index, rung ->
@@ -522,8 +523,8 @@ class MixBalanceExercise : Exercise {
 
     override fun taskTypeFor(level: LevelDefinition): TaskType = TaskType.MATCH
 
-    override fun formatValue(value: Double): String =
-        "${if (value > 0) "+" else ""}${"%.1f".format(Locale.ROOT, value)} dB"
+    override fun formatValue(value: Double): Words =
+        Words.figure("${if (value > 0) "+" else ""}${"%.1f".format(Locale.ROOT, value)} dB")
 
     override fun error(chosen: Double, correct: Double): Double = abs(chosen - correct)
 

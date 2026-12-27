@@ -151,7 +151,7 @@ private fun DrawScope.drawBadge(
     if (curve.badge.isEmpty()) return
     val x = geometry.xFor(curve.badgeFrequencyHz, size.width)
     val y = geometry.yFor(curve.badgeMagnitudeDb, size.height)
-    val measured = textMeasurer.measure(curve.badge, TextStyle(color = colour, fontSize = 12.sp))
+    val measured = textMeasurer.measure(curve.badge.text, TextStyle(color = colour, fontSize = 12.sp))
     val frequencies = textMeasurer.measure("20", labelStyle).size.height
     // No room beyond the tip of a curve that fills the height: beside it, then.
     val atTheEdge = abs(curve.badgeMagnitudeDb) >= geometry.rangeDb - 1

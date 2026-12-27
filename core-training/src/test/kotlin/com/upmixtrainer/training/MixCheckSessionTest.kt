@@ -38,18 +38,18 @@ class MixCheckSessionTest {
     }
 
     @Test fun `the hint describes the fault that was there, not its opposite`() {
-        fun hint(correct: MixFault, chosen: MixFault) = ListeningHints.forAnswer(MixCheckExercise(), correct.code, chosen.code)!!.listenFor
+        fun hint(correct: MixFault, chosen: MixFault) = ListeningHints.forAnswer(MixCheckExercise(), correct.code, chosen.code)!!.listenFor.en
         val loud = hint(MixFault(MixPart.VOCALS, true), MixFault(MixPart.DRUMS, true))
         val quiet = hint(MixFault(MixPart.VOCALS, false), MixFault(MixPart.DRUMS, false))
-        assertTrue(loud, "in front of the band" in loud)
-        assertTrue(quiet, "swallows" in quiet)
+        assertTrue(loud, "right in front of you" in loud)
+        assertTrue(quiet, "try hard to understand" in quiet)
     }
 
     @Test fun `hints tell a wrong part from a wrong distance`() {
         val exercise = MixCheckExercise()
         val part = ListeningHints.forAnswer(exercise, correctValue = 1.0, chosenValue = 3.0)!!
         val distance = ListeningHints.forAnswer(exercise, correctValue = 4.0, chosenValue = 1.0)!!
-        assertTrue(part.why!!.contains("You named the drums"))
-        assertTrue(distance.why!!.contains("Distance has two causes"))
+        assertTrue(part.why!!.en.contains("You chose \"Drums\""))
+        assertTrue(distance.why!!.en.contains("just after a word or a hit"))
     }
 }

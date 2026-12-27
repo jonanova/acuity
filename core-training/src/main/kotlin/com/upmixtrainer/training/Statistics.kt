@@ -1,5 +1,6 @@
 package com.upmixtrainer.training
 
+import com.upmixtrainer.language.Words
 import kotlinx.serialization.Serializable
 
 /** Accuracy at one rung of a category's ladder. */
@@ -18,7 +19,31 @@ data class LevelStatistics(
     )
 }
 
-/** One chosen-versus-correct pair and how often it happened. */
+/**
+ * The answers in the saved statistics are texts, and stay English whatever the
+ * app speaks: files written before it knew other languages have to add up with
+ * new ones. This finds what to show for them.
+ */
+object SavedLabels {
+
+    fun of(categoryId: String, saved: String): Words {
+        val exercise = CategoryRegistry.entries.firstOrNull { it.id == categoryId }?.exercise
+        val labels = exercise?.levels.orEmpty().flatMap { it.optionValues }.map { exercise!!.formatValue(it) }
+        (labels + FIRST + SECOND).firstOrNull { it.en == saved }?.let { return it }
+
+        // An amount no level asks about any more, or where a control was set:
+        // written like one of the others, only with other numbers.
+        val alike = labels.firstOrNull { withoutNumbers(it.en) == withoutNumbers(saved) } ?: return Words.figure(saved)
+        val numbers = NUMBER.findAll(Words.figure(saved).de).map { it.value }.iterator()
+        return Words(saved, NUMBER.replace(alike.de) { if (numbers.hasNext()) numbers.next() else it.value })
+    }
+
+    private val NUMBER = Regex("\\d+([.,]\\d+)?")
+
+    private fun withoutNumbers(label: String) = NUMBER.replace(label, "#")
+}
+
+/** One chosen-versus-correct pair and how often it happened, with the English names of the answers; see [SavedLabels]. */
 @Serializable
 data class ConfusionEntry(
     val correctLabel: String,
@@ -69,7 +94,7 @@ data class CategoryStatistics(
             val level = answer.question.level
             levelMap[level] = (levelMap[level] ?: LevelStatistics(level)).record(answer.isCorrect)
 
-            val key = answer.question.correctOption.label to answer.chosenOption.label
+            val key = answer.question.correctOption.label.en to answer.chosenOption.label.en
             confusionMap[key] = (confusionMap[key] ?: 0) + 1
         }
 

@@ -5,12 +5,12 @@ import androidx.lifecycle.viewModelScope
 import com.upmixtrainer.app.audio.AudioEngine
 import com.upmixtrainer.dsp.ComparisonPath
 import com.upmixtrainer.dsp.ResponseCurve
+import com.upmixtrainer.language.Words
 import com.upmixtrainer.media.MaterialCatalog
 import com.upmixtrainer.media.MaterialPool
 import com.upmixtrainer.media.MaterialReference
 import com.upmixtrainer.media.ProgramMaterial
 import com.upmixtrainer.media.UnsupportedMaterialException
-import com.upmixtrainer.training.AnswerResult
 import com.upmixtrainer.training.CategoryRegistry
 import com.upmixtrainer.training.Exercise
 import com.upmixtrainer.training.FeedbackNotchExercise
@@ -30,8 +30,7 @@ import com.upmixtrainer.training.ListeningProfile
 import com.upmixtrainer.training.SessionPlan
 import com.upmixtrainer.training.TrainingStatistics
 import com.upmixtrainer.training.TrainingSessionController
-import com.upmixtrainer.training.distancePhrase
-import java.util.Locale
+import com.upmixtrainer.training.Verdicts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -62,7 +61,7 @@ data class Sweep(
 
 /** The channels of a mix balance question. */
 data class Faders(
-    val names: List<String>,
+    val names: List<Words>,
     /** From 0 to 100, without a unit: decibels would tell where a fader belongs. */
     val positions: List<Double>,
     /** Null until the answer. */
@@ -84,10 +83,10 @@ data class Clock(val limitSeconds: Int, val secondsLeft: Int = limitSeconds, val
 
 /** Everything the training screen needs to draw itself. */
 data class TrainingUiState(
-    val categoryTitle: String = "",
-    val instruction: String = "",
-    val referenceLabel: String = "A",
-    val processedLabel: String = "B",
+    val categoryTitle: Words = Words.NONE,
+    val instruction: Words = Words.NONE,
+    val referenceLabel: Words = Words.same("A"),
+    val processedLabel: Words = Words.same("B"),
     /** Whether the reference may not be heard yet, because this level hides it until the answer. */
     val referenceHidden: Boolean = false,
     val level: Int = 1,
@@ -95,7 +94,7 @@ data class TrainingUiState(
     val totalTrials: Int = 20,
     val scorePercent: Double = 0.0,
     val curves: List<ResponseCurve> = emptyList(),
-    val optionLabels: List<String> = emptyList(),
+    val optionLabels: List<Words> = emptyList(),
     val optionBadges: List<String> = emptyList(),
     val selectedIndex: Int? = null,
     val correctIndex: Int? = null,
@@ -105,7 +104,7 @@ data class TrainingUiState(
     /** Null without a time limit, and once the question is answered. */
     val clock: Clock? = null,
     val revealAnswer: Boolean = false,
-    val feedback: String? = null,
+    val feedback: Words? = null,
     /** Which version plays. Stays on A in a two-interval question, or it would tell the answer. */
     val activePath: ComparisonPath = ComparisonPath.A,
     /**
@@ -116,8 +115,8 @@ data class TrainingUiState(
     /** Which answer is playing. Null while the reference plays, and before the answer. */
     val audition: Audition? = null,
     val isPlaying: Boolean = false,
-    val materialTitle: String = "",
-    val warning: String? = null,
+    val materialTitle: Words = Words.NONE,
+    val warning: Words? = null,
     /** Whether a question is being prepared. The one before stays on the screen meanwhile. */
     val loading: Boolean = false,
     /** Whether the last question could not be loaded, so the listener has to be able to ask for another. */
@@ -191,7 +190,7 @@ class TrainingViewModel(
     ) {
         val entry = CategoryRegistry.entry(categoryId)
         if (entry.exercise == null) {
-            _state.update { it.copy(warning = "${entry.workingTitle} is not implemented yet.") }
+            _state.update { it.copy(warning = entry.workingTitle + Words(" is not there yet.", " gibt es noch nicht.")) }
             return
         }
         startSession(
@@ -223,7 +222,7 @@ class TrainingViewModel(
         val trainable = materials.filter { catalog.canTrainOn(it) }
         if (trainable.isEmpty()) {
             val reason = materials.firstNotNullOfOrNull { catalog.trainingBlockedReason(it) }
-            _state.update { it.copy(warning = reason ?: "Choose at least one track to train on.") }
+            _state.update { it.copy(warning = reason ?: Words("Choose at least one song.", "Wähl mindestens ein Lied aus.")) }
             return
         }
 
@@ -388,7 +387,7 @@ class TrainingViewModel(
     } catch (e: UnsupportedMaterialException) {
         throw e
     } catch (e: Exception) {
-        throw UnsupportedMaterialException("\"${reference.title}\" could not be read.", e)
+        throw UnsupportedMaterialException.unreadable(reference, e)
     }
 
     fun select(index: Int) {
@@ -507,11 +506,7 @@ class TrainingViewModel(
             revealAnswer = true,
             referenceHidden = false,
             clock = null,
-            feedback = if (outOfTime) {
-                "Out of time, so the notch counts where it was. ${answered.feedback}"
-            } else {
-                answered.feedback
-            },
+            feedback = if (outOfTime) OUT_OF_TIME + answered.feedback!! else answered.feedback,
             scorePercent = if (progress.answered == 0) 0.0
             else progress.correct * 100.0 / progress.answered,
             level = progress.currentLevel,
@@ -528,7 +523,7 @@ class TrainingViewModel(
             audition = Audition.CORRECT.takeIf {
                 state.activePath == ComparisonPath.B && state.activeSlot == null
             },
-            feedback = describe(result),
+            feedback = Verdicts.choice(result),
         )
     }
 
@@ -547,12 +542,7 @@ class TrainingViewModel(
             isPlaying = false,
             sweep = sweep.copy(targetHz = target, correct = correct),
             curves = SweepPlot.curves(sweep.valueHz, target),
-            feedback = if (correct) {
-                "Correct: it was ringing at ${exercise.formatValue(target)}."
-            } else {
-                "It was ringing at ${exercise.formatValue(target)}. You notched " +
-                    "${exercise.formatValue(sweep.valueHz)}${result.distancePhrase}."
-            },
+            feedback = Verdicts.ring(exercise, target, sweep.valueHz, result),
         )
     }
 
@@ -567,7 +557,6 @@ class TrainingViewModel(
 
         listenerMix = offsets
         val outBy = mix.deviationsDb(offsets)
-        val worst = mix.worstChannel(offsets)
         val measuredAgainst = mix.anchorChannel.takeUnless { mix.anchorIsOut(offsets) }
         return state.copy(
             faders = faders.copy(
@@ -578,26 +567,11 @@ class TrainingViewModel(
                     toleranceDb = mix.toleranceDb,
                 ),
             ),
-            feedback = if (result.answered.isCorrect) {
-                "Balanced. Every channel is within ${"%.1f".format(Locale.ROOT, mix.toleranceDb)} dB of the " +
-                    "reference, measured against ${mix.anchorName}."
-            } else {
-                "${faders.names[worst]} is furthest out, by ${"%+.1f".format(Locale.ROOT, outBy[worst])} dB " +
-                    "against ${measuredAgainst?.let(faders.names::get) ?: "the others"}. " +
-                    "Listen for it in the reference."
-            },
+            feedback = Verdicts.balance(mix, offsets, result.answered.isCorrect),
         )
     }
 
     private fun responseTimeMs(): Long = System.currentTimeMillis() - questionShownAt
-
-    private fun describe(result: AnswerResult): String {
-        val correct = result.answered.question.correctOption.label
-        if (result.answered.isCorrect) return "Correct: $correct"
-
-        val chosen = result.answered.chosenOption.label
-        return "Correct: $correct. You chose $chosen${result.distancePhrase}."
-    }
 
     /** Auditions the correct answer for comparison with what the listener picked (FR-5). */
     fun auditionCorrect() {
@@ -699,6 +673,8 @@ class TrainingViewModel(
 
     companion object {
         const val DEFAULT_SAMPLE_RATE = 48_000
+
+        private val OUT_OF_TIME = Words("The time is up, so your last setting counts. ", "Die Zeit ist um, also zählt deine letzte Einstellung. ")
 
         /** The presentation called "1". */
         private const val FIRST = 0

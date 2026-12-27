@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import com.upmixtrainer.desktop.ui.DesktopTrainerModel
 import com.upmixtrainer.desktop.ui.DesktopUiState
 import com.upmixtrainer.desktop.ui.Destination
+import com.upmixtrainer.language.tr
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
@@ -47,10 +48,10 @@ internal fun handleShortcut(event: KeyEvent, model: DesktopTrainerModel): Boolea
 /** What the keys above do at this moment, for the line under the question. */
 internal val DesktopUiState.keyHints: String
     get() = listOfNotNull(
-        "Space switch version".takeIf { comparisonAvailable || isDiscrimination },
-        "P play/pause",
-        "1-${minOf(optionLabels.size, DIGIT_KEYS.size)} pick an answer".takeIf { !isMatch && !revealAnswer && optionLabels.isNotEmpty() },
-        if (canContinue) "Enter next trial" else "Enter confirm",
+        tr("Space: switch", "Leertaste: umschalten").takeIf { comparisonAvailable || isDiscrimination },
+        tr("P: play or pause", "P: Pause oder weiter"),
+        "1-${minOf(optionLabels.size, DIGIT_KEYS.size)}: ${tr("answer", "Antwort")}".takeIf { !isMatch && !revealAnswer && optionLabels.isNotEmpty() },
+        if (canContinue) tr("Enter: next question", "Enter: nächste Frage") else tr("Enter: confirm", "Enter: bestätigen"),
     ).joinToString("  -  ")
 
 /** Whether the session is in front, not another page, Preferences or the calibration. */

@@ -30,6 +30,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.upmixtrainer.language.Words
+import com.upmixtrainer.language.tr
 import com.upmixtrainer.training.AppInfo
 import com.upmixtrainer.training.AppLogo
 import com.upmixtrainer.training.Palette
@@ -77,10 +79,10 @@ object ShellMetrics {
 }
 
 /** Where the main area is pointing. */
-enum class Destination(val label: String) {
-    TRAIN("Train"),
-    PROGRESS("Progress"),
-    MANUAL("Manual"),
+enum class Destination(val label: Words) {
+    TRAIN(Words("Train", "Training")),
+    PROGRESS(Words("Progress", "Fortschritt")),
+    MANUAL(Words("Manual", "Handbuch")),
 }
 
 /** The logo without its square, which would be a dark patch on the dark bar. */
@@ -143,7 +145,7 @@ fun AcuityTopBar(
         Box(Modifier.width(1.dp).height(24.dp).background(Color(0xFF323A45)))
         Spacer(Modifier.width(14.dp))
         Text(
-            AppInfo.TAGLINE.uppercase(),
+            AppInfo.TAGLINE.text.uppercase(),
             fontSize = 10.sp,
             letterSpacing = 1.4.sp,
             color = TrainerColours.Muted,
@@ -153,11 +155,11 @@ fun AcuityTopBar(
 
         ModeSwitch(mode, onModeChange, modeChangeEnabled)
         Spacer(Modifier.width(8.dp))
-        ShellIconButton(onClick = onOpenPreferences, description = "Preferences") {
+        ShellIconButton(onClick = onOpenPreferences, description = tr("Preferences", "Einstellungen")) {
             GearGlyph()
         }
         Spacer(Modifier.width(8.dp))
-        ShellIconButton(onClick = onOpenManual, description = "Manual") {
+        ShellIconButton(onClick = onOpenManual, description = Destination.MANUAL.label.text) {
             Text("?", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = ShellColours.Body)
         }
     }
@@ -200,7 +202,7 @@ private fun ModeSwitch(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    option.displayName,
+                    option.displayName.text,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = if (selected) Color(0xFF08121A) else TrainerColours.Muted,
@@ -277,7 +279,7 @@ fun NavRail(
     Row(modifier.fillMaxHeight()) {
         Column(
             Modifier
-                .width(74.dp)
+                .width(84.dp)
                 .fillMaxHeight()
                 .background(ShellColours.Chrome)
                 .padding(top = 12.dp),
@@ -309,7 +311,7 @@ private fun RailItem(
     val shape = RoundedCornerShape(8.dp)
     Column(
         Modifier
-            .width(68.dp)
+            .width(78.dp)
             .clip(shape)
             .background(if (active) ShellColours.Sunken else Color.Transparent)
             // The selected marker is painted rather than laid out. As a child
@@ -330,7 +332,7 @@ private fun RailItem(
         RailGlyph(destination, colour)
         Spacer(Modifier.height(5.dp))
         Text(
-            destination.label.uppercase(),
+            destination.label.text.uppercase(),
             fontSize = 9.sp,
             fontWeight = FontWeight.Bold,
             color = colour,

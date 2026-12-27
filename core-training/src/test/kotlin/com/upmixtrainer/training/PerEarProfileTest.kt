@@ -34,7 +34,7 @@ class PerEarProfileTest {
         )
         assertEquals("one octave apart", 1.0, asymmetric.highEndAsymmetryOctaves, 0.01)
         assertTrue(asymmetric.hasNotableAsymmetry)
-        assertTrue(asymmetric.describe().contains("ears differ"))
+        assertTrue(asymmetric.describe().en.contains("ears differ"))
     }
 
     @Test
@@ -99,7 +99,7 @@ class PerEarProfileTest {
             right = EarRange(35.0, 18_000.0),
             calibratedEpochMs = 1,
         )
-        assertTrue(!speakers.describe().contains("Left"))
+        assertTrue(!speakers.describe().en.contains("Left"))
         assertTrue(speakers.canHear(15_000.0))
     }
 

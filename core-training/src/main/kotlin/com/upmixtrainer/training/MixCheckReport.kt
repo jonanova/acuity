@@ -1,11 +1,12 @@
 package com.upmixtrainer.training
 
 import com.upmixtrainer.dsp.MixPart
+import com.upmixtrainer.language.Words
 
 /** How one part of the mix fared: [asked] questions were about it, [correct] were fully right. */
 data class PartScore(val part: MixPart, val asked: Int, val correct: Int) {
-    val text: String
-        get() = if (asked == 0) "${part.label}: not asked" else "${part.label}: $correct of $asked"
+    val text: Words
+        get() = part.label + if (asked == 0) Words(": not asked", ": nicht gefragt") else Words(": $correct of $asked", ": $correct von $asked")
 }
 
 object MixCheckReport {

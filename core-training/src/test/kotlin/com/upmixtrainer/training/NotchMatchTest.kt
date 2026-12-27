@@ -2,6 +2,7 @@ package com.upmixtrainer.training
 
 import com.upmixtrainer.dsp.LoopBuffer
 import com.upmixtrainer.dsp.ThirdOctave
+import com.upmixtrainer.language.Words
 import com.upmixtrainer.media.MaterialDifficulty
 import com.upmixtrainer.media.MaterialKind
 import com.upmixtrainer.media.MaterialMetadata
@@ -29,7 +30,7 @@ class NotchMatchTest {
     private fun material(reference: MaterialReference) = ProgramMaterial(
         metadata = MaterialMetadata(
             id = reference.externalId,
-            title = reference.title,
+            title = Words.same(reference.title),
             source = "test",
             licence = "test",
             kind = MaterialKind.FULL_BAND,

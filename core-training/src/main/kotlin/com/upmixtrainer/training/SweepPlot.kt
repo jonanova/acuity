@@ -3,6 +3,7 @@ package com.upmixtrainer.training
 import com.upmixtrainer.dsp.FeedbackResonanceEffect
 import com.upmixtrainer.dsp.NotchFilterEffect
 import com.upmixtrainer.dsp.ResponseCurve
+import com.upmixtrainer.language.Words
 
 /** The curves beside a question. Both apps ask here, so that neither shows what the other has learned to leave out. */
 object SweepPlot {
@@ -26,12 +27,12 @@ object SweepPlot {
     fun curves(notchHz: Double, ringHz: Double? = null): List<ResponseCurve> {
         val notch = NotchFilterEffect(notchHz, depthDb = 15.0, q = DRAWN_Q)
         notch.prepare(SAMPLE_RATE)
-        val curves = listOf(ResponseCurve.sample(notch, "Notch", floorDb = FLOOR_DB))
+        val curves = listOf(ResponseCurve.sample(notch, Words("Notch", "Kerbe"), floorDb = FLOOR_DB))
         if (ringHz == null) return curves
 
         val ring = FeedbackResonanceEffect(ringHz, ringMixDb = 0.0, q = DRAWN_Q)
         ring.prepare(SAMPLE_RATE)
-        return curves + ResponseCurve.sample(ring, "Ring", floorDb = FLOOR_DB)
+        return curves + ResponseCurve.sample(ring, Words("Ring", "Pfeifton"), floorDb = FLOOR_DB)
     }
 
     /**

@@ -2,6 +2,7 @@ package com.upmixtrainer.media
 
 import com.upmixtrainer.dsp.LoopBuffer
 import com.upmixtrainer.dsp.MaterialAnalysis
+import com.upmixtrainer.language.Words
 
 /**
  * How hard a piece of programme material makes an exercise.
@@ -23,7 +24,7 @@ enum class MaterialKind { VOICE_AND_GUITAR, FULL_BAND, ELECTRONIC, DENSE_MIX, SP
  */
 data class MaterialMetadata(
     val id: String,
-    val title: String,
+    val title: Words,
     val artist: String? = null,
     val source: String,
     val licence: String,
@@ -95,7 +96,7 @@ interface MaterialProvider {
 
     val id: String
 
-    val displayName: String
+    val displayName: Words
 
     val capability: MaterialCapability
 
@@ -116,7 +117,16 @@ interface MaterialProvider {
  * product fact, not an error condition to hide.
  */
 class UnsupportedMaterialException(
-    val userFacingMessage: String,
+    val userFacingMessage: Words,
     cause: Throwable? = null,
-) : Exception(userFacingMessage, cause)
+) : Exception(userFacingMessage.en, cause) {
+
+    companion object {
+        /** For a file that failed in any of the many ways that mean the same to the listener. */
+        fun unreadable(reference: MaterialReference, cause: Throwable) = UnsupportedMaterialException(
+            Words("\"${reference.title}\" could not be read.", "„${reference.title}“ konnte nicht gelesen werden."),
+            cause,
+        )
+    }
+}
 

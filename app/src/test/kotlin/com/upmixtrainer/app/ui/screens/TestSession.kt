@@ -3,6 +3,7 @@ package com.upmixtrainer.app.ui.screens
 import com.upmixtrainer.app.audio.AudioEngine
 import com.upmixtrainer.dsp.LoopBuffer
 import com.upmixtrainer.dsp.PinkNoise
+import com.upmixtrainer.language.Words
 import com.upmixtrainer.media.MaterialCapability
 import com.upmixtrainer.media.MaterialCatalog
 import com.upmixtrainer.media.MaterialDifficulty
@@ -173,7 +174,7 @@ fun rms(samples: FloatArray) = sqrt(samples.sumOf { it.toDouble() * it } / sampl
 private class Tracks : MaterialProvider {
 
     override val id = "test"
-    override val displayName = "Test"
+    override val displayName = Words.same("Test")
     override val capability = MaterialCapability.FULL_DSP
 
     var broken = false
@@ -182,7 +183,7 @@ private class Tracks : MaterialProvider {
     val material = ProgramMaterial(
         metadata = MaterialMetadata(
             id = "noise",
-            title = "Noise",
+            title = Words.same("Noise"),
             source = "test",
             licence = "test",
             kind = MaterialKind.USER_IMPORT,

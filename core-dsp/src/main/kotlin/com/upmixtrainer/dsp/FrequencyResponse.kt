@@ -1,5 +1,6 @@
 package com.upmixtrainer.dsp
 
+import com.upmixtrainer.language.Words
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln
@@ -55,7 +56,7 @@ class ResponseGrid(
  * convention listeners already know from desktop trainers.
  */
 class ResponseCurve(
-    val badge: String,
+    val badge: Words,
     val frequenciesHz: DoubleArray,
     val magnitudesDb: DoubleArray,
 ) {
@@ -103,7 +104,7 @@ class ResponseCurve(
         /** Samples [response] over [grid]. The effect must already be prepared. */
         fun sample(
             response: MagnitudeResponse,
-            badge: String,
+            badge: Words,
             grid: ResponseGrid = ResponseGrid.DEFAULT,
             floorDb: Double = -30.0,
         ): ResponseCurve {
@@ -114,7 +115,7 @@ class ResponseCurve(
         }
 
         /** The flat reference line drawn behind the candidates. */
-        fun flat(badge: String = "", grid: ResponseGrid = ResponseGrid.DEFAULT): ResponseCurve =
+        fun flat(badge: Words = Words.NONE, grid: ResponseGrid = ResponseGrid.DEFAULT): ResponseCurve =
             ResponseCurve(badge, grid.frequenciesHz.copyOf(), DoubleArray(grid.points))
     }
 }

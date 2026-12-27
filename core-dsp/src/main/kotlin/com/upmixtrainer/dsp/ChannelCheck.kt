@@ -1,5 +1,6 @@
 package com.upmixtrainer.dsp
 
+import com.upmixtrainer.language.Words
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -17,22 +18,34 @@ import kotlin.math.sin
  * cancels to near silence. No other test distinguishes a summed path so
  * unambiguously.
  */
-enum class ChannelCheck(val label: String, val expectation: String) {
+enum class ChannelCheck(val label: Words, val expectation: Words) {
     LEFT_ONLY(
-        "Left only",
-        "Should come from the left speaker or earcup only. If you hear it on both, the path is summed or duplicated.",
+        Words("Left only", "Nur links"),
+        Words(
+            "You should hear this on the left only. If it plays on both sides, something mixes left and right together.",
+            "Das solltest du nur links hören. Kommt es von beiden Seiten, mischt irgendetwas links und rechts zusammen.",
+        ),
     ),
     RIGHT_ONLY(
-        "Right only",
-        "Should come from the right only. If left and right sound the same, the channels are being summed.",
+        Words("Right only", "Nur rechts"),
+        Words(
+            "You should hear this on the right only. If it plays on both sides, something mixes left and right together.",
+            "Das solltest du nur rechts hören. Kommt es von beiden Seiten, mischt irgendetwas links und rechts zusammen.",
+        ),
     ),
     MONO(
-        "Mono (centre)",
-        "Identical in both channels, so it should sit dead centre between the speakers.",
+        Words("Mono (centre)", "Mono (Mitte)"),
+        Words(
+            "Both sides play the same, so the sound should sit exactly in the middle.",
+            "Beide Seiten spielen dasselbe. Der Klang sollte genau in der Mitte sitzen.",
+        ),
     ),
     OUT_OF_PHASE(
-        "Out of phase",
-        "Wide and diffuse with no centre. If this goes quiet or silent, something downstream is summing to mono.",
+        Words("Out of phase", "Gegenphasig"),
+        Words(
+            "It should sound wide and have no middle. If it gets very quiet or goes away, something mixes left and right together.",
+            "Das sollte breit klingen und keine Mitte haben. Wird es sehr leise oder verschwindet, mischt irgendetwas links und rechts zusammen.",
+        ),
     ),
 }
 

@@ -1,11 +1,13 @@
 package com.upmixtrainer.dsp
 
+import com.upmixtrainer.language.Words
+
 /** The four things a mix-check question can get wrong. */
-enum class MixPart(val label: String) {
-    VOCALS("Vocals"),
-    INSTRUMENTS("Instruments"),
-    DRUMS("Drums"),
-    REVERB("Reverb"),
+enum class MixPart(val label: Words) {
+    VOCALS(Words("Vocals", "Gesang")),
+    INSTRUMENTS(Words("Instruments", "Instrumente")),
+    DRUMS(Words("Drums", "Schlagzeug")),
+    REVERB(Words("Reverb", "Hall")),
 }
 
 /**

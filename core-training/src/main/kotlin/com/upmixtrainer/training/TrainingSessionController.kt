@@ -5,6 +5,7 @@ import com.upmixtrainer.dsp.GainEffect
 import com.upmixtrainer.dsp.LevelCompensation
 import com.upmixtrainer.dsp.MaterialPreference
 import com.upmixtrainer.dsp.StereoEffect
+import com.upmixtrainer.language.Words
 import com.upmixtrainer.media.MaterialPool
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -24,7 +25,7 @@ data class QuestionPresentation(
     val level: LevelDefinition,
     val exercise: Exercise,
     val categoryId: String,
-    val categoryTitle: String,
+    val categoryTitle: Words,
     /** True on the first question of a new category block. */
     val categoryChanged: Boolean,
     val material: ProgramMaterial,

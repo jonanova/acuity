@@ -1,14 +1,21 @@
 package com.upmixtrainer.training
 
+import com.upmixtrainer.language.Words
 import kotlin.random.Random
 
 /** How a session chooses which category each question comes from. */
-enum class RotationMode(val title: String, val description: String) {
+enum class RotationMode(val title: Words, val description: Words) {
     /** One category for the whole session. */
-    FOCUS("Focus \u2014 one category", "Drill a weak spot, then return to mixed."),
+    FOCUS(
+        Words("Focus \u2014 one exercise", "Fokus \u2014 eine Übung"),
+        Words("Practise one thing you find hard, then go back to mixed.", "Übe gezielt, was dir schwerfällt. Danach wieder gemischt."),
+    ),
 
     /** Several categories, switching every few questions. */
-    MIXED("Mixed \u2014 rotate every 7\u201310 trials", "Harder, and closer to real listening. Each category keeps its own level."),
+    MIXED(
+        Words("Mixed \u2014 changes every 7\u201310 questions", "Gemischt \u2014 Wechsel alle 7\u201310 Fragen"),
+        Words("Harder, and closer to real listening. Each exercise keeps its own level.", "Schwerer und näher am echten Hören. Jede Übung behält ihre eigene Stufe."),
+    ),
 }
 
 /**

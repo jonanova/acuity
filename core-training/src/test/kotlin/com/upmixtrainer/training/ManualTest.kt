@@ -1,5 +1,6 @@
 package com.upmixtrainer.training
 
+import com.upmixtrainer.language.Words
 import com.upmixtrainer.media.BandSong
 import com.upmixtrainer.media.RECORDINGS
 import org.junit.Assert.assertEquals
@@ -17,12 +18,16 @@ import org.junit.Test
  */
 class ManualTest {
 
+    private val material: Words = Manual.section("material")!!.blocks
+        .filterIsInstance<ManualBlock.Paragraph>()
+        .fold(Words.NONE) { all, block -> all + block.text + " " }
+
     @Test
     fun `every playable category has a manual page`() {
         val undocumented = CategoryRegistry.entries
             .filter { it.status == CategoryStatus.AVAILABLE }
             .filter { Manual.forCategory(it.id) == null }
-            .map { "${it.number}. ${it.workingTitle} (${it.id})" }
+            .map { "${it.number}. ${it.workingTitle.en} (${it.id})" }
 
         if (undocumented.isNotEmpty()) {
             throw AssertionError(
@@ -46,14 +51,13 @@ class ManualTest {
     fun `every category page says what to listen for and how to improve`() {
         for (entry in CategoryRegistry.entries.filter { it.status == CategoryStatus.AVAILABLE }) {
             val section = Manual.forCategory(entry.id)!!
-            val headings = section.blocks.filterIsInstance<ManualBlock.Heading>().map { it.text }
+            val headings = section.blocks.filterIsInstance<ManualBlock.Heading>().map { it.text.en }
 
-            assertTrue("${entry.id} has no 'what to listen for'", headings.contains("What to listen for"))
-            assertTrue("${entry.id} has no 'usual mistake'", headings.contains("The usual mistake"))
-            assertTrue("${entry.id} has no 'how to improve'", headings.contains("How to improve"))
-
-            val bullets = section.blocks.filterIsInstance<ManualBlock.Bullets>()
-            assertTrue("${entry.id} lists no cues", bullets.any { it.items.size >= 2 })
+            for (heading in listOf("What is this about?", "What you hear", "What to listen for", "The usual mistake", "How to improve", "The levels")) {
+                assertTrue("${entry.id} has no '$heading'", heading in headings)
+            }
+            val steps = section.blocks.filterIsInstance<ManualBlock.Steps>()
+            assertTrue("${entry.id} does not say what to do first", steps.single().items.size >= 2)
         }
     }
 
@@ -63,19 +67,11 @@ class ManualTest {
         // leave the manual describing something that no longer exists.
         for (entry in CategoryRegistry.entries.filter { it.status == CategoryStatus.AVAILABLE }) {
             val exercise = entry.exercise!!
-            val text = Manual.forCategory(entry.id)!!.blocks
-                .filterIsInstance<ManualBlock.Bullets>()
-                .flatMap { it.items }
-                .joinToString(" ")
-
-            assertTrue(
-                "${entry.id} does not mention its first level",
-                text.contains(exercise.levels.first().name),
-            )
-            assertTrue(
-                "${entry.id} does not mention its labels",
-                text.contains(exercise.referenceLabel) && text.contains(exercise.processedLabel),
-            )
+            val texts = Manual.forCategory(entry.id)!!.blocks.flatMap { it.texts }
+            for (part in listOf(exercise.levels.first().name, exercise.levels.last().name, exercise.referenceLabel, exercise.processedLabel)) {
+                assertTrue("${entry.id} does not mention \"${part.en}\"", texts.any { part.en in it.en })
+                assertTrue("${entry.id} does not mention \"${part.de}\"", texts.any { part.de in it.de })
+            }
         }
     }
 
@@ -83,7 +79,7 @@ class ManualTest {
     fun `the manual teaches technique before listing exercises`() {
         // A beginner who is told that 315 Hz sounds hollow learns nothing until
         // they know how to build that association, so ordering matters.
-        val titles = Manual.chapters.map { it.title }
+        val titles = Manual.chapters.map { it.title.en }
         assertEquals("Start here", titles.first())
         assertTrue(
             "technique should come before the exercise reference",
@@ -100,7 +96,7 @@ class ManualTest {
         assertTrue("expected an anchor table and a range table", tables.size >= 2)
 
         val anchors = tables.first()
-        val anchorText = anchors.rows.flatten().joinToString(" ")
+        val anchorText = anchors.rows.flatten().joinToString(" ") { it.en }
         for (landmark in listOf("100 Hz", "1 kHz", "10 kHz")) {
             assertTrue("no anchor for $landmark", anchorText.contains(landmark))
         }
@@ -109,8 +105,8 @@ class ManualTest {
         assertTrue("the range table is too coarse", ranges.rows.size >= 8)
         assertTrue(
             "the range table should cover boosts and cuts",
-            ranges.headers.any { it.contains("Boost", true) } &&
-                ranges.headers.any { it.contains("Cut", true) },
+            ranges.headers.any { it.en.contains("Boost", true) } &&
+                ranges.headers.any { it.en.contains("Cut", true) },
         )
     }
 
@@ -123,7 +119,7 @@ class ManualTest {
     @Test
     fun `no section is empty`() {
         for (section in Manual.sections) {
-            assertTrue("${section.id} has no title", section.title.isNotBlank())
+            assertTrue("${section.id} has no title", section.title.isNotEmpty())
             assertTrue("${section.id} has no content", section.blocks.isNotEmpty())
         }
     }
@@ -148,64 +144,56 @@ class ManualTest {
         val text = Manual.section("about")!!.blocks
             .filterIsInstance<ManualBlock.Bullets>()
             .flatMap { it.items }
+            .flatMap { listOf(it.en, it.de) }
         for (song in BandSong.values()) {
-            val entry = text.single { it.startsWith(song.title) }
-            for (part in listOf(song.artist, song.licence, song.licenceUrl, song.sourceUrl)) {
+            for (entry in text.filter { it.startsWith(song.title) }.also { assertEquals(2, it.size) }) for (part in listOf(song.artist, song.licence, song.licenceUrl, song.sourceUrl)) {
                 assertTrue("${song.title} is not credited with $part", entry.contains(part))
             }
         }
         for (recording in RECORDINGS) {
-            val entry = text.single { it.startsWith(recording.title) }
-            for (part in listOf(recording.artist, recording.licence, recording.licenceUrl, recording.sourceUrl)) {
-                assertTrue("${recording.title} is not credited with $part", entry.contains(part))
+            for (entry in text.filter { it.startsWith(recording.title.en) || it.startsWith(recording.title.de) }.also { assertEquals(2, it.size) }) for (part in listOf(recording.artist, recording.licence, recording.licenceUrl, recording.sourceUrl)) {
+                assertTrue("${recording.title.en} is not credited with $part", entry.contains(part))
             }
         }
     }
 
     @Test
     fun `texts about the credits name the section as the contents list does`() {
-        val pointer = "under ${Manual.section("about")!!.title}"
-        val material = Manual.section("material")!!.blocks
-            .filterIsInstance<ManualBlock.Paragraph>()
-            .joinToString(" ") { it.text }
-
-        assertTrue(AppInfo.MATERIAL_NOTICE.contains(pointer))
-        assertTrue(material.contains(pointer))
+        val title = Manual.section("about")!!.title
+        for (text in listOf(AppInfo.MATERIAL_NOTICE, material)) {
+            assertTrue(text.en, "under ${title.en}" in text.en)
+            assertTrue(text.de, "unter ${title.de}" in text.de)
+        }
     }
 
     @Test
     fun `the manual's examples of which exercise uses which recording are true`() {
-        val material = Manual.section("material")!!.blocks
-            .filterIsInstance<ManualBlock.Paragraph>()
-            .joinToString(" ") { it.text }
-
-        assertTrue(material.contains("noise and hum on speech and on voice with guitar"))
+        assertTrue(material.en.contains("Noise and hum come with speech or with voice and guitar"))
         for (id in listOf("attr-noisy", "attr-hum")) {
             assertTrue(id, MaterialChoice.builtInFor(id)!!.containsAll(listOf("speech", "voice-guitar")))
         }
-        assertTrue(material.contains("width never on a mono one"))
+        assertTrue(material.en.contains("Width never comes with a mono recording"))
         val mono = RECORDINGS.filter { it.channels == 1 }.map { it.externalId }
         assertTrue(MaterialChoice.builtInFor("cat08-width")!!.none { it in mono })
     }
 
     @Test
     fun `no text promises pink noise in the built-in set`() {
-        val material = Manual.section("material")!!.blocks
-            .filterIsInstance<ManualBlock.Paragraph>()
-            .joinToString(" ") { it.text }
-
-        for (text in listOf(material, AppInfo.MATERIAL_NOTICE)) assertFalse(text, text.contains("pink", true))
+        for (text in listOf(material, AppInfo.MATERIAL_NOTICE)) {
+            assertFalse(text.en, text.en.contains("pink", true))
+            assertFalse(text.de, text.de.contains("rosa", true))
+        }
     }
 
     @Test
     fun `troubleshooting covers the faults users actually hit`() {
         val text = Manual.section("troubleshooting")!!.blocks
             .filterIsInstance<ManualBlock.Heading>()
-            .joinToString(" ")
+            .joinToString(" ") { it.text.en }
             .lowercase()
 
-        assertTrue("no guidance on identical-sounding A and B", text.contains("identical"))
-        assertTrue("no guidance on panning", text.contains("panning"))
+        assertTrue("no guidance on identical-sounding A and B", text.contains("sound the same"))
+        assertTrue("no guidance on panning", text.contains("move to the side"))
         assertTrue("no guidance on inaudible high options", text.contains("highest"))
     }
 }

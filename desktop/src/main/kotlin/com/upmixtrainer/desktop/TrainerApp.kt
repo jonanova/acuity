@@ -43,6 +43,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -77,6 +78,9 @@ import com.upmixtrainer.desktop.ui.StatisticsScreen
 import com.upmixtrainer.desktop.ui.TrainerColours
 import com.upmixtrainer.desktop.ui.Verdict
 import com.upmixtrainer.desktop.ui.VerdictBanner
+import com.upmixtrainer.language.Language
+import com.upmixtrainer.language.Words
+import com.upmixtrainer.language.tr
 import com.upmixtrainer.media.MaterialReference
 import com.upmixtrainer.training.CategoryRegistry
 import com.upmixtrainer.training.CategoryStatus
@@ -84,9 +88,29 @@ import com.upmixtrainer.training.RotationMode
 import com.upmixtrainer.training.TrainingMode
 import kotlin.math.ceil
 
+/**
+ * What the screen is drawn in.
+ *
+ * Nobody reads it. A new value makes Compose draw everything below it again,
+ * even the parts it would skip because nothing they were given has changed.
+ */
+private val LocalLanguage = staticCompositionLocalOf { Language.ENGLISH }
+
 @Composable
 fun TrainerApp(model: DesktopTrainerModel, onPickFolder: () -> Unit, onPickFiles: () -> Unit) {
     val state by model.state.collectAsState()
+    CompositionLocalProvider(LocalLanguage provides state.language) {
+        TrainerWindow(state, model, onPickFolder, onPickFiles)
+    }
+}
+
+@Composable
+private fun TrainerWindow(
+    state: DesktopUiState,
+    model: DesktopTrainerModel,
+    onPickFolder: () -> Unit,
+    onPickFiles: () -> Unit,
+) {
 
     // A Surface rather than a background modifier: Surface is what sets
     // LocalContentColor, so text that does not state a colour inherits
@@ -153,7 +177,6 @@ fun TrainerApp(model: DesktopTrainerModel, onPickFolder: () -> Unit, onPickFiles
         state.calibration?.let { calibration ->
             CalibrationDialog(
                 state = calibration,
-                profileName = state.profile.name,
                 outputTrimDb = state.outputTrimDb,
                 onTrimChange = model::setOutputTrimDb,
                 onConfirmLevel = model::confirmCalibrationLevel,
@@ -216,7 +239,7 @@ private fun FirstQuestionPending(state: DesktopUiState, model: DesktopTrainerMod
     ) {
         if (state.busy) {
             Text(
-                "Loading the first question\u2026",
+                tr("Loading the first question\u2026", "Die erste Frage wird geladen\u2026"),
                 color = TrainerColours.Muted,
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -277,7 +300,7 @@ private fun QuestionColumn(
                     // that the faders and the verdict need.
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            state.categoryTitle,
+                            state.categoryTitle.text,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.weight(1f),
@@ -287,11 +310,11 @@ private fun QuestionColumn(
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
                             modifier = Modifier.height(24.dp),
                         ) {
-                            Text("What should I listen for?", fontSize = 11.sp)
+                            Text(tr("What should I listen for?", "Worauf soll ich achten?"), fontSize = 11.sp)
                         }
                     }
                     Text(
-                        state.instruction,
+                        state.instruction.text,
                         style = MaterialTheme.typography.bodySmall,
                         color = TrainerColours.Muted,
                     )
@@ -306,7 +329,10 @@ private fun QuestionColumn(
                     limitSeconds = state.timeLimitSeconds,
                 )
                 Text(
-                    "The clock starts when you first listen to ${state.processedLabel}.",
+                    tr(
+                        "The clock starts when you first listen to \"${state.processedLabel.en}\".",
+                        "Die Zeit läuft, sobald du zum ersten Mal „${state.processedLabel.de}“ hörst.",
+                    ),
                     fontSize = 10.sp,
                     color = TrainerColours.Muted,
                 )
@@ -345,7 +371,10 @@ private fun QuestionColumn(
 
             if (state.timedOut) {
                 Text(
-                    "Out of time. Ringing out is a speed skill, so a slow answer counts as a miss.",
+                    tr(
+                        "Time is up. On stage this has to be quick, so your notch counts where it was.",
+                        "Die Zeit ist um. Auf der Bühne muss das schnell gehen, darum zählt deine Kerbe dort, wo sie war.",
+                    ),
                     fontSize = 11.sp,
                     color = TrainerColours.Wrong,
                 )
@@ -403,7 +432,7 @@ private fun QuestionColumn(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("Output ${state.outputTrimDb.toInt()} dB", fontSize = 11.sp, color = TrainerColours.Muted)
+            Text(tr("Volume ${state.outputTrimDb.toInt()} dB", "Lautstärke ${state.outputTrimDb.toInt()} dB"), fontSize = 11.sp, color = TrainerColours.Muted)
             Slider(
                 value = state.outputTrimDb.toFloat(),
                 onValueChange = { model.setOutputTrimDb(it.toDouble()) },
@@ -437,11 +466,11 @@ private fun CommitButton(state: DesktopUiState, model: DesktopTrainerModel) {
     ) {
         Text(
             when {
-                state.loadFailed -> "Try again"
-                state.revealAnswer -> "Next trial"
-                state.faderNames.isNotEmpty() -> "Commit mix"
-                state.isMatch -> "Commit notch"
-                else -> "Confirm answer"
+                state.loadFailed -> tr("Try again", "Noch einmal versuchen")
+                state.revealAnswer -> tr("Next question", "Nächste Frage")
+                state.faderNames.isNotEmpty() -> tr("My mix is ready", "Mein Mix ist fertig")
+                state.isMatch -> tr("This is the frequency", "Das ist die Frequenz")
+                else -> tr("Confirm answer", "Antwort bestätigen")
             },
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
@@ -452,7 +481,7 @@ private fun CommitButton(state: DesktopUiState, model: DesktopTrainerModel) {
 @Composable
 private fun ProblemMessage(state: DesktopUiState) {
     state.message?.let {
-        Text(it, color = TrainerColours.Wrong, style = MaterialTheme.typography.bodySmall)
+        Text(it.text, color = TrainerColours.Wrong, style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -488,7 +517,7 @@ private fun TrainingActionBar(state: DesktopUiState, model: DesktopTrainerModel)
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    "Now playing: ${state.nowPlaying}   -   ${state.outputDescription}",
+                    tr("Now playing: ", "Es läuft: ") + state.nowPlaying.text + "   -   " + state.outputDescription.text,
                     fontSize = 10.sp,
                     lineHeight = 14.sp,
                     color = ShellColours.Dim,
@@ -513,7 +542,7 @@ private fun TrainingActionBar(state: DesktopUiState, model: DesktopTrainerModel)
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    if (state.takeChanges > 0) "Different track (${state.takeChanges})" else "Different track",
+                    tr("Different track", "Anderes Lied") + if (state.takeChanges > 0) " (${state.takeChanges})" else "",
                     fontSize = 11.5.sp,
                     color = if (state.canChangeTake) ShellColours.Body else Color(0xFF4A535F),
                 )
@@ -539,7 +568,7 @@ private fun TrainingActionBar(state: DesktopUiState, model: DesktopTrainerModel)
                     .background(ShellColours.OnStop),
             )
             Text(
-                "End session",
+                tr("End session", "Training beenden"),
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.Bold,
                 color = ShellColours.OnStop,
@@ -552,10 +581,9 @@ private fun TrainingActionBar(state: DesktopUiState, model: DesktopTrainerModel)
 @Composable
 private fun StatusHeader(state: DesktopUiState) {
     @Composable
-    fun Figure(name: String, figure: String, modifier: Modifier = Modifier, below: String? = null) = Column(modifier) {
+    fun Figure(name: String, figure: String) = Column {
         Text(name, fontSize = 9.sp, color = TrainerColours.Muted)
         Text(figure, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        if (below != null) Text(below, fontSize = 10.sp, color = TrainerColours.Muted)
     }
 
     @Composable
@@ -566,26 +594,30 @@ private fun StatusHeader(state: DesktopUiState) {
 
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                // Only the name of the level can be long, so it is what wraps.
-                Figure("LEVEL", "${state.level}", Modifier.weight(1f, fill = false), below = state.levelName)
-                Figure("TRIAL", "${state.trial} / ${state.totalTrials}")
-                Figure("SCORE", "${state.scorePercent.toInt()} %")
-                Column {
-                    Text("THIS SESSION", fontSize = 9.sp, color = TrainerColours.Muted)
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Count("${state.correctCount} correct", TrainerColours.Correct)
-                        Count("${state.wrongCount} wrong", TrainerColours.Wrong)
+            Column {
+                Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                    Figure(tr("LEVEL", "STUFE"), "${state.level}")
+                    Figure(tr("QUESTION", "FRAGE"), "${state.trial} / ${state.totalTrials}")
+                    Figure(tr("SCORE", "ERGEBNIS"), Words.percent(state.scorePercent / 100.0).text)
+                    Column {
+                        Text(tr("THIS SESSION", "DIESES TRAINING"), fontSize = 9.sp, color = TrainerColours.Muted)
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Count(tr("${state.correctCount} correct", "${state.correctCount} richtig"), TrainerColours.Correct)
+                            Count(tr("${state.wrongCount} wrong", "${state.wrongCount} falsch"), TrainerColours.Wrong)
+                        }
                     }
                 }
+                // The whole width, so that it stays on one line. An answer can change
+                // the level, and a second line would move all that is below.
+                Text(state.levelName.text, fontSize = 10.sp, color = TrainerColours.Muted)
             }
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
                 LadderProgress(
                     correctStreak = state.correctStreak,
                     correctToAdvance = state.correctToAdvance,
                     atTopLevel = state.atTopLevel,
                 )
-                TrialHistory(state.trialOutcomes)
+                TrialHistory(state.trialOutcomes, Modifier.weight(1f))
             }
         }
     }
@@ -606,6 +638,13 @@ private fun AnswerGrid(state: DesktopUiState, model: DesktopTrainerModel, room: 
     val alone = state.curves.isEmpty()
     val count = state.optionLabels.size
     val rows = ceil(count / 3f).toInt()
+    val all = (rows * 60 - 8).dp
+    val height = when {
+        alone -> all
+        // Two rows are enough to show the right answer. The explanation needs the rest.
+        state.revealAnswer -> all.coerceIn(112.dp, max(112.dp, room - 70.dp))
+        else -> room.coerceIn(160.dp, max(160.dp, all))
+    }
     val grid = rememberLazyGridState()
     LaunchedEffect(state.trial, state.correctIndex) {
         grid.scrollToItem(state.correctIndex?.takeIf { state.revealAnswer } ?: 0)
@@ -619,7 +658,7 @@ private fun AnswerGrid(state: DesktopUiState, model: DesktopTrainerModel, room: 
         },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxWidth().height(if (alone) (rows * 60 - 8).dp else room.coerceIn(160.dp, max(160.dp, (rows * 60 - 8).dp))),
+        modifier = Modifier.fillMaxWidth().height(height),
     ) {
         items(count) { index ->
             val isCorrect = state.revealAnswer && index == state.correctIndex
@@ -666,11 +705,11 @@ private fun AnswerGrid(state: DesktopUiState, model: DesktopTrainerModel, room: 
                     ) { Text(badge, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                 }
                 Column(Modifier.padding(start = 8.dp)) {
-                    Text(state.optionLabels[index], fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(state.optionLabels[index].text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     if (isCorrect) {
-                        Text("CORRECT ANSWER", fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                        Text(tr("CORRECT ANSWER", "RICHTIGE ANTWORT"), fontSize = 8.sp, fontWeight = FontWeight.Bold)
                     } else if (isWrongChoice) {
-                        Text("YOUR ANSWER", fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                        Text(tr("YOUR ANSWER", "DEINE ANTWORT"), fontSize = 8.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -688,7 +727,6 @@ private fun AnswerGrid(state: DesktopUiState, model: DesktopTrainerModel, room: 
 @Composable
 private fun CalibrationDialog(
     state: com.upmixtrainer.desktop.ui.CalibrationState,
-    profileName: String,
     outputTrimDb: Double,
     onTrimChange: (Double) -> Unit,
     onConfirmLevel: () -> Unit,
@@ -709,13 +747,13 @@ private fun CalibrationDialog(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Text(
-                    "CALIBRATING ${profileName.uppercase()}",
+                    tr("CALIBRATION", "KALIBRIERUNG"),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     color = TrainerColours.Accent,
                 )
                 Text(
-                    state.prompt,
+                    state.prompt.text,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
@@ -725,7 +763,7 @@ private fun CalibrationDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Text("Output", fontSize = 12.sp, modifier = Modifier.width(56.dp))
+                        Text(tr("Volume", "Lautstärke"), fontSize = 12.sp, modifier = Modifier.width(66.dp))
                         Slider(
                             value = outputTrimDb.toFloat(),
                             onValueChange = { onTrimChange(it.toDouble()) },
@@ -754,27 +792,27 @@ private fun CalibrationDialog(
                     }
                 }
 
-                Text(state.explanation, fontSize = 11.sp, color = TrainerColours.Muted)
+                Text(state.explanation.text, fontSize = 11.sp, color = TrainerColours.Muted)
 
                 if (state.stage == CalibrationStage.SET_LEVEL) {
                     Button(
                         onClick = onConfirmLevel,
                         modifier = Modifier.fillMaxWidth().height(44.dp),
-                    ) { Text("This level is comfortable") }
+                    ) { Text(tr("This is comfortable", "So ist es angenehm")) }
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
                             onClick = onHeard,
                             modifier = Modifier.weight(1f).height(44.dp),
-                        ) { Text("I can hear it") }
+                        ) { Text(tr("I can hear it", "Ich höre ihn")) }
                         OutlinedButton(
                             onClick = onNotHeard,
                             modifier = Modifier.weight(1f).height(44.dp),
-                        ) { Text("Nothing") }
+                        ) { Text(tr("I hear nothing", "Ich höre nichts")) }
                     }
                 }
 
-                TextButton(onClick = onCancel) { Text("Cancel", fontSize = 11.sp) }
+                TextButton(onClick = onCancel) { Text(tr("Cancel", "Abbrechen"), fontSize = 11.sp) }
             }
         }
     }

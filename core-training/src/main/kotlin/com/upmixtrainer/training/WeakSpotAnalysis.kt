@@ -1,5 +1,7 @@
 package com.upmixtrainer.training
 
+import com.upmixtrainer.language.Words
+
 /** A category worth working on, and why. */
 data class WeakSpot(
     val categoryId: String,
@@ -9,15 +11,20 @@ data class WeakSpot(
     val worstConfusion: ConfusionEntry?,
 ) {
     /** One line explaining why this was picked, for the UI. */
-    fun describe(title: String): String {
+    fun describe(): Words {
+        val title = CategoryRegistry.entry(categoryId).workingTitle
         val percent = (accuracy * 100).toInt()
         val confusion = worstConfusion
-        return if (confusion != null) {
-            "$title: $percent % correct, usually hearing " +
-                "${confusion.correctLabel} as ${confusion.chosenLabel}"
-        } else {
-            "$title: $percent % correct over $assessedQuestions trials"
-        }
+            ?: return Words(
+                "${title.en}: $percent % correct in $assessedQuestions questions",
+                "${title.de}: $percent % richtig bei $assessedQuestions Fragen",
+            )
+        val correct = SavedLabels.of(categoryId, confusion.correctLabel)
+        val chosen = SavedLabels.of(categoryId, confusion.chosenLabel)
+        return Words(
+            "${title.en}: $percent % correct. Most common mistake: ${chosen.en} instead of ${correct.en}",
+            "${title.de}: $percent % richtig. Häufigster Fehler: ${chosen.de} statt ${correct.de}",
+        )
     }
 }
 

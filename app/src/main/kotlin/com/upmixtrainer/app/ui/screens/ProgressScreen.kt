@@ -25,6 +25,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.upmixtrainer.app.ui.theme.AcuityColours
+import com.upmixtrainer.language.Words
+import com.upmixtrainer.language.tr
+import com.upmixtrainer.training.AppInfo
 import com.upmixtrainer.training.CategoryRegistry
 import com.upmixtrainer.training.CategoryStatistics
 import com.upmixtrainer.training.TrainingStatistics
@@ -51,10 +54,10 @@ fun ProgressScreen(
     ) {
         item {
             Spacer(Modifier.height(14.dp))
-            Text("Progress", fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr("Progress", "Fortschritt"), fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(3.dp))
             Text(
-                "Assessment runs only. Practice is never recorded.",
+                tr("Only your Assessments count here.", "Hier zählen nur deine Tests."),
                 fontSize = 12.sp,
                 color = AcuityColours.Muted,
             )
@@ -70,8 +73,7 @@ fun ProgressScreen(
                         .padding(22.dp),
                 ) {
                     Text(
-                        "Nothing recorded yet. Switch to Assessment and finish a session " +
-                            "to start building a history.",
+                        AppInfo.NO_RESULTS.text,
                         fontSize = 12.sp,
                         color = AcuityColours.Muted,
                     )
@@ -85,13 +87,13 @@ fun ProgressScreen(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Headline("Trials", "${statistics.totalQuestions}", Modifier.weight(1f))
+                Headline(tr("Questions", "Fragen"), "${statistics.totalQuestions}", Modifier.weight(1f))
                 Headline(
-                    "Accuracy",
-                    "${(statistics.overallAccuracy * 100).toInt()}%",
+                    tr("Hit rate", "Treffer"),
+                    Words.percent(statistics.overallAccuracy).text,
                     Modifier.weight(1f),
                 )
-                Headline("Sessions", "${statistics.totalSessions}", Modifier.weight(1f))
+                Headline(tr("Sessions", "Trainings"), "${statistics.totalSessions}", Modifier.weight(1f))
             }
         }
 
@@ -106,7 +108,7 @@ fun ProgressScreen(
                     .clickable(onClick = onClearAll)
                     .padding(horizontal = 16.dp, vertical = 12.dp),
             ) {
-                Text("Clear all statistics", fontSize = 12.sp, color = AcuityColours.Wrong)
+                Text(tr("Delete everything", "Alles löschen"), fontSize = 12.sp, color = AcuityColours.Wrong)
             }
         }
     }
@@ -134,7 +136,7 @@ private fun Headline(label: String, value: String, modifier: Modifier = Modifier
 
 @Composable
 private fun CategoryCard(category: CategoryStatistics) {
-    val title = runCatching { CategoryRegistry.entry(category.categoryId).workingTitle }
+    val title = runCatching { CategoryRegistry.entry(category.categoryId).workingTitle.text }
         .getOrDefault(category.categoryId)
     val accuracy = category.accuracy
 
@@ -154,7 +156,7 @@ private fun CategoryCard(category: CategoryStatistics) {
                     .padding(horizontal = 7.dp, vertical = 3.dp),
             ) {
                 Text(
-                    "L${category.lastLevel}",
+                    tr("L${category.lastLevel}", "S${category.lastLevel}"),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     color = AcuityColours.Accent,
@@ -182,13 +184,14 @@ private fun CategoryCard(category: CategoryStatistics) {
                 )
             }
             Spacer(Modifier.width(10.dp))
-            Text("${(accuracy * 100).toInt()}%", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(Words.percent(accuracy).text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         }
 
         Spacer(Modifier.height(6.dp))
         Text(
-            "${category.correct} right, ${category.wrong} wrong \u00b7 best level " +
-                "${category.bestLevel} \u00b7 ${category.meanResponseTimeMs / 1000}s average",
+            tr("${category.correct} right, ${category.wrong} wrong", "${category.correct} richtig, ${category.wrong} falsch") +
+                " \u00b7 " + tr("best level ${category.bestLevel}", "beste Stufe ${category.bestLevel}") +
+                " \u00b7 " + tr("${category.meanResponseTimeMs / 1000} s per answer", "${category.meanResponseTimeMs / 1000} s pro Antwort"),
             fontSize = 11.sp,
             color = AcuityColours.Dim,
         )

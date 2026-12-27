@@ -28,7 +28,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.upmixtrainer.app.ui.Destination
 import com.upmixtrainer.app.ui.theme.AcuityColours
+import com.upmixtrainer.language.tr
 import com.upmixtrainer.training.Manual
 import com.upmixtrainer.training.ManualBlock
 import com.upmixtrainer.training.ManualSection
@@ -62,10 +64,10 @@ private fun ManualContents(onOpen: (ManualSection) -> Unit, modifier: Modifier) 
     ) {
         item {
             Spacer(Modifier.height(14.dp))
-            Text("Manual", fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+            Text(Destination.MANUAL.label.text, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(3.dp))
             Text(
-                "How to listen for each thing the trainer asks about.",
+                tr("How to listen, and what to listen for.", "Wie du hinhörst und worauf du achtest."),
                 fontSize = 12.sp,
                 color = AcuityColours.Muted,
             )
@@ -74,7 +76,7 @@ private fun ManualContents(onOpen: (ManualSection) -> Unit, modifier: Modifier) 
         for (chapter in Manual.chapters) {
             item {
                 Text(
-                    chapter.title.uppercase(),
+                    chapter.title.text.uppercase(),
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.5.sp,
@@ -93,7 +95,7 @@ private fun ManualContents(onOpen: (ManualSection) -> Unit, modifier: Modifier) 
                         .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(section.title, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Text(section.title.text, fontSize = 13.sp, modifier = Modifier.weight(1f))
                     Text("\u203A", fontSize = 18.sp, color = AcuityColours.Dim)
                 }
             }
@@ -123,11 +125,11 @@ private fun ManualSectionView(
                         .clickable(onClick = onBack)
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                 ) {
-                    Text("\u2039 Contents", fontSize = 12.sp, color = AcuityColours.Body)
+                    Text("\u2039 " + tr("Contents", "Inhalt"), fontSize = 12.sp, color = AcuityColours.Body)
                 }
             }
             Spacer(Modifier.height(6.dp))
-            Text(section.title, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            Text(section.title.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
         }
 
         items(section.blocks.size) { index -> ManualBlockView(section.blocks[index]) }
@@ -139,7 +141,7 @@ private fun ManualSectionView(
 private fun ManualBlockView(block: ManualBlock) {
     when (block) {
         is ManualBlock.Heading -> Text(
-            block.text.uppercase(),
+            block.text.text.uppercase(),
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.4.sp,
@@ -148,7 +150,7 @@ private fun ManualBlockView(block: ManualBlock) {
         )
 
         is ManualBlock.Paragraph -> Text(
-            block.text,
+            block.text.text,
             fontSize = 13.sp,
             lineHeight = 19.sp,
             color = AcuityColours.Body,
@@ -159,7 +161,23 @@ private fun ManualBlockView(block: ManualBlock) {
                 Row {
                     Text("\u2022", fontSize = 13.sp, color = AcuityColours.Accent)
                     Spacer(Modifier.width(9.dp))
-                    Text(item, fontSize = 13.sp, lineHeight = 19.sp, color = AcuityColours.Body)
+                    Text(item.text, fontSize = 13.sp, lineHeight = 19.sp, color = AcuityColours.Body)
+                }
+            }
+        }
+
+        is ManualBlock.Steps -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((index, item) in block.items.withIndex()) {
+                Row {
+                    Text(
+                        "${index + 1}.",
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AcuityColours.Accent,
+                        modifier = Modifier.width(22.dp),
+                    )
+                    Text(item.text, fontSize = 13.sp, lineHeight = 19.sp, color = AcuityColours.Body)
                 }
             }
         }
@@ -172,7 +190,7 @@ private fun ManualBlockView(block: ManualBlock) {
                 .border(1.dp, androidx.compose.ui.graphics.Color(0xFF2A3D49), RoundedCornerShape(8.dp))
                 .padding(13.dp),
         ) {
-            Text(block.text, fontSize = 12.sp, lineHeight = 18.sp, color = AcuityColours.Muted)
+            Text(block.text.text, fontSize = 12.sp, lineHeight = 18.sp, color = AcuityColours.Muted)
         }
 
         // Tables are wider than a handheld screen, so each row is stacked as a
@@ -188,12 +206,12 @@ private fun ManualBlockView(block: ManualBlock) {
             for (row in block.rows) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     row.forEachIndexed { index, cell ->
-                        val header = block.headers.getOrNull(index).orEmpty()
+                        val header = block.headers.getOrNull(index)?.text.orEmpty()
                         if (index == 0) {
-                            Text(cell, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text(cell.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         } else {
                             Text(
-                                if (header.isBlank()) cell else "$header: $cell",
+                                if (header.isBlank()) cell.text else "$header: ${cell.text}",
                                 fontSize = 12.sp,
                                 color = AcuityColours.Muted,
                             )

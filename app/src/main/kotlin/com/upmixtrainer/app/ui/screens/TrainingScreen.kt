@@ -42,8 +42,11 @@ import com.upmixtrainer.app.ui.components.ResponsePlot
 import com.upmixtrainer.app.ui.theme.AcuityColours
 import com.upmixtrainer.app.ui.theme.AcuityMetrics
 import com.upmixtrainer.dsp.ComparisonPath
+import com.upmixtrainer.language.Words
+import com.upmixtrainer.language.tr
+import com.upmixtrainer.training.CORRECT_ANSWER
 import com.upmixtrainer.training.Instructions
-import java.util.Locale
+import com.upmixtrainer.training.YOUR_ANSWER
 
 /**
  * The training screen.
@@ -89,20 +92,20 @@ fun TrainingScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = state.categoryTitle.uppercase(),
+                text = state.categoryTitle.text.uppercase(),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Light,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.weight(1f),
             )
-            OutlinedButton(onClick = onFinished) { Text("End session") }
+            OutlinedButton(onClick = onFinished) { Text(tr("End session", "Training beenden")) }
         }
 
         val hasQuestion = state.trial > 0
         if (hasQuestion) {
             Question(state, viewModel, Modifier.weight(1f, fill = false))
         } else if (state.loading) {
-            LoadingSign("Loading the first question\u2026")
+            LoadingSign(tr("Loading the first question\u2026", "Die erste Frage wird geladen\u2026"))
         }
 
         state.warning?.let { warning ->
@@ -113,15 +116,15 @@ fun TrainingScreen(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(Modifier.padding(12.dp)) {
-                    Text(warning, style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = viewModel::dismissWarning) { Text("Dismiss") }
+                    Text(warning.text, style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = viewModel::dismissWarning) { Text("OK") }
                 }
             }
         }
 
         state.feedback?.let { feedback ->
             Text(
-                text = feedback,
+                text = feedback.text,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -129,13 +132,13 @@ fun TrainingScreen(
 
         if (state.referenceHidden) {
             Text(
-                text = Instructions.REFERENCE_HIDDEN,
+                text = Instructions.REFERENCE_HIDDEN.text,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
-        state.clock?.let { ClockBar(it, startsWith = state.processedLabel) }
+        state.clock?.let { ClockBar(it, startsWith = state.processedLabel.text) }
         state.sweep?.let { NotchSweep(it, enabled = !state.revealAnswer, viewModel::sweepTo) }
 
         // A mix has nothing to be compared with until it is handed in.
@@ -146,7 +149,7 @@ fun TrainingScreen(
         // A question that failed to load cannot be answered, only skipped.
         val canContinue = state.revealAnswer || state.loadFailed
         if (hasQuestion && state.loading) {
-            LoadingSign("Loading the next question\u2026")
+            LoadingSign(tr("Loading the next question\u2026", "Die nächste Frage wird geladen\u2026"))
         } else if (hasQuestion || canContinue) {
             Button(
                 onClick = if (canContinue) viewModel::nextQuestion else viewModel::submit,
@@ -154,7 +157,7 @@ fun TrainingScreen(
                     state.sweep != null || state.faders != null,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(if (canContinue) "Next" else "Done")
+                Text(if (canContinue) tr("Next question", "Nächste Frage") else tr("Confirm answer", "Antwort bestätigen"))
             }
         }
 
@@ -178,9 +181,9 @@ private fun Question(state: TrainingUiState, model: TrainingViewModel, modifier:
         modifier.verticalScroll(scroll),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(state.instruction, style = MaterialTheme.typography.bodyMedium)
+        Text(state.instruction.text, style = MaterialTheme.typography.bodyMedium)
         Text(
-            text = state.materialTitle,
+            text = state.materialTitle.text,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -204,7 +207,7 @@ private fun Question(state: TrainingUiState, model: TrainingViewModel, modifier:
         // is the fast path for people who think in curves, the grid is the
         // accessible path and the only path for non-spectral categories.
         AnswerGrid(
-            labels = state.optionLabels,
+            labels = state.optionLabels.map { it.text },
             badges = state.optionBadges,
             selectedIndex = state.selectedIndex,
             correctIndex = state.correctIndex,
@@ -347,14 +350,14 @@ private fun ComparisonControls(
             }
         } else {
             ComparisonButton(
-                label = state.referenceLabel,
+                label = state.referenceLabel.text,
                 active = state.isPlaying && state.activePath == ComparisonPath.A,
                 onClick = { model.switchTo(ComparisonPath.A) },
                 enabled = !state.referenceHidden,
                 modifier = Modifier.weight(1f),
             )
             ComparisonButton(
-                label = if (state.revealAnswer && state.faders == null) "Correct" else state.processedLabel,
+                label = (if (state.revealAnswer && state.faders == null) CORRECT_ANSWER else state.processedLabel).text,
                 active = state.isPlaying && state.activePath == ComparisonPath.B &&
                     state.audition != Audition.YOURS,
                 onClick = { model.switchTo(ComparisonPath.B) },
@@ -369,7 +372,7 @@ private fun ComparisonControls(
             }
             if (state.revealAnswer && yoursDiffers) {
                 ComparisonButton(
-                    label = "Yours",
+                    label = YOUR_ANSWER.text,
                     active = state.audition == Audition.YOURS,
                     onClick = model::auditionChosen,
                     modifier = Modifier.weight(1f),
@@ -424,9 +427,9 @@ private fun StatusStrip(
             .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        StatusItem("Skill level", level.toString())
-        StatusItem("Trial", "$trial / $totalTrials")
-        StatusItem("Score", String.format(Locale.ROOT, "%.0f %%", scorePercent))
+        StatusItem(tr("Level", "Stufe"), level.toString())
+        StatusItem(tr("Question", "Frage"), "$trial / $totalTrials")
+        StatusItem(tr("Score", "Ergebnis"), Words.percent(scorePercent / 100.0).text)
     }
 }
 

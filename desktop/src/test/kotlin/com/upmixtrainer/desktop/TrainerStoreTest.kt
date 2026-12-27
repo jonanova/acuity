@@ -1,5 +1,6 @@
 package com.upmixtrainer.desktop
 
+import com.upmixtrainer.language.Words
 import com.upmixtrainer.training.TrainerSettings
 import com.upmixtrainer.training.TrainerStore
 import com.upmixtrainer.training.AnsweredQuestion
@@ -27,8 +28,8 @@ class TrainerStoreTest {
 
     private fun answer(correctLabel: String, chosenLabel: String, level: Int = 1): AnsweredQuestion {
         val options = listOf(
-            AnswerOption(1.0, correctLabel, "1"),
-            AnswerOption(2.0, chosenLabel, "2"),
+            AnswerOption(1.0, Words.same(correctLabel), "1"),
+            AnswerOption(2.0, Words.same(chosenLabel), "2"),
         )
         val question = Question(
             index = 0,

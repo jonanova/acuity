@@ -21,17 +21,17 @@ class MixCheckReportTest {
     }
 
     @Test fun `a part that never came up is not shown as a failure`() {
-        assertEquals("Reverb: not asked", PartScore(MixPart.REVERB, 0, 0).text)
-        assertEquals("Drums: 5 of 6", PartScore(MixPart.DRUMS, 6, 5).text)
+        assertEquals("Reverb: not asked", PartScore(MixPart.REVERB, 0, 0).text.en)
+        assertEquals("Drums: 5 of 6", PartScore(MixPart.DRUMS, 6, 5).text.en)
     }
 
     @Test fun `answers without a distance do not claim one`() {
         val mix = SessionEngine(MixCheckExercise(), random = Random(1))
         val question = mix.nextQuestion()!!
-        assertEquals("", mix.answer((question.correctIndex + 1) % question.options.size, 300).distancePhrase)
+        assertEquals("", mix.answer((question.correctIndex + 1) % question.options.size, 300).distancePhrase.en)
         val filter = SessionEngine(LowpassIdExercise(), random = Random(1))
         val other = filter.nextQuestion()!!
-        assertTrue(filter.answer((other.correctIndex + 1) % other.options.size, 300).distancePhrase.endsWith(" octaves"))
+        assertTrue(filter.answer((other.correctIndex + 1) % other.options.size, 300).distancePhrase.en.endsWith(" octaves"))
     }
 
     @Test fun `a summary of another category gives four parts with nothing asked`() {

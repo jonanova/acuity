@@ -9,13 +9,14 @@ import com.upmixtrainer.dsp.ChannelCheck
 import com.upmixtrainer.dsp.ChannelCheckSignal
 import com.upmixtrainer.dsp.ComparisonPath
 import com.upmixtrainer.dsp.ResponseCurve
+import com.upmixtrainer.language.Language
+import com.upmixtrainer.language.Words
 import com.upmixtrainer.media.BuiltInSignalProvider
 import com.upmixtrainer.dsp.StereoEffect
 import com.upmixtrainer.media.MaterialPool
 import com.upmixtrainer.media.ProgramMaterial
 import com.upmixtrainer.media.MaterialReference
 import com.upmixtrainer.media.UnsupportedMaterialException
-import com.upmixtrainer.training.AnswerResult
 import com.upmixtrainer.training.CategoryRegistry
 import com.upmixtrainer.training.FocusPlan
 import com.upmixtrainer.training.Instructions
@@ -50,8 +51,7 @@ import com.upmixtrainer.training.SessionConfig
 import com.upmixtrainer.training.SessionSummary
 import com.upmixtrainer.training.TrainingSessionController
 import com.upmixtrainer.training.TrainingStatistics
-import com.upmixtrainer.training.distancePhrase
-import java.util.Locale
+import com.upmixtrainer.training.Verdicts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -97,37 +97,40 @@ data class CalibrationState(
     val rightHigh: Double? = null,
     val rightLow: Double? = null,
 ) {
-    val prompt: String
+    val prompt: Words
         get() = when (stage) {
-            CalibrationStage.SET_LEVEL ->
-                "Set a comfortable listening level"
-
-            CalibrationStage.HIGH_END ->
-                "${ear.label} ear: can you hear this tone?"
-
-            CalibrationStage.LOW_END ->
-                "${ear.label} ear: can you hear this tone?"
-
-            CalibrationStage.DONE -> "Done"
+            CalibrationStage.SET_LEVEL -> Words("Set a comfortable volume", "Stell eine angenehme Lautstärke ein")
+            CalibrationStage.HIGH_END, CalibrationStage.LOW_END ->
+                ear.label + Words(": can you hear this tone?", ": Hörst du diesen Ton?")
+            CalibrationStage.DONE -> Words("Done", "Fertig")
         }
 
-    val explanation: String
+    val explanation: Words
         get() = when (stage) {
-            CalibrationStage.SET_LEVEL ->
-                "Raise the volume until this noise is clearly audible but still comfortable, " +
-                    "as if you were about to work for an hour. Everything measured after this " +
-                    "is relative to the level you set here, so a level that is too low would " +
-                    "make the whole calibration meaningless."
+            CalibrationStage.SET_LEVEL -> Words(
+                "Turn it up until you hear this noise clearly and it is still pleasant, so that you could " +
+                    "listen for an hour. Do not change the volume after that. If it is too quiet, " +
+                    "you miss tones that you could really hear.",
+                "Dreh lauter, bis du dieses Rauschen deutlich hörst und es noch angenehm ist, so dass du eine " +
+                    "Stunde zuhören könntest. Verstell die Lautstärke danach nicht mehr. Ist sie zu leise, " +
+                    "überhörst du Töne, die du eigentlich hören kannst.",
+            )
 
-            CalibrationStage.HIGH_END ->
-                "Working down from the top. Answer honestly: claiming to hear something you " +
-                    "cannot means the trainer will keep asking you to identify it."
+            CalibrationStage.HIGH_END -> Words(
+                "The tones start very high and get lower. Not hearing one is not a mistake. " +
+                    "If you say yes without hearing it, the app will ask you about sounds that you cannot hear.",
+                "Die Töne fangen ganz hoch an und werden tiefer. Einen Ton nicht zu hören, ist kein Fehler. " +
+                    "Sagst du ja, ohne ihn zu hören, fragt dich die App nach Klängen, die du nicht hören kannst.",
+            )
 
-            CalibrationStage.LOW_END ->
-                "Working up from the bottom. Small headphones often roll off well above " +
-                    "what you would expect."
+            CalibrationStage.LOW_END -> Words(
+                "Now the tones start very deep and get higher. Small headphones cannot play the deepest ones, " +
+                    "so it is normal to hear nothing at first.",
+                "Jetzt fangen die Töne ganz tief an und werden höher. Kleine Kopfhörer können die tiefsten nicht spielen. " +
+                    "Es ist also normal, dass du am Anfang nichts hörst.",
+            )
 
-            CalibrationStage.DONE -> ""
+            CalibrationStage.DONE -> Words.NONE
         }
 }
 
@@ -135,6 +138,8 @@ data class CalibrationState(
 enum class AuditionTarget { NONE, CORRECT, CHOSEN }
 
 data class DesktopUiState(
+    /** What the app speaks. The texts of the screen follow [Language.current], which is the same. */
+    val language: Language = Language.current,
    /** Which rail destination the working area is showing. */
     val destination: Destination = Destination.TRAIN,
     /** Whether the Preferences modal is open. */
@@ -150,10 +155,10 @@ data class DesktopUiState(
     val mixedCategoryIds: Set<String> = emptySet(),
     val questionCount: Int = 20,
     val compensateLevel: Boolean = true,
-    val categoryTitle: String = "",
-    val instruction: String = "",
-    val referenceLabel: String = "A",
-    val processedLabel: String = "B",
+    val categoryTitle: Words = Words.NONE,
+    val instruction: Words = Words.NONE,
+    val referenceLabel: Words = Words.NONE,
+    val processedLabel: Words = Words.NONE,
     /**
      * Whether there is a second version to switch to yet.
      *
@@ -163,7 +168,7 @@ data class DesktopUiState(
      */
     val comparisonAvailable: Boolean = true,
     val level: Int = 1,
-    val levelName: String = "",
+    val levelName: Words = Words.NONE,
     val trial: Int = 0,
     val totalTrials: Int = 20,
     val scorePercent: Double = 0.0,
@@ -174,15 +179,15 @@ data class DesktopUiState(
     val wrongToRegress: Int = 2,
     val atTopLevel: Boolean = false,
     val curves: List<ResponseCurve> = emptyList(),
-    val optionLabels: List<String> = emptyList(),
+    val optionLabels: List<Words> = emptyList(),
     val optionBadges: List<String> = emptyList(),
     val selectedIndex: Int? = null,
     val correctIndex: Int? = null,
     val revealAnswer: Boolean = false,
     val verdict: Verdict = Verdict.NONE,
-    val feedback: String? = null,
+    val feedback: Words? = null,
     val hint: ListeningHint? = null,
-    val levelChangeMessage: String? = null,
+    val levelChangeMessage: Words? = null,
     val categoryChanged: Boolean = false,
     val trialOutcomes: List<Boolean> = emptyList(),
     val activePath: ComparisonPath = ComparisonPath.A,
@@ -198,7 +203,7 @@ data class DesktopUiState(
     val matchRange: ClosedFloatingPointRange<Double> = 100.0..10_000.0,
     val matchTargetHz: Double? = null,
     /** Mix balance: one fader per channel, offsets in dB. */
-    val faderNames: List<String> = emptyList(),
+    val faderNames: List<Words> = emptyList(),
     /** Fader positions on an arbitrary 0 to 100 scale, as a console shows them. */
     val faderPositions: List<Double> = emptyList(),
     /** Where each fader belongs, revealed after committing. */
@@ -213,16 +218,16 @@ data class DesktopUiState(
     /** The channel the deviations are measured against, or null if that is the one that is out. */
     val anchorChannel: Int? = null,
     /** What they are measured against, in words. */
-    val anchorName: String = "",
+    val anchorName: Words = Words.NONE,
     /** How close each fader has to be to count, in dB. */
     val matchTolerance: Double = 0.0,
     val timeLimitSeconds: Int? = null,
     val secondsRemaining: Int? = null,
     val timedOut: Boolean = false,
-    val correctAnswerLabel: String? = null,
+    val correctAnswerLabel: Words? = null,
     /** What the listener answered; null if that is the correct answer itself. */
-    val chosenAnswerLabel: String? = null,
-    val nowPlaying: String = "",
+    val chosenAnswerLabel: Words? = null,
+    val nowPlaying: Words = Words.NONE,
     /**
      * How many times different material was asked for this session.
      *
@@ -233,9 +238,9 @@ data class DesktopUiState(
     val takeChanges: Int = 0,
     /** Whether the question plays a mix built for it, not a track from the library. */
     val generatedMix: Boolean = false,
-    val outputDescription: String = "",
+    val outputDescription: Words = Words.NONE,
     val outputTrimDb: Double = -6.0,
-    val message: String? = null,
+    val message: Words? = null,
     val lastSession: List<SessionSummary> = emptyList(),
     /** Score per part from the session just finished; empty without mix check questions. */
     val mixCheckScores: List<PartScore> = emptyList(),
@@ -280,6 +285,8 @@ class DesktopTrainerModel(
     private val provider: DesktopFileProvider = DesktopFileProvider(),
     private val builtIn: BuiltInSignalProvider = BuiltInSignalProvider(),
     private val store: TrainerStore = TrainerStore(desktopDataDirectory()),
+    /** What to speak as long as the listener has not chosen a language. */
+    private val computerLanguage: Language = Language.ofComputer(),
 ) {
 
     private val _state = MutableStateFlow(DesktopUiState())
@@ -322,6 +329,7 @@ class DesktopTrainerModel(
     private fun restore() {
         settings = store.loadSettings()
         statistics = store.loadStatistics()
+        speak(settings.languageOn(computerLanguage))
 
         // Files can be moved or deleted between runs, so each remembered path
         // is checked rather than assumed.
@@ -360,10 +368,21 @@ class DesktopTrainerModel(
         }
     }
 
-    private fun restoreMessage(loaded: Int, missing: Int): String? = when {
-        missing > 0 -> "$loaded track(s) restored. $missing could not be found and were removed."
-        loaded > 0 -> null
-        else -> null
+    private fun restoreMessage(loaded: Int, missing: Int): Words? =
+        if (missing == 0) null else Words(
+            "$loaded of your tracks are here. $missing could not be found any more and were taken off the list.",
+            "$loaded deiner Lieder sind da. $missing gibt es nicht mehr, sie wurden aus der Liste genommen.",
+        )
+
+    /** Everything on the screen changes at once, in the middle of a session as well. */
+    fun setLanguage(language: Language) {
+        persistSettings { it.copy(language = language.code) }
+        speak(language)
+    }
+
+    private fun speak(language: Language) {
+        Language.current = language
+        _state.update { it.copy(language = language) }
     }
 
     private fun persistSettings(transform: (TrainerSettings) -> TrainerSettings) {
@@ -475,18 +494,26 @@ class DesktopTrainerModel(
      * Nudges the user toward the pool size the training design assumes, without
      * blocking them from trying a smaller one.
      */
-    private fun poolAdvice(count: Int): String? = when {
+    private fun poolAdvice(count: Int): Words? = when {
         count == 0 -> null
-        count < MaterialPool.MIN_RECOMMENDED ->
-            "$count track(s) loaded. ${MaterialPool.MIN_RECOMMENDED} to " +
-                "${MaterialPool.MAX_RECOMMENDED} works best: with fewer, you start " +
-                "recognising the passage instead of the processing."
+        count < MaterialPool.MIN_RECOMMENDED -> trackCount(count) + Words(
+            " ${MaterialPool.MIN_RECOMMENDED} to ${MaterialPool.MAX_RECOMMENDED} are best. With fewer, " +
+                "you soon know the places in the music by heart and stop listening to the sound.",
+            " Am besten sind ${MaterialPool.MIN_RECOMMENDED} bis ${MaterialPool.MAX_RECOMMENDED}. Bei weniger " +
+                "kennst du die Stellen bald auswendig und achtest nicht mehr auf den Klang.",
+        )
 
-        count > MaterialPool.MAX_RECOMMENDED ->
-            "$count tracks loaded. Only the first ${MaterialPool.MAX_RECOMMENDED} are " +
-                "kept in memory at once, so some will be re-decoded during a session."
+        count > MaterialPool.MAX_RECOMMENDED -> trackCount(count) + Words(
+            " The app remembers ${MaterialPool.MAX_RECOMMENDED} at a time, so now and then you have to wait a moment.",
+            " Die App merkt sich ${MaterialPool.MAX_RECOMMENDED} auf einmal. Darum musst du ab und zu kurz warten.",
+        )
 
-        else -> "$count tracks loaded."
+        else -> trackCount(count)
+    }
+
+    private fun trackCount(count: Int) = when (count) {
+        1 -> Words("1 track on the list.", "1 Lied in der Liste.")
+        else -> Words("$count tracks on the list.", "$count Lieder in der Liste.")
     }
 
     fun setCategory(id: String) {
@@ -641,8 +668,8 @@ class DesktopTrainerModel(
             it.copy(
                 revealAnswer = false,
                 selectedIndex = null,
-                categoryTitle = "",
-                instruction = "",
+                categoryTitle = Words.NONE,
+                instruction = Words.NONE,
                 optionLabels = emptyList(),
                 optionBadges = emptyList(),
                 curves = emptyList(),
@@ -766,7 +793,7 @@ class DesktopTrainerModel(
                 }
             } catch (e: Exception) {
                 if (controller !== activeController || currentQuestion !== question) return@launch
-                _state.update { it.copy(busy = false, message = e.message) }
+                _state.update { it.copy(busy = false, message = reasonOf(e)) }
             }
         }
     }
@@ -877,7 +904,7 @@ class DesktopTrainerModel(
                     it.copy(
                         categoryTitle = presentation.categoryTitle,
                         instruction = Instructions.of(exercise, question) +
-                            if (withheld) " ${Instructions.REFERENCE_HIDDEN}" else "",
+                            if (withheld) Words.same(" ") + Instructions.REFERENCE_HIDDEN else Words.NONE,
                         referenceLabel = exercise.referenceLabel,
                         processedLabel = exercise.processedLabel,
                         categoryChanged = presentation.categoryChanged,
@@ -909,7 +936,7 @@ class DesktopTrainerModel(
                         faderReferencePositions = null,
                         faderDeviationsDb = null,
                         anchorChannel = mixSetup?.anchorChannel,
-                        anchorName = mixSetup?.anchorName ?: "",
+                        anchorName = mixSetup?.anchorName ?: Words.NONE,
                         matchTolerance = mixSetup?.toleranceDb ?: 0.0,
                         comparisonAvailable = mixSetup == null && !withheld,
                         generatedMix = rendered != null,
@@ -933,14 +960,16 @@ class DesktopTrainerModel(
                 // A track that fails after its session has ended is not news.
                 if (controller !== activeController) return@launch
                 // Whatever went wrong, the screen must not go on waiting for it.
-                val reason = when (e) {
-                    is UnsupportedMaterialException -> e.userFacingMessage
-                    is AudioOutputUnavailableException -> e.message
-                    else -> "The question could not be loaded."
-                }
-                _state.update { it.copy(message = reason, busy = false, loadFailed = true) }
+                _state.update { it.copy(message = reasonOf(e), busy = false, loadFailed = true) }
             }
         }
+    }
+
+    /** What to tell the listener about a question that could not be loaded. */
+    private fun reasonOf(e: Exception): Words = when (e) {
+        is UnsupportedMaterialException -> e.userFacingMessage
+        is AudioOutputUnavailableException -> e.userFacingMessage
+        else -> Words("The question could not be loaded.", "Die Frage konnte nicht geladen werden.")
     }
 
     /**
@@ -958,7 +987,7 @@ class DesktopTrainerModel(
     } catch (e: UnsupportedMaterialException) {
         throw e
     } catch (e: Exception) {
-        throw UnsupportedMaterialException("\"${reference.title}\" could not be read.", e)
+        throw UnsupportedMaterialException.unreadable(reference, e)
     }
 
     /** Enter and the main button: answers the question, or moves on when there is none to answer. */
@@ -1123,10 +1152,6 @@ class DesktopTrainerModel(
         _state.update { it.copy(selectedIndex = index) }
     }
 
-    /** Signed dB, because direction is the point when reading a fader error. */
-    private fun formatOffset(valueDb: Double): String =
-        "${if (valueDb > 0) "+" else ""}${"%.1f".format(Locale.ROOT, valueDb)} dB"
-
     fun switchTo(path: ComparisonPath) {
         // A hidden reference stays hidden until the answer is in, whether it
         // is asked for with the A button or the space bar.
@@ -1204,7 +1229,7 @@ class DesktopTrainerModel(
         // check has to come before anything that requires a chosen option.
         val setup = mixSetup
         if (setup != null) {
-            submitMix(activeController, exercise, setup)
+            submitMix(activeController, setup)
             return
         }
 
@@ -1255,15 +1280,9 @@ class DesktopTrainerModel(
                 revealAnswer = true,
                 comparisonAvailable = true,
                 verdict = if (wasCorrect) Verdict.CORRECT else Verdict.WRONG,
-                feedback = describe(result),
+                feedback = Verdicts.choice(result),
                 hint = hint,
-                levelChangeMessage = result.levelChange?.let { change ->
-                    if (change.isPromotion) {
-                        "Level up: ${change.from} to ${change.to}"
-                    } else {
-                        "Level down: ${change.from} to ${change.to}"
-                    }
-                },
+                levelChangeMessage = result.levelChange?.let(Verdicts::levelChange),
                 trialOutcomes = it.trialOutcomes + wasCorrect,
                 correctAnswerLabel = result.answered.question.correctOption.label,
                 // A right answer is the correct one. A second button for it
@@ -1296,14 +1315,12 @@ class DesktopTrainerModel(
      */
     private fun submitMix(
         activeController: TrainingSessionController,
-        exercise: Exercise,
         setup: MixSetup,
     ) {
         val applied = setup.currentOffsetsDb()
         val worstError = setup.worstErrorDb(applied)
         val deviations = setup.deviationsDb(applied)
         val anchorIsOut = setup.anchorIsOut(applied)
-        val measuredAgainst = if (anchorIsOut) "the others" else setup.anchorName
 
         // Scored on the worst channel, not the average: the point of the
         // exercise is that nothing is left inaudible, and an average lets one
@@ -1314,9 +1331,6 @@ class DesktopTrainerModel(
         )
         val progress = activeController.progress()
         val wasCorrect = result.answered.isCorrect
-        val worst = setup.worstChannel(applied)
-        val worstDeviation = deviations.getOrElse(worst) { 0.0 }
-        val worstName = setup.channelNames.getOrElse(worst) { "a channel" }
 
         // The listener's own mix stays audible on A; the reference goes on B,
         // so the existing A/B control becomes a direct comparison between what
@@ -1331,22 +1345,12 @@ class DesktopTrainerModel(
                 faderDeviationsDb = deviations,
                 faderReferencePositions = setup.referencePositions(loudnessDb = applied[0] - deviations[0]),
                 anchorChannel = setup.anchorChannel.takeUnless { anchorIsOut },
-                anchorName = measuredAgainst,
+                anchorName = Verdicts.measuredAgainst(setup, applied),
                 comparisonAvailable = true,
                 verdict = if (wasCorrect) Verdict.CORRECT else Verdict.WRONG,
-                feedback = if (wasCorrect) {
-                    "Balanced. Every channel is within " +
-                        "${"%.1f".format(Locale.ROOT, setup.toleranceDb)} dB of the reference, measured " +
-                        "against ${setup.anchorName}. Switch to Reference to hear how close."
-                } else {
-                    "$worstName is your furthest out at ${formatOffset(worstDeviation)} against " +
-                        "$measuredAgainst. Switch to Reference and listen for it."
-                },
+                feedback = Verdicts.balance(setup, applied, wasCorrect),
                 hint = null,
-                levelChangeMessage = result.levelChange?.let { change ->
-                    if (change.isPromotion) "Level up: ${change.from} to ${change.to}"
-                    else "Level down: ${change.from} to ${change.to}"
-                },
+                levelChangeMessage = result.levelChange?.let(Verdicts::levelChange),
                 trialOutcomes = it.trialOutcomes + wasCorrect,
                 activePath = ComparisonPath.A,
                 correctCount = progress.correct,
@@ -1397,20 +1401,9 @@ class DesktopTrainerModel(
                     it.curves
                 },
                 verdict = if (wasCorrect) Verdict.CORRECT else Verdict.WRONG,
-                feedback = if (wasCorrect) {
-                    "Correct: the system was ringing at ${exercise.formatValue(target ?: 0.0)}."
-                } else {
-                    "It was ringing at ${exercise.formatValue(target ?: 0.0)}. You notched " +
-                        "${exercise.formatValue(it.matchValueHz)}${result.distancePhrase}."
-                },
+                feedback = target?.let { hz -> Verdicts.ring(exercise, hz, it.matchValueHz, result) },
                 hint = hint,
-                levelChangeMessage = result.levelChange?.let { change ->
-                    if (change.isPromotion) {
-                        "Level up: ${change.from} to ${change.to}"
-                    } else {
-                        "Level down: ${change.from} to ${change.to}"
-                    }
-                },
+                levelChangeMessage = result.levelChange?.let(Verdicts::levelChange),
                 trialOutcomes = it.trialOutcomes + wasCorrect,
                 correctAnswerLabel = exercise.formatValue(target ?: 0.0),
                 chosenAnswerLabel = exercise.formatValue(it.matchValueHz),
@@ -1423,13 +1416,6 @@ class DesktopTrainerModel(
                 else progress.correct * 100.0 / progress.answered,
             )
         }
-    }
-
-    private fun describe(result: AnswerResult): String {
-        val correct = result.answered.question.correctOption.label
-        if (result.answered.isCorrect) return "Correct answer: $correct"
-        val chosen = result.answered.chosenOption.label
-        return "The answer was $correct. You chose $chosen${result.distancePhrase}."
     }
 
     fun auditionCorrect() {
@@ -1576,7 +1562,7 @@ class DesktopTrainerModel(
                 )
             }
         } catch (e: AudioOutputUnavailableException) {
-            _state.update { it.copy(message = e.message) }
+            _state.update { it.copy(message = e.userFacingMessage) }
         }
     }
 
@@ -1653,7 +1639,7 @@ class DesktopTrainerModel(
                 ChannelCheckSignal.referenceNoise(it, targetDbfsRms = ListeningProfile.REFERENCE_LEVEL_DBFS)
             }
         } catch (e: AudioOutputUnavailableException) {
-            _state.update { it.copy(message = e.message, calibration = null) }
+            _state.update { it.copy(message = e.userFacingMessage, calibration = null) }
         }
     }
 
@@ -1669,7 +1655,7 @@ class DesktopTrainerModel(
                 )
             }
         } catch (e: AudioOutputUnavailableException) {
-            _state.update { it.copy(message = e.message, calibration = null) }
+            _state.update { it.copy(message = e.userFacingMessage, calibration = null) }
         }
     }
 
@@ -1800,19 +1786,11 @@ class DesktopTrainerModel(
         profile = updated
         persistSettings { it.copy(profile = updated) }
 
-        val note = if (updated.hasNotableAsymmetry) {
-            " Your ears differ by about ${"%.1f".format(Locale.ROOT, updated.highEndAsymmetryOctaves)} " +
-                "octaves at the top, which will make the spatial categories harder for " +
-                "reasons that are nothing to do with skill."
-        } else {
-            ""
-        }
-
         _state.update {
             it.copy(
                 calibration = null,
                 profile = updated,
-                message = "Calibrated ${updated.name}: ${updated.describe()}.$note",
+                message = Words("Measured. You hear: ", "Gemessen. Du hörst: ") + updated.describe() + ".",
             )
         }
     }
@@ -1824,13 +1802,6 @@ class DesktopTrainerModel(
 
     fun setPerEarCalibration(perEar: Boolean) {
         val updated = profile.copy(perEar = perEar)
-        profile = updated
-        persistSettings { it.copy(profile = updated) }
-        _state.update { it.copy(profile = updated) }
-    }
-
-    fun renameProfile(name: String) {
-        val updated = profile.copy(name = name)
         profile = updated
         persistSettings { it.copy(profile = updated) }
         _state.update { it.copy(profile = updated) }

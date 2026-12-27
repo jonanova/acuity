@@ -3,6 +3,7 @@ package com.upmixtrainer.media
 import com.upmixtrainer.dsp.LoopBuffer
 import com.upmixtrainer.dsp.Loudness
 import com.upmixtrainer.dsp.MaterialAnalysis
+import com.upmixtrainer.language.Words
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -21,7 +22,7 @@ import kotlinx.coroutines.withContext
 class BuiltInSignalProvider : MaterialProvider {
 
     override val id: String = PROVIDER_ID
-    override val displayName: String = "Built-in material"
+    override val displayName: Words = Words("Built-in material", "Eingebaute Musik")
     override val capability: MaterialCapability = MaterialCapability.FULL_DSP
 
     override suspend fun list(query: String?): List<MaterialReference> =
@@ -30,7 +31,12 @@ class BuiltInSignalProvider : MaterialProvider {
     override suspend fun load(reference: MaterialReference, targetSampleRate: Int): ProgramMaterial {
         require(reference.providerId == id) { "Not built-in material: ${reference.externalId}" }
         val recording = RECORDINGS.firstOrNull { it.externalId == reference.externalId }
-            ?: throw UnsupportedMaterialException("Unknown built-in item: ${reference.externalId}")
+            ?: throw UnsupportedMaterialException(
+                Words(
+                    "Unknown built-in track: ${reference.externalId}",
+                    "Unbekannter eingebauter Titel: ${reference.externalId}",
+                ),
+            )
 
         return withContext(Dispatchers.IO) { recorded(recording) }
     }
@@ -70,8 +76,13 @@ class BuiltInSignalProvider : MaterialProvider {
 
         /** Everything built in, and the pool used when the listener has supplied nothing. */
         val SIGNALS: List<MaterialReference> = RECORDINGS.map {
-            MaterialReference(PROVIDER_ID, it.externalId, it.title, it.artist, it.durationMs)
+            MaterialReference(PROVIDER_ID, it.externalId, it.title.en, it.artist, it.durationMs)
         }
+
+        /** A built-in track is called by its name in the language of the app, any other by that of its file. */
+        fun titleOf(track: MaterialReference): Words =
+            RECORDINGS.firstOrNull { track.providerId == PROVIDER_ID && it.externalId == track.externalId }?.title
+                ?: Words.same(track.title)
     }
 }
 
@@ -93,8 +104,10 @@ internal fun decodeRecording(recording: Recording, bytes: ByteArray): Wav = try 
     throw broken(recording.title, e)
 }
 
-internal fun broken(title: String, cause: Throwable? = null) = UnsupportedMaterialException(
-    "The built-in track \"$title\" is missing or damaged. " +
-        "Reinstalling the app should restore it.",
+internal fun broken(title: Words, cause: Throwable? = null) = UnsupportedMaterialException(
+    Words(
+        "The built-in track \"${title.en}\" is missing or damaged. Reinstalling the app should restore it.",
+        "Der eingebaute Titel „${title.de}“ fehlt oder ist beschädigt. Installiere die App neu, dann ist er wieder da.",
+    ),
     cause,
 )

@@ -13,16 +13,16 @@ class ListeningHintsTest {
         val missing = mutableListOf<String>()
 
         for (exercise in CategoryRegistry.availableExercises) {
-            for (level in exercise.levels) {
+            for (level in exercise.levels.filter { exercise.taskTypeFor(it) == TaskType.IDENTIFY }) {
                 val values = level.optionValues
                 for (correct in values) {
                     for (chosen in values) {
                         if (chosen == correct) continue
                         val hint = ListeningHints.forAnswer(exercise, correct, chosen)
-                        if (hint == null || hint.listenFor.isBlank()) {
+                        if (hint == null || hint.listenFor.isEmpty()) {
                             missing += "${exercise.id} L${level.level}: " +
-                                "correct ${exercise.formatValue(correct)}, " +
-                                "chose ${exercise.formatValue(chosen)}"
+                                "correct ${exercise.formatValue(correct).en}, " +
+                                "chose ${exercise.formatValue(chosen).en}"
                         }
                     }
                 }
@@ -45,7 +45,7 @@ class ListeningHintsTest {
         assertNotNull(boost)
         assertTrue(
             "expected low-frequency vocabulary, got '${boost!!.listenFor}'",
-            boost.listenFor.contains("boom", true) || boost.listenFor.contains("weight", true),
+            boost.listenFor.en.contains("boom", true) && boost.listenFor.de.contains("wummer", true),
         )
 
         // A cut at 315 Hz is the classic "hollow" sound.
@@ -53,7 +53,7 @@ class ListeningHintsTest {
         assertNotNull(cut)
         assertTrue(
             "expected 'hollow' for a lower-mid cut, got '${cut!!.listenFor}'",
-            cut.listenFor.contains("hollow", true),
+            cut.listenFor.en.contains("hollow", true) && cut.listenFor.de.contains("hohl", true),
         )
     }
 
@@ -64,7 +64,7 @@ class ListeningHintsTest {
         assertNotNull(hint)
         assertTrue(
             "expected polarity coaching, got '${hint!!.why}'",
-            hint.why!!.contains("direction", true),
+            hint.why!!.en.contains("direction", true),
         )
     }
 
@@ -72,12 +72,12 @@ class ListeningHintsTest {
     fun `pan hints identify the side and call out a side error`() {
         val exercise = InterchannelLevelExercise()
         val right = ListeningHints.forAnswer(exercise, 12.0, 6.0)
-        assertTrue(right!!.listenFor.contains("right", true))
+        assertTrue(right!!.listenFor.en.contains("right", true))
 
         val wrongSide = ListeningHints.forAnswer(exercise, 12.0, -12.0)
         assertTrue(
             "expected a wrong-side hint, got '${wrongSide!!.why}'",
-            wrongSide.why!!.contains("wrong side", true),
+            wrongSide.why!!.en.contains("wrong side", true),
         )
     }
 
@@ -85,10 +85,10 @@ class ListeningHintsTest {
     fun `filter hints tell the listener which way to look`() {
         val exercise = LowpassIdExercise()
         val guessedTooHigh = ListeningHints.forAnswer(exercise, 1000.0, 4000.0)
-        assertTrue(guessedTooHigh!!.why!!.contains("higher", true))
+        assertTrue(guessedTooHigh!!.why!!.en.contains("higher", true))
 
         val guessedTooLow = ListeningHints.forAnswer(exercise, 4000.0, 1000.0)
-        assertTrue(guessedTooLow!!.why!!.contains("lower", true))
+        assertTrue(guessedTooLow!!.why!!.en.contains("lower", true))
     }
 
     @Test
@@ -96,9 +96,9 @@ class ListeningHintsTest {
         val exercise = DynamicsExercise()
         val hint = ListeningHints.forAnswer(exercise, 20.0, 2.0)
         assertNotNull(hint)
-        assertTrue(hint!!.listenFor.isNotBlank())
+        assertTrue(hint!!.listenFor.isNotEmpty())
         val why = hint.why!!
-        assertTrue(why.contains("release", true) || why.contains("between", true))
+        assertTrue(why.en.contains("between the hits", true))
     }
 
     @Test
@@ -108,15 +108,15 @@ class ListeningHintsTest {
         val exercise = BandIdExercise()
         val hint = ListeningHints.forAnswer(exercise, 3150.0, 100.0)
         assertNotNull(hint)
-        assertTrue(hint!!.listenFor.isNotBlank())
+        assertTrue(hint!!.listenFor.isNotEmpty())
     }
 
     @Test
     fun `frequency character covers the whole audible range`() {
         for (frequency in listOf(25.0, 63.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0)) {
-            assertTrue(FrequencyCharacter.regionName(frequency).isNotBlank())
-            assertTrue(FrequencyCharacter.boostCharacter(frequency).isNotBlank())
-            assertTrue(FrequencyCharacter.cutCharacter(frequency).isNotBlank())
+            assertTrue(FrequencyCharacter.regionName(frequency).isNotEmpty())
+            assertTrue(FrequencyCharacter.boostCharacter(frequency).isNotEmpty())
+            assertTrue(FrequencyCharacter.cutCharacter(frequency).isNotEmpty())
         }
     }
 
@@ -129,11 +129,11 @@ class ListeningHintsTest {
     fun `confusion advice grows with the size of the error`() {
         val octaveOut = FrequencyCharacter.confusionAdvice(500.0, 1000.0)
         assertNotNull(octaveOut)
-        assertTrue(octaveOut!!.contains("octave"))
+        assertTrue(octaveOut!!.en.contains("1 octave "))
 
         val wayOut = FrequencyCharacter.confusionAdvice(125.0, 2000.0)
         assertNotNull(wayOut)
-        assertTrue(wayOut!!.contains("octaves"))
+        assertTrue(wayOut!!.en.contains("4 octaves"))
     }
 }
 

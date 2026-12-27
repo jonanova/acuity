@@ -1,5 +1,6 @@
 package com.upmixtrainer.training
 
+import com.upmixtrainer.language.Words
 import java.util.Locale
 import kotlin.random.Random
 
@@ -19,9 +20,9 @@ enum class TrainingMode(
     /** Whether results and level changes are written to the lifetime history. */
     val isRecorded: Boolean,
     /** What the mode is called on screen. */
-    val displayName: String,
+    val displayName: Words,
     /** One line explaining the consequence of choosing it. */
-    val consequence: String,
+    val consequence: Words,
 ) {
     /**
      * Practice. Fully scored on screen and adaptive within the session, but
@@ -30,32 +31,32 @@ enum class TrainingMode(
     PRACTICE(
         adaptsDifficulty = true,
         isRecorded = false,
-        displayName = "Practice",
-        consequence = "scored on screen, nothing written to your record",
+        displayName = Words("Practice", "Üben"),
+        consequence = Words("your score is shown but not saved", "dein Ergebnis wird gezeigt, aber nicht gespeichert"),
     ),
 
     /** Assessment. The run that counts (FR-3). */
     TEST(
         adaptsDifficulty = true,
         isRecorded = true,
-        displayName = "Assessment",
-        consequence = "results and level changes are saved",
+        displayName = Words("Assessment", "Test"),
+        consequence = Words("results and level changes are saved", "Ergebnisse und Stufen werden gespeichert"),
     ),
 
     /** Free comparison, labelled values, no scoring and no end (FR-4). */
     EXPLORE(
         adaptsDifficulty = false,
         isRecorded = false,
-        displayName = "Explore",
-        consequence = "labelled values, no scoring",
+        displayName = Words("Explore", "Erkunden"),
+        consequence = Words("labelled values, no scoring", "Werte sichtbar, ohne Wertung"),
     ),
 
     /** Replay of a past session with the correct answers shown (FR-7). */
     REVIEW(
         adaptsDifficulty = false,
         isRecorded = false,
-        displayName = "Review",
-        consequence = "revisit answered trials",
+        displayName = Words("Review", "Rückblick"),
+        consequence = Words("revisit answered questions", "beantwortete Fragen noch einmal ansehen"),
     ),
 }
 
@@ -115,7 +116,7 @@ data class SessionSummary(
 
     /** Chosen-versus-correct counts for the confusion matrix (FR-29). */
     fun confusionMatrix(): Map<Pair<String, String>, Int> =
-        answers.groupingBy { it.question.correctOption.label to it.chosenOption.label }
+        answers.groupingBy { it.question.correctOption.label.en to it.chosenOption.label.en }
             .eachCount()
 }
 
@@ -284,15 +285,24 @@ class SessionEngine(
 }
 
 /** "Room modes: 9 of 20 correct, level 1 to 2", for the end of a session. */
-val SessionSummary.resultLine: String
+val SessionSummary.resultLine: Words
     get() {
-        val levels = if (startLevel == endLevel) "level $endLevel" else "level $startLevel to $endLevel"
-        return "${CategoryRegistry.entry(exerciseId).workingTitle}: $correctCount of $questionCount correct, $levels"
+        val title = CategoryRegistry.entry(exerciseId).workingTitle
+        val levels = if (startLevel == endLevel) Words("level $endLevel", "Stufe $endLevel")
+        else Words("level $startLevel to $endLevel", "Stufe $startLevel bis $endLevel")
+        return Words(
+            "${title.en}: $correctCount of $questionCount correct, ${levels.en}",
+            "${title.de}: $correctCount von $questionCount richtig, ${levels.de}",
+        )
     }
 
 /** "Your last session: 14 of 20 correct", over all categories of the session. */
-val List<SessionSummary>.resultTitle: String
-    get() = "Your last session: ${sumOf { it.correctCount }} of ${sumOf { it.questionCount }} correct"
+val List<SessionSummary>.resultTitle: Words
+    get() {
+        val correct = sumOf { it.correctCount }
+        val questions = sumOf { it.questionCount }
+        return Words("Your last session: $correct of $questions correct", "Dein letztes Training: $correct von $questions richtig")
+    }
 
 data class AnswerResult(
     val answered: AnsweredQuestion,
@@ -307,18 +317,18 @@ data class AnswerResult(
  * It does for frequencies and levels. "First" and "Second" are no distance
  * apart, nor are left and right, and with 2:1 and 8:1 anyone sees it.
  */
-val AnswerResult.distancePhrase: String
+val AnswerResult.distancePhrase: Words
     get() {
         val answers = listOf(answered.question.correctOption, answered.chosenOption)
         val comparable = answered.question.isMatch ||
-            answers.all { it.label.any(Char::isDigit) } && answers.map { it.value > 0 }.distinct().size == 1
+            answers.all { it.label.en.any(Char::isDigit) } && answers.map { it.value > 0 }.distinct().size == 1
         val amount = if (errorUnit == THIRD_OCTAVES) errorInUnit / 3 else errorInUnit
         val text = String.format(Locale.ROOT, "%.1f", amount).removeSuffix(".0")
         return when {
-            !comparable || text == "0" -> ""
-            errorUnit == THIRD_OCTAVES -> ", out by ${octavesInWords(amount)}"
-            errorUnit == "dB" -> ", out by $text dB"
-            else -> ""
+            !comparable || text == "0" -> Words.NONE
+            errorUnit == THIRD_OCTAVES -> octavesInWords(amount).let { Words(", out by ${it.en}", ", um ${it.de} daneben") }
+            errorUnit == "dB" -> Words.figure("$text dB").let { Words(", out by ${it.en}", ", um ${it.de} daneben") }
+            else -> Words.NONE
         }
     }
 

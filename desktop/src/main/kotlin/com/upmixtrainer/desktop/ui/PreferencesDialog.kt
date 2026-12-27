@@ -41,15 +41,30 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.upmixtrainer.dsp.ChannelCheck
+import com.upmixtrainer.language.Language
+import com.upmixtrainer.language.Words
+import com.upmixtrainer.language.tr
 import com.upmixtrainer.media.MaterialPool
 import com.upmixtrainer.training.AppInfo
 
 /** The sections of Preferences, in the order they are offered. */
-enum class PreferencePage(val title: String, val subtitle: String) {
-    AUDIO("Audio & devices", "Output, loudness, channel check"),
-    HEARING("Hearing calibration", "Per-ear, per-headphone"),
-    MUSIC("Music", "Your tracks"),
-    ABOUT("About", "Version, credits, notices"),
+enum class PreferencePage(val title: Words, val subtitle: Words) {
+    AUDIO(
+        Words("Audio and devices", "Audio und Geräte"),
+        Words("Left and right, equal loudness", "Links und rechts, gleiche Lautstärke"),
+    ),
+    HEARING(
+        Words("Hearing calibration", "Gehör kalibrieren"),
+        Words("Which tones you can hear", "Welche Töne du hörst"),
+    ),
+    MUSIC(Words("Music", "Musik"), Words("Your own songs", "Deine eigenen Lieder")),
+
+    /** The same in every language, so that nobody gets stuck in one they cannot read. */
+    LANGUAGE(Words.same("Language \u00b7 Sprache"), Words.same(Language.entries.joinToString(" \u00b7 ") { it.ownName })),
+    ABOUT(
+        Words("About", "Über die App"),
+        Words("Version, credits, notices", "Version, Mitwirkende, Hinweise"),
+    ),
 }
 
 /**
@@ -97,6 +112,7 @@ fun PreferencesDialog(
                         PreferencePage.AUDIO -> AudioPage(state, model)
                         PreferencePage.HEARING -> HearingPage(state, model)
                         PreferencePage.MUSIC -> MusicPage(state, model, onPickFolder, onPickFiles)
+                        PreferencePage.LANGUAGE -> LanguagePage(state, model)
                         PreferencePage.ABOUT -> AboutPage(state)
                     }
                 }
@@ -115,7 +131,7 @@ private fun PreferencesTitleBar(onDismiss: () -> Unit) {
             .padding(horizontal = 22.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Preferences", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+        Text(tr("Preferences", "Einstellungen"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
         Spacer(Modifier.weight(1f))
         Box(
             Modifier.size(28.dp).clip(RoundedCornerShape(6.dp)).clickable(onClick = onDismiss),
@@ -152,13 +168,13 @@ private fun PreferencesNav(current: PreferencePage, onSelect: (PreferencePage) -
                 ) {
                     Column(Modifier.padding(horizontal = 15.dp, vertical = 9.dp)) {
                         Text(
-                            page.title,
+                            page.title.text,
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = if (active) TrainerColours.Accent else MaterialTheme.colorScheme.onSurface,
                         )
                         Spacer(Modifier.height(3.dp))
-                        Text(page.subtitle, fontSize = 10.sp, color = ShellColours.Dim)
+                        Text(page.subtitle.text, fontSize = 10.sp, color = ShellColours.Dim)
                     }
                 }
             }
@@ -169,8 +185,8 @@ private fun PreferencesNav(current: PreferencePage, onSelect: (PreferencePage) -
 
 /** Heading plus explanatory lines, repeated on every page. */
 @Composable
-private fun PageHeader(title: String, vararg lines: String) {
-    Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+private fun PageHeader(page: PreferencePage, vararg lines: String) {
+    Text(page.title.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
     Spacer(Modifier.height(8.dp))
     for (line in lines) {
         Text(line, fontSize = 11.5.sp, lineHeight = 16.sp, color = TrainerColours.Muted)
@@ -182,12 +198,15 @@ private fun PageHeader(title: String, vararg lines: String) {
 private fun AudioPage(state: DesktopUiState, model: DesktopTrainerModel) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         PageHeader(
-            "Audio & devices",
-            "Verify the output really is stereo before trusting any spatial result.",
+            PreferencePage.AUDIO,
+            tr(
+                "Check first that left and right really come out left and right. Otherwise you cannot do the exercises about space.",
+                "Prüf zuerst, ob links und rechts wirklich links und rechts ankommen. Sonst kannst du die Übungen zum Raum nicht lösen.",
+            ),
         )
 
         Text(
-            "CHANNEL CHECK",
+            tr("CHANNEL CHECK", "KANALPRÜFUNG"),
             fontSize = 9.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.5.sp,
@@ -197,7 +216,7 @@ private fun AudioPage(state: DesktopUiState, model: DesktopTrainerModel) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             for (check in ChannelCheck.entries) {
                 CheckRow(
-                    label = check.label,
+                    label = check.label.text,
                     playing = state.activeCheck == check,
                     onClick = { model.playCheck(check) },
                 )
@@ -205,20 +224,19 @@ private fun AudioPage(state: DesktopUiState, model: DesktopTrainerModel) {
         }
         Spacer(Modifier.height(10.dp))
         if (state.activeCheck != null) {
-            OutlinedButton(onClick = model::stopCheck) { Text("Stop", fontSize = 11.sp) }
+            OutlinedButton(onClick = model::stopCheck) { Text(tr("Stop", "Stopp"), fontSize = 11.sp) }
             Spacer(Modifier.height(10.dp))
         }
         InfoNote(
-            state.activeCheck?.expectation
-                ?: "\"Out of phase\" is the decisive test: it should sound wide with no centre. " +
-                "If it goes quiet, something after the application is summing left and right " +
-                "to mono, and every spatial category will be unanswerable.",
+            state.activeCheck?.expectation?.text ?: ChannelCheck.OUT_OF_PHASE.let { check ->
+                tr("The most important one is \"${check.label.en}\". ", "Am wichtigsten ist „${check.label.de}“. ") + check.expectation.text
+            },
         )
 
         Spacer(Modifier.height(22.dp))
         SettingSwitch(
-            label = "Compensate loudness",
-            description = AppInfo.LOUDNESS_HINT,
+            label = tr("Compensate loudness", "Lautstärke ausgleichen"),
+            description = AppInfo.LOUDNESS_HINT.text,
             checked = state.compensateLevel,
             onCheckedChange = model::setCompensateLevel,
         )
@@ -248,7 +266,7 @@ private fun CheckRow(label: String, playing: Boolean, onClick: () -> Unit) {
             modifier = Modifier.weight(1f),
         )
         if (playing) {
-            Text("playing", fontSize = 10.sp, color = TrainerColours.Accent)
+            Text(tr("playing", "läuft"), fontSize = 10.sp, color = TrainerColours.Accent)
         }
     }
 }
@@ -257,22 +275,25 @@ private fun CheckRow(label: String, playing: Boolean, onClick: () -> Unit) {
 private fun HearingPage(state: DesktopUiState, model: DesktopTrainerModel) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         PageHeader(
-            "Hearing calibration",
-            "Calibration belongs to the headphones, not to you. A tone you cannot hear " +
-                "might be your ears or might be the transducer, and swapping headphones " +
-                "changes the answer, so the profile is stored per setup.",
+            PreferencePage.HEARING,
+            tr(
+                "The app plays tones, and you say which ones you hear. If one is missing, that can be your ears " +
+                    "or your headphones. So measure again when you use other headphones.",
+                "Die App spielt Töne, und du sagst, welche du hörst. Fehlt einer, kann das an deinen Ohren " +
+                    "oder an deinen Kopfhörern liegen. Miss darum neu, wenn du andere Kopfhörer nimmst.",
+            ),
         )
 
         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             ChoiceChip(
-                title = "Headphones",
-                trailing = "each ear",
+                title = tr("Headphones", "Kopfhörer"),
+                trailing = tr("each ear on its own", "jedes Ohr einzeln"),
                 selected = state.profile.perEar,
                 onClick = { model.setPerEarCalibration(true) },
             )
             ChoiceChip(
-                title = "Speakers",
-                trailing = "both together",
+                title = tr("Speakers", "Boxen"),
+                trailing = tr("both together", "beide zusammen"),
                 selected = !state.profile.perEar,
                 onClick = { model.setPerEarCalibration(false) },
             )
@@ -280,7 +301,8 @@ private fun HearingPage(state: DesktopUiState, model: DesktopTrainerModel) {
 
         Spacer(Modifier.height(18.dp))
         Text(
-            "${state.profile.name}: ${state.profile.describe()}",
+            if (state.profile.isCalibrated) tr("You hear: ", "Du hörst: ") + state.profile.describe().text
+            else state.profile.describe().text,
             fontSize = 12.sp,
             color = if (state.profile.isCalibrated) {
                 MaterialTheme.colorScheme.onSurface
@@ -292,14 +314,18 @@ private fun HearingPage(state: DesktopUiState, model: DesktopTrainerModel) {
         if (state.profile.isCalibrated) {
             Spacer(Modifier.height(10.dp))
             InfoNote(
-                "Filter cutoffs and EQ bands outside this range are no longer offered, so you " +
-                    "are never asked to identify something you cannot hear.",
+                tr(
+                    "The app no longer asks you about tones outside this range.",
+                    "Nach Tönen außerhalb dieses Bereichs fragt dich die App nicht mehr.",
+                ),
             )
             if (state.profile.hasNotableAsymmetry) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Your ears differ noticeably at the top end. That is worth knowing: it makes " +
-                        "the spatial categories harder for reasons unrelated to skill.",
+                    tr(
+                        "Your ears hear the high tones differently well. That makes the exercises about space harder. It is not your fault.",
+                        "Deine Ohren hören die hohen Töne verschieden gut. Das macht die Übungen zum Raum schwerer. Dafür kannst du nichts.",
+                    ),
                     fontSize = 11.sp,
                     color = TrainerColours.Wrong,
                 )
@@ -309,10 +335,10 @@ private fun HearingPage(state: DesktopUiState, model: DesktopTrainerModel) {
         Spacer(Modifier.height(22.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             Button(onClick = model::startCalibration) {
-                Text(if (state.profile.isCalibrated) "Re-calibrate" else "Calibrate")
+                Text(if (state.profile.isCalibrated) tr("Measure again", "Neu messen") else tr("Start measuring", "Messung starten"))
             }
             if (state.profile.isCalibrated) {
-                OutlinedButton(onClick = model::clearCalibration) { Text("Clear") }
+                OutlinedButton(onClick = model::clearCalibration) { Text(tr("Delete", "Löschen")) }
             }
         }
     }
@@ -327,8 +353,8 @@ private fun MusicPage(
 ) {
     Column(Modifier.fillMaxSize()) {
         PageHeader(
-            "Music",
-            AppInfo.MUSIC_HINT,
+            PreferencePage.MUSIC,
+            AppInfo.MUSIC_HINT.text,
         )
 
         Box(
@@ -342,7 +368,7 @@ private fun MusicPage(
             if (state.tracks.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
-                        "No tracks loaded.",
+                        tr("No songs of your own yet.", "Noch keine eigenen Lieder."),
                         fontSize = 12.sp,
                         color = ShellColours.Dim,
                     )
@@ -396,23 +422,37 @@ private fun MusicPage(
 
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = onPickFiles) { Text("Add files\u2026", fontSize = 12.sp) }
+            OutlinedButton(onClick = onPickFiles) { Text(tr("Add songs\u2026", "Lieder hinzufügen\u2026"), fontSize = 12.sp) }
             Spacer(Modifier.width(10.dp))
-            OutlinedButton(onClick = onPickFolder) { Text("Add folder\u2026", fontSize = 12.sp) }
+            OutlinedButton(onClick = onPickFolder) { Text(tr("Add folder\u2026", "Ordner hinzufügen\u2026"), fontSize = 12.sp) }
             Spacer(Modifier.weight(1f))
             Text(
-                "${state.tracks.size} track${if (state.tracks.size == 1) "" else "s"} \u00b7 " +
-                    "${MaterialPool.MIN_RECOMMENDED}\u2013${MaterialPool.MAX_RECOMMENDED} recommended",
+                (if (state.tracks.size == 1) tr("1 song", "1 Lied") else tr("${state.tracks.size} songs", "${state.tracks.size} Lieder")) +
+                    " \u00b7 ${MaterialPool.MIN_RECOMMENDED}\u2013${MaterialPool.MAX_RECOMMENDED} " + tr("are best", "sind am besten"),
                 fontSize = 11.sp,
                 color = ShellColours.Dim,
             )
         }
 
         Spacer(Modifier.height(14.dp))
-        InfoNote(
-            "With no tracks loaded, training falls back to the built-in set: " +
-                "${AppInfo.BUILT_IN_SET}.",
-        )
+        InfoNote(AppInfo.NO_OWN_SONGS.text)
+    }
+}
+
+@Composable
+private fun LanguagePage(state: DesktopUiState, model: DesktopTrainerModel) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        PageHeader(PreferencePage.LANGUAGE, AppInfo.LANGUAGE_HINT.text)
+        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            for (language in Language.entries) {
+                ChoiceChip(
+                    title = language.ownName,
+                    trailing = null,
+                    selected = state.language == language,
+                    onClick = { model.setLanguage(language) },
+                )
+            }
+        }
     }
 }
 
@@ -430,23 +470,23 @@ private fun AboutPage(state: DesktopUiState) {
                     color = Color.White,
                 )
                 Text(
-                    "${AppInfo.TAGLINE} \u00b7 version ${AppInfo.VERSION}",
+                    "${AppInfo.TAGLINE.text} \u00b7 ${tr("version", "Version")} ${AppInfo.VERSION}",
                     fontSize = 11.5.sp,
                     color = TrainerColours.Muted,
                 )
             }
         }
         Spacer(Modifier.height(16.dp))
-        Text(AppInfo.CREDIT, fontSize = 12.sp, color = ShellColours.Body)
+        Text(AppInfo.CREDIT.text, fontSize = 12.sp, color = ShellColours.Body)
         Spacer(Modifier.height(18.dp))
 
         for (notice in AppInfo.notices) {
-            Text(notice, fontSize = 11.sp, lineHeight = 16.sp, color = TrainerColours.Muted)
+            Text(notice.text, fontSize = 11.sp, lineHeight = 16.sp, color = TrainerColours.Muted)
             Spacer(Modifier.height(12.dp))
         }
 
         Text(
-            "Settings and statistics are stored in ${state.storeLocation}",
+            tr("Settings and results are saved in ", "Einstellungen und Ergebnisse sind gespeichert in ") + state.storeLocation,
             fontSize = 10.sp,
             color = ShellColours.Dim,
         )

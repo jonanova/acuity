@@ -1,5 +1,6 @@
 package com.upmixtrainer.dsp
 
+import com.upmixtrainer.language.Words
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -218,7 +219,7 @@ class SignalTest {
     fun `response curve floors deep stopbands so plots stay readable`() {
         val filter = CascadedFilterEffect(FilterKind.LOWPASS, 100.0, FilterSlope.SLOPE_48)
         filter.prepare(sampleRate)
-        val curve = ResponseCurve.sample(filter, "1", ResponseGrid(points = 128), floorDb = -30.0)
+        val curve = ResponseCurve.sample(filter, Words.same("1"), ResponseGrid(points = 128), floorDb = -30.0)
         assertTrue(curve.magnitudesDb.all { it >= -30.0 })
         assertEquals(-30.0, curve.minDb, 1e-9)
     }

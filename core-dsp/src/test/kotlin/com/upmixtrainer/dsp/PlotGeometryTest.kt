@@ -1,5 +1,6 @@
 package com.upmixtrainer.dsp
 
+import com.upmixtrainer.language.Words
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -58,8 +59,8 @@ class PlotGeometryTest {
         val boost = PeakingEqEffect(1000.0, 1.4, 6.0).apply { prepare(48_000) }
         val cut = PeakingEqEffect(1000.0, 1.4, -6.0).apply { prepare(48_000) }
         val curves = listOf(
-            ResponseCurve.sample(boost, "1", exercise),
-            ResponseCurve.sample(cut, "-1", exercise),
+            ResponseCurve.sample(boost, Words.same("1"), exercise),
+            ResponseCurve.sample(cut, Words.same("-1"), exercise),
         )
 
         val x = geometry.xFor(1000.0, width)
@@ -74,7 +75,7 @@ class PlotGeometryTest {
     fun `clicking far from every curve selects nothing`() {
         val grid = ResponseGrid(points = 128)
         val effect = PeakingEqEffect(1000.0, 1.4, 3.0).apply { prepare(48_000) }
-        val curves = listOf(ResponseCurve.sample(effect, "1", grid))
+        val curves = listOf(ResponseCurve.sample(effect, Words.same("1"), grid))
 
         // Bottom corner, far from a curve that sits near 0 dB.
         assertNull(geometry.curveAt(curves, 10f, height - 1f, width, height))

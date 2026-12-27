@@ -24,9 +24,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.upmixtrainer.language.Words
+import com.upmixtrainer.language.tr
+import com.upmixtrainer.training.AppInfo
 import com.upmixtrainer.training.CategoryRegistry
 import com.upmixtrainer.training.CategoryStatistics
 import com.upmixtrainer.training.PartScore
+import com.upmixtrainer.training.SavedLabels
 import com.upmixtrainer.training.SessionSummary
 import com.upmixtrainer.training.TrainingStatistics
 import com.upmixtrainer.training.resultLine
@@ -59,9 +63,9 @@ fun StatisticsScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Progress", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr("Progress", "Fortschritt"), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
             if (statistics.totalQuestions > 0) {
-                OutlinedButton(onClick = onClearAll) { Text("Reset all") }
+                OutlinedButton(onClick = onClearAll) { Text(tr("Delete everything", "Alles löschen")) }
             }
         }
 
@@ -70,12 +74,11 @@ fun StatisticsScreen(
         if (lastSession.isNotEmpty()) {
             ResultCard(lastSession.resultTitle, lastSession.map { it.resultLine })
         }
-        if (mixCheckScores.isNotEmpty()) ResultCard("Last mix check", mixCheckScores.map { it.text })
+        if (mixCheckScores.isNotEmpty()) ResultCard(Words("Last mix check", "Letzter Mix-Check"), mixCheckScores.map { it.text })
 
         if (statistics.totalQuestions == 0) {
             Text(
-                "No assessments recorded yet. Practice runs are deliberately not counted here; " +
-                    "switch the session type to Assessment when you want a result that sticks.",
+                AppInfo.NO_RESULTS.text,
                 color = TrainerColours.Muted,
             )
             StoreFooter(storeLocation)
@@ -86,29 +89,29 @@ fun StatisticsScreen(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            HeadlineCard("Trials", statistics.totalQuestions.toString(), Modifier.weight(1f))
+            HeadlineCard(tr("Questions", "Fragen"), statistics.totalQuestions.toString(), Modifier.weight(1f))
             HeadlineCard(
-                "Correct",
+                tr("Correct", "Richtig"),
                 statistics.totalCorrect.toString(),
                 Modifier.weight(1f),
                 TrainerColours.Correct,
             )
             HeadlineCard(
-                "Wrong",
+                tr("Wrong", "Falsch"),
                 statistics.totalWrong.toString(),
                 Modifier.weight(1f),
                 TrainerColours.Wrong,
             )
             HeadlineCard(
-                "Accuracy",
-                "${(statistics.overallAccuracy * 100).toInt()} %",
+                tr("Hit rate", "Trefferquote"),
+                Words.percent(statistics.overallAccuracy).text,
                 Modifier.weight(1f),
                 TrainerColours.Accent,
             )
-            HeadlineCard("Sessions", statistics.totalSessions.toString(), Modifier.weight(1f))
+            HeadlineCard(tr("Sessions", "Trainings"), statistics.totalSessions.toString(), Modifier.weight(1f))
         }
 
-        Text("By category", style = MaterialTheme.typography.titleMedium)
+        Text(tr("By exercise", "Nach Übung"), style = MaterialTheme.typography.titleMedium)
 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val ordered = statistics.categories.sortedByDescending { it.lastPlayedEpochMs }
@@ -123,11 +126,11 @@ fun StatisticsScreen(
 
 /** Score per part of the last session that asked mix check questions. */
 @Composable
-private fun ResultCard(title: String, lines: List<String>) {
+private fun ResultCard(title: Words, lines: List<Words>) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            for (line in lines) Text(line, fontSize = 12.sp)
+            Text(title.text, style = MaterialTheme.typography.titleSmall)
+            for (line in lines) Text(line.text, fontSize = 12.sp)
         }
     }
 }
@@ -135,7 +138,7 @@ private fun ResultCard(title: String, lines: List<String>) {
 @Composable
 private fun StoreFooter(storeLocation: String) {
     Text(
-        "Saved to $storeLocation",
+        tr("Saved in ", "Gespeichert in ") + storeLocation,
         fontSize = 11.sp,
         color = TrainerColours.Muted,
     )
@@ -164,7 +167,7 @@ private fun CategoryCard(
     statistics: CategoryStatistics,
     onClearCategory: (String) -> Unit,
 ) {
-    val title = runCatching { CategoryRegistry.entry(statistics.categoryId).workingTitle }
+    val title = runCatching { CategoryRegistry.entry(statistics.categoryId).workingTitle.text }
         .getOrDefault(statistics.categoryId)
 
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
@@ -176,35 +179,35 @@ private fun CategoryCard(
             ) {
                 Text(title, style = MaterialTheme.typography.titleSmall)
                 OutlinedButton(onClick = { onClearCategory(statistics.categoryId) }) {
-                    Text("Reset", fontSize = 11.sp)
+                    Text(tr("Delete", "Löschen"), fontSize = 11.sp)
                 }
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                Stat("Trials", statistics.questions.toString())
-                Stat("Correct", statistics.correct.toString(), TrainerColours.Correct)
-                Stat("Wrong", statistics.wrong.toString(), TrainerColours.Wrong)
-                Stat("Accuracy", "${(statistics.accuracy * 100).toInt()} %", TrainerColours.Accent)
-                Stat("Best level", statistics.bestLevel.toString())
-                Stat("Current level", statistics.lastLevel.toString())
-                Stat("Mean time", "${statistics.meanResponseTimeMs} ms")
-                Stat("Sessions", statistics.sessions.toString())
+                Stat(tr("Questions", "Fragen"), statistics.questions.toString())
+                Stat(tr("Correct", "Richtig"), statistics.correct.toString(), TrainerColours.Correct)
+                Stat(tr("Wrong", "Falsch"), statistics.wrong.toString(), TrainerColours.Wrong)
+                Stat(tr("Hit rate", "Trefferquote"), Words.percent(statistics.accuracy).text, TrainerColours.Accent)
+                Stat(tr("Best level", "Beste Stufe"), statistics.bestLevel.toString())
+                Stat(tr("Current level", "Stufe jetzt"), statistics.lastLevel.toString())
+                Stat(tr("Time per answer", "Zeit pro Antwort"), "${statistics.meanResponseTimeMs / 1000} s")
+                Stat(tr("Sessions", "Trainings"), statistics.sessions.toString())
                 if (statistics.practiceQuestions > 0) {
                     // Effort, kept separate from ability on purpose.
-                    Stat("Practised", statistics.practiceQuestions.toString(), TrainerColours.Muted)
+                    Stat(tr("Practised", "Geübt"), statistics.practiceQuestions.toString(), TrainerColours.Muted)
                 }
             }
 
             AccuracyBar(statistics.correct, statistics.wrong)
 
             if (statistics.levels.isNotEmpty()) {
-                Text("Accuracy by level", fontSize = 11.sp, color = TrainerColours.Muted)
+                Text(tr("Hit rate on every level", "Trefferquote auf jeder Stufe"), fontSize = 11.sp, color = TrainerColours.Muted)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     for (level in statistics.levels.sortedBy { it.level }) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("L${level.level}", fontSize = 10.sp, color = TrainerColours.Muted)
+                            Text(tr("L${level.level}", "S${level.level}"), fontSize = 10.sp, color = TrainerColours.Muted)
                             Text(
-                                "${(level.accuracy * 100).toInt()}%",
+                                Words.percent(level.accuracy).text,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                             )
@@ -216,10 +219,12 @@ private fun CategoryCard(
 
             val confusions = statistics.topConfusions(5)
             if (confusions.isNotEmpty()) {
-                Text("Most common mistakes", fontSize = 11.sp, color = TrainerColours.Muted)
+                Text(tr("Most common mistakes", "Häufigste Fehler"), fontSize = 11.sp, color = TrainerColours.Muted)
                 for (entry in confusions) {
+                    val chosen = SavedLabels.of(statistics.categoryId, entry.chosenLabel)
+                    val correct = SavedLabels.of(statistics.categoryId, entry.correctLabel)
                     Text(
-                        "${entry.correctLabel} heard as ${entry.chosenLabel}  x${entry.count}",
+                        "${entry.count} \u00d7 " + tr("${chosen.en} instead of ${correct.en}", "${chosen.de} statt ${correct.de}"),
                         fontSize = 12.sp,
                         color = TrainerColours.Wrong,
                     )

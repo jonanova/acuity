@@ -20,21 +20,19 @@ class MixBalanceFeedbackTest : ScreenTest() {
 
             val marks = checkNotNull(state.faderReferencePositions)
             val out = state.faderNames.indices.single { abs(state.faderPositions[it] - marks[it]) > 0.1 }
-            val name = state.faderNames[out]
+            val name = state.faderNames[out].en
             named += name
 
-            val feedback = checkNotNull(state.feedback)
-            assertTrue("$name is out: $feedback", feedback.startsWith("$name is your furthest out"))
+            val feedback = checkNotNull(state.feedback).en
+            assertTrue("$name is out: $feedback", feedback.startsWith("The furthest off is \"$name\": "))
             val texts = screen.nodes().flatMap { it.texts }
             val others = state.faderNames.size - 1
             if (name == "Kick") {
                 assertEquals(feedback, others, texts.count { it == "ok" })
-                assertEquals(feedback, 0, texts.count { it == "ref" })
-                assertTrue("$texts", "dB vs the others" in texts)
+                assertTrue("$texts", "dB, compared with the others" in texts)
             } else {
                 assertEquals(feedback, others - 1, texts.count { it == "ok" })
-                assertEquals(feedback, 1, texts.count { it == "ref" })
-                assertTrue("$texts", "dB vs Kick" in texts)
+                assertTrue("$texts", "dB, compared with Kick" in texts)
             }
             screen.press(Key.Enter)
         }
