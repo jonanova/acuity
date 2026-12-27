@@ -32,7 +32,7 @@ object AppInfo {
      * changes when saved statistics or settings stop being readable by
      * an older build, because that is the change a user actually feels.
      */
-    const val VERSION = "1.5.0"
+    const val VERSION = "1.6.0"
 
     const val AUTHOR = "Valentin Schmidtke"
 

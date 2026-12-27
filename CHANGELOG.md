@@ -6,6 +6,8 @@ middle number (1.2.0 to 1.3.0), bug fixes alone raise the last one (1.2.0 to
 
 ## Unreleased
 
+## 1.6.0 (2026-12-27)
+
 ### Added
 
 - Acuity speaks German. The whole app and the manual are in German or in English.
