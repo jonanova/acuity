@@ -6,7 +6,7 @@ middle number (1.2.0 to 1.3.0), bug fixes alone raise the last one (1.2.0 to
 
 ## Unreleased
 
-## 1.5.0 (2026-12-26)
+## 1.5.0 (2026-12-27)
 
 ### Added
 
@@ -40,6 +40,9 @@ middle number (1.2.0 to 1.3.0), bug fixes alone raise the last one (1.2.0 to
   of two versions is distorted. Their names say so now.
 - Windows: in the mix exercises the faders moved a little at the moment the result
   appeared, so the marks were not where you had been looking. They stay in place.
+- When the same track was used again, by "Different track" or for the next
+  question, the sound could jump for a moment while the app got ready. The two
+  versions could also differ a little in loudness.
 - "About" counts all the recordings and songs in the app. It still spoke of one
   band.
 

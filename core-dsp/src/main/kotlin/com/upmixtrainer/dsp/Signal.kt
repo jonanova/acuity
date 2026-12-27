@@ -148,10 +148,13 @@ object Loudness {
 class LoopBuffer(
     private val samples: FloatArray,
     val sampleRate: Int,
-    crossfadeMs: Double = 50.0,
+    private val crossfadeMs: Double = 50.0,
 ) : AudioSource {
 
     val frames: Int = samples.size / 2
+
+    /** The same samples, not copied, with a position of their own. */
+    fun another() = LoopBuffer(samples, sampleRate, crossfadeMs)
 
     private val crossfadeFrames: Int =
         (crossfadeMs / 1000.0 * sampleRate).toInt().coerceAtMost(frames / 4).coerceAtLeast(0)

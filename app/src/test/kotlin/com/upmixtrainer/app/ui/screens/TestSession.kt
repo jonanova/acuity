@@ -142,12 +142,16 @@ private class SilentEngine : AudioEngine() {
         val block = FloatArray(DEFAULT_BLOCK_FRAMES * 2)
         // Every fade is over after a few blocks.
         repeat(8) { renderCore.render(block, DEFAULT_BLOCK_FRAMES) }
-        val position = material.loop.position
-        renderCore.render(block, DEFAULT_BLOCK_FRAMES)
-        val heard = rms(block)
-        material.loop.seek(position)
-        material.loop.read(block, DEFAULT_BLOCK_FRAMES)
-        return 20 * log10(heard / rms(block))
+        // Once round the loop, so that it does not matter where it stands.
+        val loop = material.loop.another()
+        val heard = FloatArray(loop.loopFrames * 2)
+        for (start in heard.indices step block.size) {
+            val size = minOf(block.size, heard.size - start)
+            renderCore.render(block, size / 2)
+            block.copyInto(heard, start, 0, size)
+        }
+        val track = FloatArray(heard.size).also { loop.read(it, loop.loopFrames) }
+        return 20 * log10(rms(heard) / rms(track))
     }
 
     fun heardSecond(): FloatArray {
