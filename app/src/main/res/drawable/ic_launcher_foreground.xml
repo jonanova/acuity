@@ -1,16 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-  Two level meters, the right one a step louder: the question the app asks.
-  The same drawing as desktop/icon/make-icons.swift, inside the 66dp circle
-  that every launcher shape leaves visible.
--->
+<!-- Written by IconFilesTest in desktop, from AppLogo. Change the logo there. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-
-    <path android:fillColor="#42342B" android:pathData="M33.5,45.25 h18 v4.5 h-18 z M33.5,38.75 h18 v4.5 h-18 z M33.5,32.25 h18 v4.5 h-18 z M56.5,38.75 h18 v4.5 h-18 z M56.5,32.25 h18 v4.5 h-18 z" />
-    <path android:fillColor="#FFB000" android:pathData="M33.5,71.25 h18 v4.5 h-18 z M33.5,64.75 h18 v4.5 h-18 z M33.5,58.25 h18 v4.5 h-18 z M33.5,51.75 h18 v4.5 h-18 z M56.5,71.25 h18 v4.5 h-18 z M56.5,64.75 h18 v4.5 h-18 z M56.5,58.25 h18 v4.5 h-18 z M56.5,51.75 h18 v4.5 h-18 z" />
-    <path android:fillColor="#FF5A1F" android:pathData="M56.5,45.25 h18 v4.5 h-18 z" />
+    <path android:fillColor="#FFB000" android:pathData="M32,73 h20 v5 h-20 z M32,66 h20 v5 h-20 z M32,59 h20 v5 h-20 z M32,52 h20 v5 h-20 z M56,73 h20 v5 h-20 z M56,66 h20 v5 h-20 z M56,59 h20 v5 h-20 z M56,52 h20 v5 h-20 z" />
+    <path android:fillColor="#42342B" android:pathData="M32,45 h20 v5 h-20 z M32,38 h20 v5 h-20 z M32,31 h20 v5 h-20 z M56,38 h20 v5 h-20 z M56,31 h20 v5 h-20 z" />
+    <path android:fillColor="#FF5A1F" android:pathData="M56,45 h20 v5 h-20 z" />
 </vector>

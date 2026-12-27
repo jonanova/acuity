@@ -1,5 +1,7 @@
 package com.upmixtrainer.desktop
 
+import androidx.compose.ui.unit.max
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
@@ -30,7 +32,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalMinimumInteractiveComponentEnforcement
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -49,7 +50,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.upmixtrainer.desktop.ui.ComparisonControl
@@ -117,6 +117,7 @@ fun TrainerApp(model: DesktopTrainerModel, onPickFolder: () -> Unit, onPickFiles
                     when (state.destination) {
                         Destination.PROGRESS -> StatisticsScreen(
                             statistics = state.statistics,
+                            lastSession = state.lastSession,
                             mixCheckScores = state.mixCheckScores,
                             storeLocation = state.storeLocation,
                             onClearAll = model::clearStatistics,
@@ -229,14 +230,12 @@ private fun FirstQuestionPending(state: DesktopUiState, model: DesktopTrainerMod
 /**
  * Takes out height that only looks like space.
  *
- * Material sets the smallest print in lines of 24 sp and gives every control
- * room for a finger. With everything in one column that pushed the status out of
- * the window as soon as a verdict arrived.
+ * Material gives every control room for a finger. With everything in one column
+ * that pushed the status out of the window as soon as a verdict arrived.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Compact(content: @Composable () -> Unit) = CompositionLocalProvider(
-    LocalTextStyle provides LocalTextStyle.current.copy(lineHeight = TextUnit.Unspecified),
     LocalMinimumInteractiveComponentEnforcement provides false,
     content = content,
 )
@@ -335,10 +334,13 @@ private fun QuestionColumn(
                     range = state.matchRange,
                     enabled = !state.revealAnswer && !state.busy,
                     targetHz = state.matchTargetHz,
+                    correct = (state.verdict == Verdict.CORRECT).takeIf { state.revealAnswer },
                     onValueChange = model::setMatchValue,
                 )
             } else {
-                AnswerGrid(state, model)
+                // Beside a plot: what the instruction and a long verdict leave.
+                val room = with(LocalDensity.current) { scroll.viewportSize.toDp() } - 285.dp
+                AnswerGrid(state, model, room)
             }
 
             if (state.timedOut) {
@@ -371,6 +373,7 @@ private fun QuestionColumn(
                 DiscriminationControl(
                     modifier = Modifier.weight(1f),
                     activeSlot = model.activeSlot(),
+                    isPaused = state.isPaused,
                     enabled = !state.busy,
                     onSelectSlot = model::selectPresentation,
                 )
@@ -380,6 +383,7 @@ private fun QuestionColumn(
                     referenceLabel = state.referenceLabel,
                     processedLabel = state.processedLabel,
                     activePath = state.activePath,
+                    isPaused = state.isPaused,
                     enabled = !state.busy && state.comparisonAvailable,
                     canSwitch = state.comparisonAvailable,
                     onSelect = model::switchTo,
@@ -476,7 +480,7 @@ private fun TrainingActionBar(state: DesktopUiState, model: DesktopTrainerModel)
             // lines of 24 sp that Material sets would be too high for the bar.
             Column(Modifier.weight(1f, fill = false)) {
                 Text(
-                    "Space A/B  -  P play/pause  -  1-9 pick an answer  -  Enter confirm/next",
+                    state.keyHints,
                     fontSize = 10.sp,
                     lineHeight = 14.sp,
                     color = TrainerColours.Muted,
@@ -547,81 +551,42 @@ private fun TrainingActionBar(state: DesktopUiState, model: DesktopTrainerModel)
 /** Level, trial, score and ladder progress, always visible. */
 @Composable
 private fun StatusHeader(state: DesktopUiState) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top,
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                    Column {
-                        Text("LEVEL", fontSize = 9.sp, color = TrainerColours.Muted)
-                        Text(
-                            state.level.toString(),
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(state.levelName, fontSize = 10.sp, color = TrainerColours.Muted)
-                    }
-                    Column {
-                        Text("TRIAL", fontSize = 9.sp, color = TrainerColours.Muted)
-                        Text(
-                            "${state.trial} / ${state.totalTrials}",
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                    Column {
-                        Text("SCORE", fontSize = 9.sp, color = TrainerColours.Muted)
-                        Text(
-                            "${state.scorePercent.toInt()} %",
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                    Column {
-                        Text("THIS SESSION", fontSize = 9.sp, color = TrainerColours.Muted)
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    Modifier.size(9.dp).clip(CircleShape)
-                                        .background(TrainerColours.Correct),
-                                )
-                                Text(
-                                    "  ${state.correctCount} correct",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    Modifier.size(9.dp).clip(CircleShape)
-                                        .background(TrainerColours.Wrong),
-                                )
-                                Text(
-                                    "  ${state.wrongCount} wrong",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                            }
-                        }
-                    }
-                }
+    @Composable
+    fun Figure(name: String, figure: String, modifier: Modifier = Modifier, below: String? = null) = Column(modifier) {
+        Text(name, fontSize = 9.sp, color = TrainerColours.Muted)
+        Text(figure, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        if (below != null) Text(below, fontSize = 10.sp, color = TrainerColours.Muted)
+    }
 
-                Column(horizontalAlignment = Alignment.End) {
-                    TrialHistory(state.trialOutcomes)
+    @Composable
+    fun Count(text: String, colour: Color) = Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(9.dp).clip(CircleShape).background(colour))
+        Text("  $text", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    }
+
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                // Only the name of the level can be long, so it is what wraps.
+                Figure("LEVEL", "${state.level}", Modifier.weight(1f, fill = false), below = state.levelName)
+                Figure("TRIAL", "${state.trial} / ${state.totalTrials}")
+                Figure("SCORE", "${state.scorePercent.toInt()} %")
+                Column {
+                    Text("THIS SESSION", fontSize = 9.sp, color = TrainerColours.Muted)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Count("${state.correctCount} correct", TrainerColours.Correct)
+                        Count("${state.wrongCount} wrong", TrainerColours.Wrong)
+                    }
                 }
             }
-
-            LadderProgress(
-                correctStreak = state.correctStreak,
-                correctToAdvance = state.correctToAdvance,
-                atTopLevel = state.atTopLevel,
-            )
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                LadderProgress(
+                    correctStreak = state.correctStreak,
+                    correctToAdvance = state.correctToAdvance,
+                    atTopLevel = state.atTopLevel,
+                )
+                TrialHistory(state.trialOutcomes)
+            }
         }
     }
 }
@@ -634,14 +599,19 @@ private fun StatusHeader(state: DesktopUiState) {
  * colour so the outcome does not depend on colour vision.
  */
 @Composable
-private fun AnswerGrid(state: DesktopUiState, model: DesktopTrainerModel) {
+private fun AnswerGrid(state: DesktopUiState, model: DesktopTrainerModel, room: Dp) {
     // Beside a plot there can be two dozen answers, which scroll in a fixed place.
     // Without one there are few: they share the whole width, three to a row at
     // most, and take the height they need.
     val alone = state.curves.isEmpty()
     val count = state.optionLabels.size
     val rows = ceil(count / 3f).toInt()
+    val grid = rememberLazyGridState()
+    LaunchedEffect(state.trial, state.correctIndex) {
+        grid.scrollToItem(state.correctIndex?.takeIf { state.revealAnswer } ?: 0)
+    }
     LazyVerticalGrid(
+        state = grid,
         columns = if (alone) {
             GridCells.Fixed(ceil(count / rows.toFloat()).toInt())
         } else {
@@ -649,7 +619,7 @@ private fun AnswerGrid(state: DesktopUiState, model: DesktopTrainerModel) {
         },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxWidth().height(if (alone) (rows * 60 - 8).dp else 160.dp),
+        modifier = Modifier.fillMaxWidth().height(if (alone) (rows * 60 - 8).dp else room.coerceIn(160.dp, max(160.dp, (rows * 60 - 8).dp))),
     ) {
         items(count) { index ->
             val isCorrect = state.revealAnswer && index == state.correctIndex

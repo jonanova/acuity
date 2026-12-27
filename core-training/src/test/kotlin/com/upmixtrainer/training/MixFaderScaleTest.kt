@@ -50,6 +50,24 @@ class MixFaderScaleTest {
     }
 
     @Test
+    fun `a fader is as far from its mark as the figure beside it says`() {
+        val random = kotlin.random.Random(7)
+        for (level in exercise.levels) repeat(20) { round ->
+            val setup = setup(seed = round, level = level)
+            // The listener has moved everything, the loudness of the whole mix too.
+            for (i in setup.channelNames.indices) setup.setPosition(i, random.nextDouble(35.0, 75.0))
+            val offsets = setup.currentOffsetsDb()
+            val figures = setup.deviationsDb(offsets)
+            val marks = setup.referencePositions(loudnessDb = offsets[0] - figures[0])
+            for ((i, name) in setup.channelNames.withIndex()) {
+                if (marks[i] <= 0.0 || marks[i] >= 100.0) continue
+                val away = MixSetup.decibelsOf(setup.positions()[i]) - MixSetup.decibelsOf(marks[i])
+                assertEquals("level ${level.level}, $name", figures[i], away, 1e-6)
+            }
+        }
+    }
+
+    @Test
     fun `the correct positions move between questions`() {
         // Otherwise the picture could be learned once and reproduced without
         // listening, which is the same cheat wearing a different hat.

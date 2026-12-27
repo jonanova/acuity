@@ -4,8 +4,20 @@ import com.upmixtrainer.dsp.FeedbackResonanceEffect
 import com.upmixtrainer.dsp.NotchFilterEffect
 import com.upmixtrainer.dsp.ResponseCurve
 
-/** What a question that is answered with a notch shows as its plot. */
+/** The curves beside a question. Both apps ask here, so that neither shows what the other has learned to leave out. */
 object SweepPlot {
+
+    /**
+     * What a new question shows: its settings to pick from, or the listener's
+     * notch at [notchHz]. Nothing where there is no curve to pick, because the
+     * answers are "First" and "Second" or the positions of faders.
+     */
+    fun of(exercise: Exercise, question: Question, level: LevelDefinition, notchHz: Double?): List<ResponseCurve> = when {
+        question.isDiscrimination -> emptyList()
+        notchHz != null -> curves(notchHz)
+        question.isMatch -> emptyList()
+        else -> runCatching { exercise.responseCurves(level) }.getOrDefault(emptyList())
+    }
 
     /**
      * The listener's own notch and, once the answer is in, the ringing beside

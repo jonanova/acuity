@@ -350,14 +350,7 @@ class TrainingViewModel(
                         level = presentation.question.level,
                         trial = presentation.trial,
                         totalTrials = presentation.totalTrials,
-                        // The curves are settings. Where the answers are "First"
-                        // and "Second" there is no curve to pick.
-                        curves = when {
-                            twoIntervals || mix != null -> emptyList()
-                            sweep != null -> SweepPlot.curves(sweep.valueHz)
-                            else -> runCatching { exercise.responseCurves(presentation.level) }
-                                .getOrDefault(emptyList())
-                        },
+                        curves = SweepPlot.of(exercise, presentation.question, presentation.level, sweep?.valueHz),
                         optionLabels = presentation.question.options.map { option -> option.label },
                         optionBadges = presentation.question.options.map { option -> option.badge },
                         selectedIndex = null,
@@ -579,7 +572,7 @@ class TrainingViewModel(
         return state.copy(
             faders = faders.copy(
                 verdict = FaderVerdict(
-                    belongsAt = mix.referencePositions(),
+                    belongsAt = mix.referencePositions(loudnessDb = offsets[0] - outBy[0]),
                     outByDb = outBy,
                     measuredAgainst = measuredAgainst,
                     toleranceDb = mix.toleranceDb,

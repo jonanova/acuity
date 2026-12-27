@@ -2,6 +2,7 @@ package com.upmixtrainer.dsp
 
 import kotlin.math.abs
 import kotlin.math.log10
+import kotlin.math.max
 import kotlin.math.pow
 
 /**
@@ -91,6 +92,8 @@ class PlotGeometry(
         tolerance: Float = 0.15f,
     ): Int? {
         if (curves.isEmpty() || width <= 0f || height <= 0f) return null
+        curves.indices.map { it to fromBadge(curves[it], x, y, width, height) }.filter { it.second <= 1f }
+            .minByOrNull { it.second }?.let { return it.first }
 
         val frequency = frequencyAt(x, width)
         var best: Int? = null
@@ -109,6 +112,17 @@ class PlotGeometry(
         }
 
         return if (bestDistance <= height * tolerance) best else null
+    }
+
+    /**
+     * How far a click is from the number of a curve, up to 1 at its edge. The
+     * number belongs to its curve, also where another one runs behind it.
+     */
+    private fun fromBadge(curve: ResponseCurve, x: Float, y: Float, width: Float, height: Float): Float {
+        val beyond = if (curve.badgeMagnitudeDb >= 0) -0.035f else 0.035f
+        val down = abs(y / height - yFor(curve.badgeMagnitudeDb, height) / height - beyond) / 0.04f
+        val across = abs(x - xFor(curve.badgeFrequencyHz, width)) / width / 0.012f
+        return max(down, across)
     }
 
     companion object {

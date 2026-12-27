@@ -80,8 +80,7 @@ fun PreferencesScreen(
         item { SettingsLabel("Music") }
         item {
             Text(
-                "The tracks training plays. Use material you know well \u2014 the skill " +
-                    "transfers through real mixes, not through test tones.",
+                AppInfo.MUSIC_HINT,
                 fontSize = 12.sp,
                 color = AcuityColours.Muted,
             )
@@ -90,9 +89,8 @@ fun PreferencesScreen(
         if (state.ownTracks.isEmpty()) {
             item {
                 InfoNote(
-                    "No tracks loaded. Training falls back to the built-in set: speech, " +
-                        "voice and guitar, a funk groove, two bands, an electronic track " +
-                        "and a dense mix.",
+                    "No tracks loaded. Training falls back to the built-in set: " +
+                        "${AppInfo.BUILT_IN_SET}.",
                 )
             }
         } else {
@@ -156,7 +154,7 @@ fun PreferencesScreen(
         item {
             SettingSwitch(
                 label = "Compensate loudness",
-                description = "Train on timbre and space, not on which version is louder.",
+                description = AppInfo.LOUDNESS_HINT,
                 checked = state.compensateLevel,
                 onCheckedChange = model::setCompensateLevel,
             )
@@ -235,7 +233,7 @@ private fun SettingSwitch(
 }
 
 @Composable
-private fun InfoNote(text: String) {
+internal fun InfoNote(text: String) {
     Box(
         Modifier
             .fillMaxWidth()

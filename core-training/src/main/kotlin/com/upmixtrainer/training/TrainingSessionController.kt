@@ -182,19 +182,7 @@ class TrainingSessionController(
                 return@withContext Triple(comparison.reference, null, comparison)
             }
 
-            // Some exercises supply their own material because the user's music
-            // cannot carry the question; see Exercise.buildMaterial.
-            val generated = exercise.buildMaterial(REFERENCE_SAMPLE_RATE, random)
-            val reference = if (generated == null) nextTrack(exercise) else null
-            val material = generated ?: cache.getOrLoad(reference!!) { load(it) }
-
-            // Start somewhere the exercise can actually be heard. A blind random
-            // offset prevents memorisation but can land on a passage where the
-            // effect is inaudible, which makes the question impossible rather than
-            // hard. Choosing at random from a shortlist of suitable passages keeps
-            // both properties (FR-14).
-            seekForExercise(material, exercise)
-            excerpt = excerptOf(material)
+            val (material, reference) = nextMaterial(exercise, load)
             question = question.copy(effect = matched(question.effect, exercise, question))
             Triple(material, reference, null)
         }
@@ -258,6 +246,30 @@ class TrainingSessionController(
     private fun nextTrack(exercise: Exercise): MaterialReference =
         pool.next { MaterialChoice.accepts(exercise, it) }
 
+    /** What [exercise] plays next, at a passage that suits it, and the track it comes from if it is one. */
+    private suspend fun nextMaterial(
+        exercise: Exercise,
+        load: suspend (MaterialReference) -> ProgramMaterial,
+    ): Pair<ProgramMaterial, MaterialReference?> {
+        // Some exercises supply their own material because the user's music
+        // cannot carry the question; see Exercise.buildMaterial.
+        val generated = exercise.buildMaterial(REFERENCE_SAMPLE_RATE, random)
+        val reference = if (generated == null) nextTrack(exercise) else null
+        val kept = generated ?: cache.getOrLoad(reference!!) { load(it) }
+        // The same track may be playing at this moment. Sharing its position
+        // would make it jump, and measure the loudness on a torn excerpt.
+        val material = ProgramMaterial(kept.metadata, kept.loop.another(), kept.analysis)
+
+        // Start somewhere the exercise can actually be heard. A blind random
+        // offset prevents memorisation but can land on a passage where the
+        // effect is inaudible, which makes the question impossible rather than
+        // hard. Choosing at random from a shortlist of suitable passages keeps
+        // both properties (FR-14).
+        seekForExercise(material, exercise)
+        excerpt = excerptOf(material)
+        return material to reference
+    }
+
     /**
      * Positions [material] at a passage that suits [exercise].
      *
@@ -312,12 +324,8 @@ class TrainingSessionController(
         // Same reasoning as nextQuestion: this synthesises or decodes a whole
         // new piece of material and must not run on the caller's UI thread.
         val material = withContext(Dispatchers.Default) {
-            val generated = exercise.buildMaterial(REFERENCE_SAMPLE_RATE, random)
-            val reference = if (generated == null) nextTrack(exercise) else null
-            val loaded = generated ?: cache.getOrLoad(reference!!) { load(it) }
+            val (loaded, reference) = nextMaterial(exercise, load)
             if (reference != null) loadedReference = reference
-            seekForExercise(loaded, exercise)
-            excerpt = excerptOf(loaded)
             loaded
         }
         takeChanges += 1

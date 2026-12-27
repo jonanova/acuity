@@ -27,7 +27,10 @@ import androidx.compose.ui.unit.sp
 import com.upmixtrainer.training.CategoryRegistry
 import com.upmixtrainer.training.CategoryStatistics
 import com.upmixtrainer.training.PartScore
+import com.upmixtrainer.training.SessionSummary
 import com.upmixtrainer.training.TrainingStatistics
+import com.upmixtrainer.training.resultLine
+import com.upmixtrainer.training.resultTitle
 
 /**
  * Lifetime training history.
@@ -40,6 +43,7 @@ import com.upmixtrainer.training.TrainingStatistics
 @Composable
 fun StatisticsScreen(
     statistics: TrainingStatistics,
+    lastSession: List<SessionSummary>,
     mixCheckScores: List<PartScore>,
     storeLocation: String,
     onClearAll: () -> Unit,
@@ -55,12 +59,7 @@ fun StatisticsScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                "STATISTICS",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Light,
-                color = TrainerColours.Accent,
-            )
+            Text("Progress", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
             if (statistics.totalQuestions > 0) {
                 OutlinedButton(onClick = onClearAll) { Text("Reset all") }
             }
@@ -68,7 +67,10 @@ fun StatisticsScreen(
 
         // Above the early return: a practice run has a score to show here and
         // still leaves the recorded count at zero.
-        if (mixCheckScores.isNotEmpty()) MixCheckCard(mixCheckScores)
+        if (lastSession.isNotEmpty()) {
+            ResultCard(lastSession.resultTitle, lastSession.map { it.resultLine })
+        }
+        if (mixCheckScores.isNotEmpty()) ResultCard("Last mix check", mixCheckScores.map { it.text })
 
         if (statistics.totalQuestions == 0) {
             Text(
@@ -121,11 +123,11 @@ fun StatisticsScreen(
 
 /** Score per part of the last session that asked mix check questions. */
 @Composable
-private fun MixCheckCard(scores: List<PartScore>) {
+private fun ResultCard(title: String, lines: List<String>) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Last mix check", style = MaterialTheme.typography.titleSmall)
-            for (score in scores) Text(score.text, fontSize = 12.sp)
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            for (line in lines) Text(line, fontSize = 12.sp)
         }
     }
 }

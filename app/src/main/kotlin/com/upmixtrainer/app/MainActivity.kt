@@ -214,13 +214,7 @@ class MainActivity : ComponentActivity() {
                                     compensateLevel = state.compensateLevel,
                                     statistics = state.statistics,
                                     profile = state.profile,
-                                    // Only assessment is written to the
-                                    // lifetime history; practice is not.
-                                    onSessionRecorded = { summaries ->
-                                        if (state.sessionMode.isRecorded) {
-                                            appModel.recordSummaries(summaries)
-                                        }
-                                    },
+                                    onSessionRecorded = appModel::finishSession,
                                 )
                             },
                         )

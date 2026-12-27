@@ -6,6 +6,12 @@ package com.upmixtrainer.training
  */
 object Instructions {
 
+    /** Added where the version to compare with would give the answer away. */
+    const val REFERENCE_HIDDEN = "The balanced mix stays hidden until you answer."
+
+    /** Under the faders once the answer is in. */
+    const val FADER_MARKS = "The mark on each fader is where it belonged. It is one good balance, not the only one."
+
     /** For a new exercise that has no text of its own yet. */
     const val GENERIC = "Compare the two versions and choose which setting is applied."
 
@@ -42,7 +48,7 @@ object Instructions {
         "instruction_distortion" to "The system is being driven into clipping. How far in? " +
             "Levels are matched, so loudness is not the cue.",
         "instruction_level_match" to "How much louder or quieter is B than A?",
-        "instruction_mix_balance" to "Several channels are out of balance. Set them so every " +
+        "instruction_mix_balance" to "One or more channels are out of balance. Set them so every " +
             "instrument is clearly audible and sits with the rest, then commit and compare " +
             "against the reference.",
         "instruction_mix_check" to "One part of this mix is at the wrong level. Which one? The answers " +

@@ -1,7 +1,9 @@
 package com.upmixtrainer.dsp
 
-import kotlin.math.ln
+import kotlin.math.abs
 import kotlin.math.exp
+import kotlin.math.ln
+import kotlin.math.min
 
 /**
  * An effect that can report its own magnitude response.
@@ -65,38 +67,39 @@ class ResponseCurve(
     val maxDb: Double get() = magnitudesDb.max()
 
     /**
-     * Frequency at which the curve deviates furthest from flat. Used to place
-     * the badge at the visually obvious point of the curve.
+     * Where the badge goes, as the index of a point on the curve.
+     *
+     * A bell is numbered at its peak and a shelf where it levels out. A filter
+     * that lets nothing through on one side is numbered at its cutoff: at the
+     * far end all of them meet, and so did their numbers.
      */
-    val badgeFrequencyHz: Double
-        get() {
-            var index = 0
-            var largest = 0.0
-            for (i in magnitudesDb.indices) {
-                val magnitude = kotlin.math.abs(magnitudesDb[i])
-                if (magnitude > largest) {
-                    largest = magnitude
-                    index = i
-                }
-            }
-            return frequenciesHz[index]
+    private val badgeIndex: Int by lazy {
+        val largest = magnitudesDb.maxOf(::abs)
+        val furthest = magnitudesDb.indices.first { abs(magnitudesDb[it]) == largest }
+        val level = if (cutsOff) CUTOFF_DB else largest * 0.98
+        fun beyond(index: Int) = abs(magnitudesDb[index]) >= level
+        val first = (furthest downTo 0).takeWhile(::beyond).last()
+        val last = (furthest..magnitudesDb.lastIndex).takeWhile(::beyond).last()
+        when {
+            first == 0 && last == magnitudesDb.lastIndex -> last / 2
+            first == 0 -> last
+            last == magnitudesDb.lastIndex -> first
+            else -> furthest
         }
+    }
 
-    val badgeMagnitudeDb: Double
-        get() {
-            var index = 0
-            var largest = 0.0
-            for (i in magnitudesDb.indices) {
-                val magnitude = kotlin.math.abs(magnitudesDb[i])
-                if (magnitude > largest) {
-                    largest = magnitude
-                    index = i
-                }
-            }
-            return magnitudesDb[index]
-        }
+    /** Whether one side of the curve falls out of the picture. */
+    private val cutsOff: Boolean get() = min(magnitudesDb.first(), magnitudesDb.last()) < GONE_DB
+
+    val badgeFrequencyHz: Double get() = frequenciesHz[badgeIndex]
+
+    /** The height of the badge: on the curve, or on the 0 dB line above a cutoff. */
+    val badgeMagnitudeDb: Double get() = if (cutsOff) 0.0 else magnitudesDb[badgeIndex]
 
     companion object {
+        private const val CUTOFF_DB = 3.0
+        private const val GONE_DB = -15.0
+
         /** Samples [response] over [grid]. The effect must already be prepared. */
         fun sample(
             response: MagnitudeResponse,

@@ -104,12 +104,9 @@ object ThirdOctave {
 
     /** "1 kHz", "315 Hz", "12.5 kHz". */
     fun format(frequencyHz: Double): String = when {
-        frequencyHz >= 1000.0 -> {
-            val kHz = frequencyHz / 1000.0
-            if (kHz == kHz.roundToInt().toDouble()) "${kHz.roundToInt()} kHz"
-            else "${(kHz * 10).roundToInt() / 10.0} kHz"
-        }
-        frequencyHz == frequencyHz.roundToInt().toDouble() -> "${frequencyHz.roundToInt()} Hz"
-        else -> "$frequencyHz Hz"
+        frequencyHz >= 999.5 -> "${((frequencyHz / 100).roundToInt() / 10.0).toString().removeSuffix(".0")} kHz"
+        // The only standard band that is not a whole number.
+        frequencyHz == 31.5 -> "31.5 Hz"
+        else -> "${frequencyHz.roundToInt()} Hz"
     }
 }

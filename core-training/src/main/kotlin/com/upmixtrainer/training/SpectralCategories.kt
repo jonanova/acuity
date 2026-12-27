@@ -23,7 +23,7 @@ const val REFERENCE_SAMPLE_RATE: Int = 48_000
  */
 abstract class FrequencyExercise : Exercise {
 
-    override val errorUnit: String = "1/3 oct"
+    override val errorUnit: String = THIRD_OCTAVES
 
     override val optionsAreFrequencies: Boolean = true
 

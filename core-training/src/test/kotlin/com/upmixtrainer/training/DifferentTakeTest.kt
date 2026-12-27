@@ -42,9 +42,12 @@ class DifferentTakeTest {
 
     private suspend fun load(reference: MaterialReference): ProgramMaterial = material(reference)
 
-    private fun controller(questionCount: Int = 10) = TrainingSessionController(
+    private fun controller(
+        questionCount: Int = 10,
+        from: List<MaterialReference> = tracks,
+    ) = TrainingSessionController(
         exercise = BandIdExercise(),
-        pool = MaterialPool(tracks, kotlin.random.Random(17)),
+        pool = MaterialPool(from, kotlin.random.Random(17)),
         config = SessionConfig(questionCount = questionCount),
     )
 
@@ -93,6 +96,24 @@ class DifferentTakeTest {
         controller.differentTake(::load)
 
         assertEquals(3, controller.takeChanges)
+    }
+
+    @Test
+    fun `a track that plays is left alone when the same one comes next`() = runBlocking {
+        // With one track it always is the same. Moving it would be heard as a
+        // jump, and would mix up the loudness that is measured on it.
+        val controller = controller(from = tracks.take(1))
+        val first = controller.nextQuestion(::load) ?: error("no question")
+        val playing = first.material.loop
+        playing.seek(12_345)
+
+        val other = controller.differentTake(::load) ?: error("no material")
+        assertEquals("a different take", 12_345, playing.position)
+
+        other.loop.seek(23_456)
+        controller.answer(first.question.correctIndex, 500)
+        controller.nextQuestion(::load)
+        assertEquals("the next question", 23_456, other.loop.position)
     }
 
     @Test

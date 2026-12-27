@@ -36,6 +36,8 @@ data class AppUiState(
     val questionCount: Int = 20,
     val compensateLevel: Boolean = true,
     val statistics: TrainingStatistics = TrainingStatistics(),
+    /** One for each category of the session just finished, recorded or not. */
+    val lastSession: List<SessionSummary> = emptyList(),
     val profile: ListeningProfile = ListeningProfile.untested(),
     val tracks: List<MaterialReference> = emptyList(),
     val message: String? = null,
@@ -181,15 +183,15 @@ class AppViewModel(private val store: TrainerStore) : ViewModel() {
 
     fun setTracks(tracks: List<MaterialReference>) = _state.update { it.copy(tracks = tracks) }
 
-    fun sessionStarted() = _state.update { it.copy(inSession = true, destination = Destination.TRAIN) }
+    fun sessionStarted() = _state.update { it.copy(inSession = true, destination = Destination.TRAIN, lastSession = emptyList()) }
 
     fun sessionEnded() = _state.update { it.copy(inSession = false) }
 
-    /** Writes the finished session into the lifetime history. */
-    fun recordSummaries(summaries: List<SessionSummary>) {
-        val updated = _state.value.statistics.recordAll(summaries)
+    /** Shows how the session went, and writes an assessment into the lifetime history. Practice is not written. */
+    fun finishSession(summaries: List<SessionSummary>) {
+        val updated = _state.value.statistics.recordAll(summaries.filter { it.mode.isRecorded })
         store.saveStatistics(updated)
-        _state.update { it.copy(statistics = updated) }
+        _state.update { it.copy(statistics = updated, lastSession = summaries) }
     }
 
     fun clearStatistics() {

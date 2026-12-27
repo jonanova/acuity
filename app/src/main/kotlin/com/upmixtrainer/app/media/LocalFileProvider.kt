@@ -4,8 +4,8 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import com.upmixtrainer.dsp.LoopBuffer
-import com.upmixtrainer.dsp.MaterialAnalysis
 import com.upmixtrainer.dsp.Loudness
+import com.upmixtrainer.dsp.MaterialAnalysis
 import com.upmixtrainer.media.MaterialCapability
 import com.upmixtrainer.media.MaterialDifficulty
 import com.upmixtrainer.media.MaterialKind
@@ -14,6 +14,7 @@ import com.upmixtrainer.media.MaterialProvider
 import com.upmixtrainer.media.MaterialReference
 import com.upmixtrainer.media.ProgramMaterial
 import com.upmixtrainer.media.UnsupportedMaterialException
+import com.upmixtrainer.training.AppInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -82,7 +83,7 @@ class LocalFileProvider(
                     id = reference.externalId,
                     title = reference.title,
                     source = displayName,
-                    licence = "User-supplied file; rights are the user's responsibility",
+                    licence = AppInfo.OWN_FILE_LICENCE,
                     kind = MaterialKind.USER_IMPORT,
                     difficulty = MaterialDifficulty.HARD,
                     durationMs = decoded.samples.size / 2 * 1000L / decoded.sampleRate,

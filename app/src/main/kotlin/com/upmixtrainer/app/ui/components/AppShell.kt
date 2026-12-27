@@ -32,29 +32,19 @@ import androidx.compose.ui.unit.sp
 import com.upmixtrainer.app.ui.Destination
 import com.upmixtrainer.app.ui.theme.AcuityColours
 import com.upmixtrainer.training.AppInfo
+import com.upmixtrainer.training.AppLogo
 import com.upmixtrainer.training.TrainingMode
 
-/**
- * The application mark: a spectrum, drawn rather than shipped as an asset.
- *
- * Same five bars as the desktop, scaled to whatever size it is given.
- */
+/** The logo without its square, which would be a dark patch on the dark bar. */
 @Composable
-fun BrandMark(modifier: Modifier = Modifier, colour: Color = AcuityColours.Accent) {
+fun BrandMark(modifier: Modifier = Modifier) {
     Canvas(modifier) {
-        val heights = listOf(0.32f, 0.60f, 1.0f, 0.71f, 0.39f)
-        val gap = size.width * 0.075f
-        val barWidth = (size.width - gap * (heights.size - 1)) / heights.size
-        var x = 0f
-        for (fraction in heights) {
-            val barHeight = size.height * fraction
-            drawRoundRect(
-                color = colour,
-                topLeft = Offset(x, size.height - barHeight),
-                size = Size(barWidth, barHeight),
-                cornerRadius = CornerRadius(barWidth * 0.3f),
+        for (step in AppLogo.stepsIn(size.width.toInt(), size.height.toInt())) {
+            drawRect(
+                Color(step.colour),
+                Offset(step.x.toFloat(), step.y.toFloat()),
+                Size(step.width.toFloat(), step.height.toFloat()),
             )
-            x += barWidth + gap
         }
     }
 }

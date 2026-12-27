@@ -29,9 +29,9 @@ class MixCheckReportTest {
         val mix = SessionEngine(MixCheckExercise(), random = Random(1))
         val question = mix.nextQuestion()!!
         assertEquals("", mix.answer((question.correctIndex + 1) % question.options.size, 300).distancePhrase)
-        val level = SessionEngine(InterchannelLevelExercise(), random = Random(1))
-        val other = level.nextQuestion()!!
-        assertTrue(level.answer((other.correctIndex + 1) % other.options.size, 300).distancePhrase.endsWith(" dB"))
+        val filter = SessionEngine(LowpassIdExercise(), random = Random(1))
+        val other = filter.nextQuestion()!!
+        assertTrue(filter.answer((other.correctIndex + 1) % other.options.size, 300).distancePhrase.endsWith(" octaves"))
     }
 
     @Test fun `a summary of another category gives four parts with nothing asked`() {

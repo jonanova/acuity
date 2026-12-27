@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.upmixtrainer.training.AppInfo
+import com.upmixtrainer.training.AppLogo
 import com.upmixtrainer.training.Palette
 import com.upmixtrainer.training.TrainingMode
 
@@ -82,33 +83,17 @@ enum class Destination(val label: String) {
     MANUAL("Manual"),
 }
 
-/**
- * The application mark: a spectrum, drawn rather than shipped as an asset.
- *
- * Five bars scale with the requested size, so the same code serves the title
- * bar and anywhere else it is needed without a second file to keep in step.
- */
+/** The logo without its square, which would be a dark patch on the dark bar. */
 @Composable
-fun BrandMark(modifier: Modifier = Modifier, colour: Color = TrainerColours.Accent) {
+fun BrandMark(modifier: Modifier = Modifier) {
     androidx.compose.foundation.Canvas(modifier) {
-        drawSpectrum(colour)
-    }
-}
-
-private fun DrawScope.drawSpectrum(colour: Color) {
-    val heights = listOf(0.32f, 0.60f, 1.0f, 0.71f, 0.39f)
-    val gap = size.width * 0.075f
-    val barWidth = (size.width - gap * (heights.size - 1)) / heights.size
-    var x = 0f
-    for (fraction in heights) {
-        val barHeight = size.height * fraction
-        drawRoundRect(
-            color = colour,
-            topLeft = androidx.compose.ui.geometry.Offset(x, size.height - barHeight),
-            size = androidx.compose.ui.geometry.Size(barWidth, barHeight),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(barWidth * 0.3f),
-        )
-        x += barWidth + gap
+        for (step in AppLogo.stepsIn(size.width.toInt(), size.height.toInt())) {
+            drawRect(
+                Color(step.colour),
+                androidx.compose.ui.geometry.Offset(step.x.toFloat(), step.y.toFloat()),
+                androidx.compose.ui.geometry.Size(step.width.toFloat(), step.height.toFloat()),
+            )
+        }
     }
 }
 
@@ -324,7 +309,7 @@ private fun RailItem(
     val shape = RoundedCornerShape(8.dp)
     Column(
         Modifier
-            .width(60.dp)
+            .width(68.dp)
             .clip(shape)
             .background(if (active) ShellColours.Sunken else Color.Transparent)
             // The selected marker is painted rather than laid out. As a child

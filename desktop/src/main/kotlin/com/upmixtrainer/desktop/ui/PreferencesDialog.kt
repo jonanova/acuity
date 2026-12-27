@@ -33,6 +33,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -143,11 +145,11 @@ private fun PreferencesNav(current: PreferencePage, onSelect: (PreferencePage) -
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(8.dp))
                         .background(if (active) ShellColours.Selected else Color.Transparent)
+                        .drawBehind {
+                            if (active) drawRect(TrainerColours.Accent, size = Size(3.dp.toPx(), size.height))
+                        }
                         .clickable { onSelect(page) },
                 ) {
-                    if (active) {
-                        Box(Modifier.width(3.dp).height(50.dp).background(TrainerColours.Accent))
-                    }
                     Column(Modifier.padding(horizontal = 15.dp, vertical = 9.dp)) {
                         Text(
                             page.title,
@@ -171,7 +173,7 @@ private fun PageHeader(title: String, vararg lines: String) {
     Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
     Spacer(Modifier.height(8.dp))
     for (line in lines) {
-        Text(line, fontSize = 11.5.sp, color = TrainerColours.Muted)
+        Text(line, fontSize = 11.5.sp, lineHeight = 16.sp, color = TrainerColours.Muted)
     }
     Spacer(Modifier.height(18.dp))
 }
@@ -216,7 +218,7 @@ private fun AudioPage(state: DesktopUiState, model: DesktopTrainerModel) {
         Spacer(Modifier.height(22.dp))
         SettingSwitch(
             label = "Compensate loudness",
-            description = "Train on timbre and space, not on which version is louder.",
+            description = AppInfo.LOUDNESS_HINT,
             checked = state.compensateLevel,
             onCheckedChange = model::setCompensateLevel,
         )
@@ -326,8 +328,7 @@ private fun MusicPage(
     Column(Modifier.fillMaxSize()) {
         PageHeader(
             "Music",
-            "The tracks training plays. Use material you know well \u2014 the skill transfers " +
-                "through real mixes, not through test tones.",
+            AppInfo.MUSIC_HINT,
         )
 
         Box(
@@ -409,8 +410,8 @@ private fun MusicPage(
 
         Spacer(Modifier.height(14.dp))
         InfoNote(
-            "With no tracks loaded, training falls back to the built-in set: speech, voice " +
-                "and guitar, a funk groove, two bands, an electronic track and a dense mix.",
+            "With no tracks loaded, training falls back to the built-in set: " +
+                "${AppInfo.BUILT_IN_SET}.",
         )
     }
 }
@@ -440,7 +441,7 @@ private fun AboutPage(state: DesktopUiState) {
         Spacer(Modifier.height(18.dp))
 
         for (notice in AppInfo.notices) {
-            Text(notice, fontSize = 11.sp, color = TrainerColours.Muted)
+            Text(notice, fontSize = 11.sp, lineHeight = 16.sp, color = TrainerColours.Muted)
             Spacer(Modifier.height(12.dp))
         }
 

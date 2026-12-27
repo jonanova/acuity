@@ -178,6 +178,30 @@ class ResponseCurveTest {
     private val grid = ResponseGrid(points = 64)
 
     @Test
+    fun `every curve has its number to itself, and a click on the number picks it`() {
+        var plots = 0
+        for (exercise in CategoryRegistry.availableExercises) for (level in exercise.levels) {
+            val curves = exercise.responseCurves(level)
+            if (curves.isEmpty()) continue
+            plots++
+            // The plot in the desktop window and on a phone.
+            for ((width, height) in listOf(590f to 300f, 340f to 260f)) {
+                val geometry = com.upmixtrainer.dsp.PlotGeometry.DEFAULT
+                for ((index, curve) in curves.withIndex()) {
+                    val below = if (curve.badgeMagnitudeDb >= 0) -10f else 10f
+                    val x = geometry.xFor(curve.badgeFrequencyHz, width)
+                    val y = geometry.yFor(curve.badgeMagnitudeDb, height) + below
+                    assertEquals(
+                        "${exercise.id} level ${level.level}: the curve at the number ${curve.badge}",
+                        index, geometry.curveAt(curves, x, y, width, height),
+                    )
+                }
+            }
+        }
+        assertTrue("only $plots plots", plots > 40)
+    }
+
+    @Test
     fun `spectral categories provide one curve per option`() {
         val spectral = listOf(LowpassIdExercise(), HighpassIdExercise(), BandIdExercise())
         for (exercise in spectral) {

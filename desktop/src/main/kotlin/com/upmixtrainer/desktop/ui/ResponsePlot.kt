@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.upmixtrainer.dsp.PlotGeometry
 import com.upmixtrainer.dsp.ResponseCurve
+import kotlin.math.abs
 
 /**
  * The answer plot: candidate responses on a log frequency axis, each labelled
@@ -83,8 +84,9 @@ private val GridColour = Color(0xFF2E3742)
 private val AxisColour = Color(0xFF5A6672)
 private val LabelColour = Color(0xFF8A94A0)
 
+private val labelStyle = TextStyle(color = LabelColour, fontSize = 10.sp)
+
 private fun DrawScope.drawGrid(geometry: PlotGeometry, textMeasurer: TextMeasurer) {
-    val labelStyle = TextStyle(color = LabelColour, fontSize = 10.sp)
 
     for (frequency in geometry.gridFrequencies) {
         val x = geometry.xFor(frequency, size.width)
@@ -103,7 +105,7 @@ private fun DrawScope.drawGrid(geometry: PlotGeometry, textMeasurer: TextMeasure
 
     for (db in geometry.gridDecibels()) {
         val y = geometry.yFor(db, size.height)
-        val isZero = kotlin.math.abs(db) < 1e-9
+        val isZero = abs(db) < 1e-9
         drawLine(
             if (isZero) AxisColour else GridColour,
             Offset(0f, y),
@@ -114,7 +116,8 @@ private fun DrawScope.drawGrid(geometry: PlotGeometry, textMeasurer: TextMeasure
             if (isZero) "0 dB" else "${db.toInt()}",
             labelStyle,
         )
-        drawText(measured, topLeft = Offset(2f, y - measured.size.height / 2f))
+        // Below its line, not across it. The lowest line has the frequencies there.
+        if (db > -geometry.rangeDb) drawText(measured, topLeft = Offset(2f, y + 1f))
     }
 }
 
@@ -143,13 +146,16 @@ private fun DrawScope.drawBadge(
     val x = geometry.xFor(curve.badgeFrequencyHz, size.width)
     val y = geometry.yFor(curve.badgeMagnitudeDb, size.height)
     val measured = textMeasurer.measure(curve.badge, TextStyle(color = colour, fontSize = 13.sp))
+    val frequencies = textMeasurer.measure("20", labelStyle).size.height
+    // No room beyond the tip of a curve that fills the height: beside it, then.
+    val atTheEdge = abs(curve.badgeMagnitudeDb) >= geometry.rangeDb - 1
     // Outside the curve, so the badge never sits on the line it labels.
     val offsetY = if (curve.badgeMagnitudeDb >= 0) -measured.size.height - 4f else 4f
     drawText(
         measured,
         topLeft = Offset(
-            (x - measured.size.width / 2f).coerceIn(0f, size.width - measured.size.width),
-            (y + offsetY).coerceIn(0f, size.height - measured.size.height),
+            (if (atTheEdge) x + 8f else x - measured.size.width / 2f).coerceIn(0f, size.width - measured.size.width),
+            (y + offsetY).coerceIn(0f, size.height - measured.size.height - frequencies),
         ),
     )
 }

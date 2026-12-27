@@ -3,6 +3,7 @@ package com.upmixtrainer.desktop
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.text.font.FontFamily
 import com.upmixtrainer.training.TrainerSettings
 import com.upmixtrainer.training.TrainerStore
 import com.upmixtrainer.training.TrainingStatistics
@@ -38,8 +39,9 @@ abstract class ScreenTest {
         height: Int = 900,
         tracks: List<File> = emptyList(),
         compensateLevel: Boolean = true,
+        letters: FontFamily? = null,
     ) {
-        open(id, level, width, height, tracks, compensateLevel)
+        open(id, level, width, height, tracks, compensateLevel, letters)
         screen.act { screen.model.startSession() }
     }
 
@@ -50,6 +52,7 @@ abstract class ScreenTest {
         height: Int = 900,
         tracks: List<File> = emptyList(),
         compensateLevel: Boolean = true,
+        letters: FontFamily? = null,
     ) {
         closeScreen()
         val store = TrainerStore(folder.newFolder())
@@ -63,7 +66,7 @@ abstract class ScreenTest {
             ),
         )
         store.saveStatistics(TrainingStatistics().recordLevel(id, level))
-        screen = TestScreen(width, height, store)
+        screen = TestScreen(width, height, store, letters = letters)
     }
 
     protected fun click(node: SemanticsNode) = screen.click(node.boundsInRoot.center)
