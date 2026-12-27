@@ -111,6 +111,9 @@ tasks.matching { it.name == "createDistributable" }.configureEach {
 
 tasks.test {
     useJUnit()
+    // Without this every test process is an app in the Dock of a Mac, and a
+    // "Quit" there ends it in the middle of its tests.
+    systemProperty("java.awt.headless", "true")
     maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 3)
     testLogging {
         events("passed", "skipped", "failed")

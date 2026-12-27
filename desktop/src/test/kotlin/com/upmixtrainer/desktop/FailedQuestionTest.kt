@@ -19,12 +19,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeFalse
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.RandomAccessFile
 import java.util.concurrent.Executors
 
 /**
@@ -41,12 +41,14 @@ class FailedQuestionTest {
     private val engine = DesktopAudioEngine()
     private lateinit var model: DesktopTrainerModel
     private val state: DesktopUiState get() = model.state.value
+    private var held: RandomAccessFile? = null
 
     @Before
     fun useSilentDevice() = SilentDevice.use()
 
     @After
     fun stopEngine() {
+        held?.close()
         engine.stop()
         ui.close()
     }
@@ -65,7 +67,7 @@ class FailedQuestionTest {
         val track = tone("tone.wav")
         open(track)
         lock(track)
-        firstQuestionCanBeTriedAgain { track.setReadable(true) }
+        firstQuestionCanBeTriedAgain { unlock(track) }
     }
 
     @Test
@@ -210,10 +212,19 @@ class FailedQuestionTest {
         await { it.tracks.size == tracks.size }
     }
 
-    /** Skips the test for a user, or on a system, that can read the file regardless. */
+    /**
+     * Leaves [track] in its place, where nobody can read it. Windows has no such
+     * right to take away, but keeps others out of a file that somebody holds.
+     */
     private fun lock(track: File) {
         track.setReadable(false)
-        assumeFalse("this user can read every file", track.canRead())
+        if (track.canRead()) held = RandomAccessFile(track, "rw").also { it.channel.lock() }
+        assertTrue("the test can still read it", runCatching { track.readBytes() }.isFailure)
+    }
+
+    private fun unlock(track: File) {
+        held?.close()
+        track.setReadable(true)
     }
 
     private fun answer() = act {
