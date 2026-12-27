@@ -1,5 +1,6 @@
 package com.upmixtrainer.dsp
 
+import com.upmixtrainer.language.Words
 import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.roundToInt
@@ -102,11 +103,13 @@ object ThirdOctave {
     fun centresIn(range: ClosedFloatingPointRange<Double>): List<Double> =
         CENTRES.filter { it in range }
 
-    /** "1 kHz", "315 Hz", "12.5 kHz". */
-    fun format(frequencyHz: Double): String = when {
-        frequencyHz >= 999.5 -> "${((frequencyHz / 100).roundToInt() / 10.0).toString().removeSuffix(".0")} kHz"
-        // The only standard band that is not a whole number.
-        frequencyHz == 31.5 -> "31.5 Hz"
-        else -> "${frequencyHz.roundToInt()} Hz"
-    }
+    /** "1 kHz", "315 Hz", "12.5 kHz", in German "12,5 kHz". */
+    fun format(frequencyHz: Double): Words = Words.figure(
+        when {
+            frequencyHz >= 999.5 -> "${((frequencyHz / 100).roundToInt() / 10.0).toString().removeSuffix(".0")} kHz"
+            // The only standard band that is not a whole number.
+            frequencyHz == 31.5 -> "31.5 Hz"
+            else -> "${frequencyHz.roundToInt()} Hz"
+        },
+    )
 }

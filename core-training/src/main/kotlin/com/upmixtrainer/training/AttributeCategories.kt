@@ -11,6 +11,7 @@ import com.upmixtrainer.dsp.ReverbEffect
 import com.upmixtrainer.dsp.ShelfEffect
 import com.upmixtrainer.dsp.ShelfKind
 import com.upmixtrainer.dsp.StereoEffect
+import com.upmixtrainer.language.Words
 import com.upmixtrainer.media.MaterialDifficulty
 import kotlin.math.abs
 
@@ -36,8 +37,8 @@ import kotlin.math.abs
  * T3 lands.
  */
 abstract class DirectionAttributeExercise(
-    private val positiveLabel: String,
-    private val negativeLabel: String,
+    private val positiveLabel: Words,
+    private val negativeLabel: Words,
 ) : Exercise {
 
     override val taskTypes: Set<TaskType> = setOf(TaskType.IDENTIFY)
@@ -46,8 +47,8 @@ abstract class DirectionAttributeExercise(
     override val levelCompensationAvailable: Boolean = true
     override val materialPreference: MaterialPreference = MaterialPreference.BROADBAND
 
-    override val referenceLabel: String = "Reference"
-    override val processedLabel: String = "Altered"
+    override val referenceLabel: Words = Words("Reference", "Original")
+    override val processedLabel: Words = Words("Altered", "Verändert")
 
     /** Shelf magnitudes, from obvious down to near threshold. */
     protected open val magnitudes: List<Double> =
@@ -64,7 +65,7 @@ abstract class DirectionAttributeExercise(
                     else -> MaterialDifficulty.HARD
                 },
                 parameter = magnitude,
-                name = "${formatMagnitude(magnitude)} dB shift",
+                name = Words.figure("${formatMagnitude(magnitude)} dB ") + Words("shift", "Unterschied"),
             )
         }
     }
@@ -75,7 +76,7 @@ abstract class DirectionAttributeExercise(
     override fun badgeFor(index: Int, value: Double, level: LevelDefinition): String =
         if (value > 0) "+" else "-"
 
-    override fun formatValue(value: Double): String =
+    override fun formatValue(value: Double): Words =
         if (value > 0) positiveLabel else negativeLabel
 
     override fun error(chosen: Double, correct: Double): Double = abs(chosen - correct)
@@ -96,7 +97,7 @@ abstract class DirectionAttributeExercise(
 }
 
 /** Bright / dull: a high shelf, up or down. */
-class BrightDullExercise : DirectionAttributeExercise("Brighter", "Duller") {
+class BrightDullExercise : DirectionAttributeExercise(Words("Brighter", "Heller"), Words("Duller", "Dumpfer")) {
 
     override val id: String = "attr-bright-dull"
     override val titleKey: String = "category_bright_dull_title"
@@ -112,7 +113,7 @@ class BrightDullExercise : DirectionAttributeExercise("Brighter", "Duller") {
 }
 
 /** Full / thin: a low shelf, up or down. */
-class FullThinExercise : DirectionAttributeExercise("Fuller", "Thinner") {
+class FullThinExercise : DirectionAttributeExercise(Words("Fuller", "Voller"), Words("Thinner", "Dünner")) {
 
     override val id: String = "attr-full-thin"
     override val titleKey: String = "category_full_thin_title"
@@ -138,7 +139,7 @@ abstract class AmountAttributeExercise : Exercise {
     override val errorUnit: String = "dB"
     override val materialPreference: MaterialPreference = MaterialPreference.BROADBAND
 
-    override val referenceLabel: String = "Reference"
+    override val referenceLabel: Words = Words("Reference", "Original")
 
     /** Amounts offered at each rung, loudest first, narrowing as levels rise. */
     protected abstract val ladder: List<List<Double>>
@@ -157,8 +158,8 @@ abstract class AmountAttributeExercise : Exercise {
         if (level.level >= discriminationFromLevel) TaskType.DISCRIMINATE else TaskType.IDENTIFY
 
     /** Describes what changes at a rung; overridden where the unit differs. */
-    protected open fun levelName(values: List<Double>): String =
-        "${values.size} amounts, down to ${values.min().toInt()} dB"
+    protected open fun levelName(values: List<Double>): Words =
+        Words("${values.size} amounts, down to ", "${values.size} Stärken, bis ") + "${values.min().toInt()} dB"
 
     override val levels: List<LevelDefinition> by lazy {
         ladder.mapIndexed { index, values ->
@@ -172,7 +173,7 @@ abstract class AmountAttributeExercise : Exercise {
                 },
                 // From there on only one amount is asked about; see intervalValue.
                 name = if (index + 1 < discriminationFromLevel) levelName(values)
-                else "Which of two has it, ${formatValue(values.min())}",
+                else Words("Which of two has it, ", "Wo ist es zu hören? ") + formatValue(values.min()),
             )
         }
     }
@@ -186,7 +187,7 @@ class ColouredExercise : AmountAttributeExercise() {
     override val id: String = "attr-coloured"
     override val titleKey: String = "category_coloured_title"
     override val instructionKey: String = "instruction_coloured"
-    override val processedLabel: String = "Coloured"
+    override val processedLabel: Words = Words("Coloured", "Verfärbt")
     override val levelCompensationAvailable: Boolean = true
 
     override val ladder: List<List<Double>> = listOf(
@@ -200,7 +201,8 @@ class ColouredExercise : AmountAttributeExercise() {
         listOf(0.5, 1.0, 1.5, 2.0),
     )
 
-    override fun formatValue(value: Double): String = "${trim(value)} dB peaks"
+    override fun formatValue(value: Double): Words =
+        trim(value).let { Words("$it dB peaks", Words.figure(it).de + "-dB-Spitzen") }
 
     private fun trim(value: Double): String =
         if (value == Math.floor(value)) value.toInt().toString() else value.toString()
@@ -229,7 +231,7 @@ class ReverberantExercise : AmountAttributeExercise() {
     override val id: String = "attr-reverberant"
     override val titleKey: String = "category_reverberant_title"
     override val instructionKey: String = "instruction_reverberant"
-    override val processedLabel: String = "Reverberant"
+    override val processedLabel: Words = Words("Reverberant", "Mit Hall")
     override val errorUnit: String = "%"
 
     // Reverb tails show up in the gaps between notes, so this needs material
@@ -247,10 +249,11 @@ class ReverberantExercise : AmountAttributeExercise() {
         listOf(2.0, 3.0, 4.5, 6.0),
     )
 
-    override fun levelName(values: List<Double>): String =
-        "${values.size} amounts, down to ${trim(values.min())} %"
+    override fun levelName(values: List<Double>): Words =
+        Words("${values.size} amounts, down to ", "${values.size} Stärken, bis ") + Words.figure("${trim(values.min())} %")
 
-    override fun formatValue(value: Double): String = "${trim(value)} % wet"
+    override fun formatValue(value: Double): Words =
+        Words.figure("${trim(value)} % ") + Words("wet", "Hall")
 
     private fun trim(value: Double): String =
         if (value == Math.floor(value)) value.toInt().toString() else value.toString()
@@ -275,7 +278,7 @@ class NoisyExercise : AmountAttributeExercise() {
     override val id: String = "attr-noisy"
     override val titleKey: String = "category_noisy_title"
     override val instructionKey: String = "instruction_noisy"
-    override val processedLabel: String = "Noisy"
+    override val processedLabel: Words = Words("Noisy", "Mit Rauschen")
 
     // A full passage hides the noise; the gaps in the programme show it.
     override val materialPreference: MaterialPreference = MaterialPreference.QUIET_MOMENTS
@@ -294,10 +297,10 @@ class NoisyExercise : AmountAttributeExercise() {
         listOf(42.0, 45.0),
     )
 
-    override fun levelName(values: List<Double>): String =
-        "${values.size} amounts, up to ${values.max().toInt()} dB down"
+    override fun levelName(values: List<Double>): Words =
+        quieterThanMusic(values)
 
-    override fun formatValue(value: Double): String = "${value.toInt()} dB below"
+    override fun formatValue(value: Double): Words = belowMusic(value)
 
     override fun createEffect(
         value: Double,
@@ -317,7 +320,7 @@ class HumExercise : AmountAttributeExercise() {
     override val id: String = "attr-hum"
     override val titleKey: String = "category_hum_title"
     override val instructionKey: String = "instruction_hum"
-    override val processedLabel: String = "Hum"
+    override val processedLabel: Words = Words("Hum", "Mit Brummen")
 
     // As with noise: hum is heard in the gaps.
     override val materialPreference: MaterialPreference = MaterialPreference.QUIET_MOMENTS
@@ -338,10 +341,10 @@ class HumExercise : AmountAttributeExercise() {
         listOf(27.0, 30.0),
     )
 
-    override fun levelName(values: List<Double>): String =
-        "${values.size} amounts, up to ${values.max().toInt()} dB down"
+    override fun levelName(values: List<Double>): Words =
+        quieterThanMusic(values)
 
-    override fun formatValue(value: Double): String = "${value.toInt()} dB below"
+    override fun formatValue(value: Double): Words = belowMusic(value)
 
     override fun createEffect(
         value: Double,
@@ -350,4 +353,11 @@ class HumExercise : AmountAttributeExercise() {
     ): StereoEffect = HumEffect(humLevelDb = -value, fundamentalHz = fundamentalHz)
 }
 
+/** How far noise and hum are under the music. */
+private fun belowMusic(decibels: Double): Words =
+    Words("${decibels.toInt()} dB below", "${decibels.toInt()} dB leiser")
 
+private fun quieterThanMusic(values: List<Double>): Words {
+    val quietest = values.max().toInt()
+    return Words("${values.size} amounts, up to $quietest dB down", "${values.size} Stärken, bis $quietest dB leiser")
+}

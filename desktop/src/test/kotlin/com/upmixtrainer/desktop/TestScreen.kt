@@ -31,6 +31,7 @@ import com.upmixtrainer.desktop.ui.AcuityTheme
 import com.upmixtrainer.desktop.ui.DesktopTrainerModel
 import com.upmixtrainer.desktop.ui.DesktopUiState
 import com.upmixtrainer.dsp.ComparisonPath
+import com.upmixtrainer.language.Language
 import com.upmixtrainer.training.TrainerStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -58,11 +59,13 @@ class TestScreen(
     density: Float = 1f,
     /** Instead of the font of this computer. */
     letters: FontFamily? = null,
+    /** What the computer speaks, so that no test depends on the one it runs on. */
+    language: Language = Language.ENGLISH,
 ) : AutoCloseable {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val engine = DesktopAudioEngine()
-    val model = onUi { DesktopTrainerModel(scope, engine, store = store) }
+    val model = onUi { DesktopTrainerModel(scope, engine, store = store, computerLanguage = language) }
     val state: DesktopUiState get() = model.state.value
 
     /** The side that is really playing, whatever the screen says. */

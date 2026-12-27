@@ -1,5 +1,6 @@
 package com.upmixtrainer.media
 
+import com.upmixtrainer.language.Words
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -11,7 +12,7 @@ import org.junit.Test
 /** A stand-in for Spotify or YouTube Music: it can list, but never decode. */
 private class FakeBrowseOnlyProvider(
     override val id: String = "fake-stream",
-    override val displayName: String = "Fake Streaming",
+    override val displayName: Words = Words.same("Fake Streaming"),
 ) : MaterialProvider {
 
     override val capability: MaterialCapability = MaterialCapability.BROWSE_ONLY
@@ -21,7 +22,7 @@ private class FakeBrowseOnlyProvider(
     )
 
     override suspend fun load(reference: MaterialReference, targetSampleRate: Int): ProgramMaterial =
-        throw UnsupportedMaterialException("No audio access.")
+        throw UnsupportedMaterialException(Words.same("No audio access."))
 }
 
 class MaterialCatalogTest {
@@ -51,11 +52,11 @@ class MaterialCatalogTest {
         assertNotNull(reason)
         assertTrue(
             "the reason should name the service: $reason",
-            reason!!.contains("Fake Streaming"),
+            reason!!.en.contains("Fake Streaming") && reason.de.contains("Fake Streaming"),
         )
         assertTrue(
             "the reason should tell the user what to do instead: $reason",
-            reason.contains("local copy"),
+            reason!!.en.contains("a copy of the song that you own") && reason.de.contains("die dir gehört"),
         )
     }
 

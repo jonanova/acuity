@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,13 +31,20 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.upmixtrainer.dsp.ComparisonPath
 import com.upmixtrainer.dsp.ThirdOctave
+import com.upmixtrainer.training.CORRECT_ANSWER
+import com.upmixtrainer.training.FIRST
 import com.upmixtrainer.training.Instructions
 import com.upmixtrainer.training.Palette
+import com.upmixtrainer.training.SECOND
+import com.upmixtrainer.training.YOUR_ANSWER
+import com.upmixtrainer.language.Words
+import com.upmixtrainer.language.tr
 import java.util.Locale
 
 /** Shared accent colours, kept in one place so verdicts read consistently. */
@@ -52,21 +60,21 @@ object TrainerColours {
  *
  * Answering is the moment the listener learns something, so the outcome gets a
  * full-width, colour-coded banner rather than a line of grey text. Colour alone
- * is never the signal: the word "Correct" or "Not quite" carries the same
+ * is never the signal: the words "Correct" and "Not quite" carry the same
  * meaning for anyone who cannot distinguish the two hues.
  */
 @Composable
 fun VerdictBanner(
     verdict: Verdict,
-    feedback: String?,
+    feedback: Words?,
     hint: com.upmixtrainer.training.ListeningHint?,
-    levelChangeMessage: String?,
+    levelChangeMessage: Words?,
     modifier: Modifier = Modifier,
 ) {
     if (verdict == Verdict.NONE) return
 
     val colour = if (verdict == Verdict.CORRECT) TrainerColours.Correct else TrainerColours.Wrong
-    val headline = if (verdict == Verdict.CORRECT) "Correct" else "Not quite"
+    val headline = if (verdict == Verdict.CORRECT) tr("Correct", "Richtig") else tr("Not quite", "Nicht ganz")
     val mark = if (verdict == Verdict.CORRECT) "OK" else "X"
 
     Column(
@@ -92,7 +100,7 @@ fun VerdictBanner(
         }
 
         feedback?.let {
-            Text(it, style = MaterialTheme.typography.bodyMedium)
+            Text(it.text, style = MaterialTheme.typography.bodyMedium)
         }
 
         // Coaching only appears on a wrong answer, and is visually separated so
@@ -108,27 +116,27 @@ fun VerdictBanner(
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        "LISTEN FOR",
+                        tr("LISTEN FOR", "ACHTE AUF"),
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
                         color = TrainerColours.Accent,
                     )
                 }
                 Text(
-                    it.listenFor,
+                    it.listenFor.text,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 it.why?.let { why ->
-                    Text(why, fontSize = 12.sp, color = TrainerColours.Muted)
+                    Text(why.text, fontSize = 12.sp, color = TrainerColours.Muted)
                 }
             }
         }
 
         levelChangeMessage?.let {
             Text(
-                it,
+                it.text,
                 color = colour,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -147,20 +155,21 @@ fun VerdictBanner(
 @Composable
 fun TrialHistory(outcomes: List<Boolean>, modifier: Modifier = Modifier) {
     if (outcomes.isEmpty()) return
-    Row(
-        modifier,
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // Only the recent tail is shown; a 50-question session would otherwise
-        // squeeze the dots into an unreadable line.
-        for (correct in outcomes.takeLast(24)) {
-            Box(
-                Modifier
-                    .size(9.dp)
-                    .clip(CircleShape)
-                    .background(if (correct) TrainerColours.Correct else TrainerColours.Wrong),
-            )
+    val size = 9.dp
+    val gap = 3.dp
+    BoxWithConstraints(modifier, contentAlignment = Alignment.CenterEnd) {
+        // Only the recent tail is shown: as many as there is room for, or the
+        // line would push the text beside it away and cut a dot in half.
+        val room = ((maxWidth + gap) / (size + gap)).toInt()
+        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+            for (correct in outcomes.takeLast(room.coerceAtMost(24))) {
+                Box(
+                    Modifier
+                        .size(size)
+                        .clip(CircleShape)
+                        .background(if (correct) TrainerColours.Correct else TrainerColours.Wrong),
+                )
+            }
         }
     }
 }
@@ -175,8 +184,8 @@ fun TrialHistory(outcomes: List<Boolean>, modifier: Modifier = Modifier) {
  */
 @Composable
 fun ComparisonControl(
-    referenceLabel: String,
-    processedLabel: String,
+    referenceLabel: Words,
+    processedLabel: Words,
     activePath: ComparisonPath,
     isPaused: Boolean,
     enabled: Boolean,
@@ -186,8 +195,8 @@ fun ComparisonControl(
     modifier: Modifier = Modifier,
     /** After answering, B splits into the correct answer and the listener's, if that is another one. */
     revealAnswer: Boolean = false,
-    correctAnswerLabel: String? = null,
-    chosenAnswerLabel: String? = null,
+    correctAnswerLabel: Words? = null,
+    chosenAnswerLabel: Words? = null,
     audition: AuditionTarget = AuditionTarget.NONE,
     onAuditionCorrect: () -> Unit = {},
     onAuditionChosen: () -> Unit = {},
@@ -199,7 +208,7 @@ fun ComparisonControl(
         ) {
             PathButton(
                 title = "A",
-                subtitle = referenceLabel,
+                subtitle = referenceLabel.text,
                 active = activePath == ComparisonPath.A,
                 accent = TrainerColours.Accent,
                 enabled = enabled,
@@ -213,8 +222,8 @@ fun ComparisonControl(
                 // getting it wrong, so it becomes the main control rather than
                 // a pair of secondary buttons.
                 PathButton(
-                    title = "Correct",
-                    subtitle = correctAnswerLabel,
+                    title = CORRECT_ANSWER.text,
+                    subtitle = correctAnswerLabel.text,
                     active = audition == AuditionTarget.CORRECT,
                     accent = TrainerColours.Correct,
                     enabled = enabled,
@@ -223,8 +232,8 @@ fun ComparisonControl(
                 )
                 if (chosenAnswerLabel != null) {
                     PathButton(
-                        title = "Yours",
-                        subtitle = chosenAnswerLabel,
+                        title = YOUR_ANSWER.text,
+                        subtitle = chosenAnswerLabel.text,
                         active = audition == AuditionTarget.CHOSEN,
                         accent = TrainerColours.Wrong,
                         enabled = enabled,
@@ -235,7 +244,7 @@ fun ComparisonControl(
             } else {
                 PathButton(
                     title = "B",
-                    subtitle = processedLabel,
+                    subtitle = processedLabel.text,
                     active = activePath == ComparisonPath.B,
                     accent = TrainerColours.Accent,
                     enabled = enabled,
@@ -246,10 +255,10 @@ fun ComparisonControl(
         }
 
         val (colour, version) = when {
-            activePath == ComparisonPath.A -> TrainerColours.Accent to "A - $referenceLabel"
-            revealAnswer && audition == AuditionTarget.CORRECT -> TrainerColours.Correct to "the correct answer"
-            revealAnswer && audition == AuditionTarget.CHOSEN -> TrainerColours.Wrong to "your answer"
-            else -> TrainerColours.Accent to "B - $processedLabel"
+            activePath == ComparisonPath.A -> TrainerColours.Accent to "A - ${referenceLabel.text}"
+            revealAnswer && audition == AuditionTarget.CORRECT -> TrainerColours.Correct to tr("the correct answer", "die richtige Antwort")
+            revealAnswer && audition == AuditionTarget.CHOSEN -> TrainerColours.Wrong to tr("your answer", "deine Antwort")
+            else -> TrainerColours.Accent to "B - ${processedLabel.text}"
         }
         HearingLine(version, isPaused, canSwitch, colour)
     }
@@ -266,7 +275,8 @@ private fun HearingLine(version: String, isPaused: Boolean, canSwitch: Boolean, 
         Box(Modifier.size(8.dp).clip(CircleShape).background(if (isPaused) TrainerColours.Muted else colour))
         Spacer(Modifier.width(8.dp))
         Text(
-            (if (isPaused) "Paused on $version" else "Now hearing $version") + if (canSwitch) "   (Space to switch)" else "",
+            (if (isPaused) tr("Paused on ", "Pause bei ") else tr("Now hearing ", "Du hörst: ")) + version +
+                if (canSwitch) tr("   (Space to switch)", "   (Leertaste schaltet um)") else "",
             fontSize = 12.sp,
             color = TrainerColours.Muted,
         )
@@ -310,7 +320,7 @@ private fun PathButton(
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(title, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            Text(subtitle, fontSize = 11.sp)
+            Text(subtitle, fontSize = 11.sp, textAlign = TextAlign.Center)
         }
     }
 }
@@ -347,7 +357,7 @@ fun TransportButton(
             // Drawn rather than glyphs, so the control looks identical on every
             // machine regardless of which fonts are installed.
             if (isPaused) PlayIcon() else PauseIcon()
-            Text(if (isPaused) "Play" else "Pause", fontSize = 9.sp)
+            Text(if (isPaused) tr("Play", "Weiter") else "Pause", fontSize = 9.sp)
         }
     }
 }
@@ -393,7 +403,7 @@ fun LadderProgress(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            if (atTopLevel) "Top level:" else "Next level:",
+            if (atTopLevel) tr("Top level:", "Höchste Stufe:") else tr("Next level:", "Nächste Stufe:"),
             fontSize = 11.sp,
             color = TrainerColours.Muted,
         )
@@ -413,9 +423,9 @@ fun LadderProgress(
         }
         Text(
             if (atTopLevel) {
-                "already at the hardest level"
+                tr("it does not get harder", "schwerer wird es nicht")
             } else {
-                "$correctStreak of $correctToAdvance correct in a row"
+                tr("$correctStreak of $correctToAdvance correct in a row", "$correctStreak von $correctToAdvance richtig nacheinander")
             },
             fontSize = 11.sp,
             color = TrainerColours.Muted,
@@ -450,7 +460,7 @@ fun CountdownBar(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text("TIME", fontSize = 9.sp, color = TrainerColours.Muted)
+            Text(tr("TIME", "ZEIT"), fontSize = 9.sp, color = TrainerColours.Muted)
             Text(
                 "$secondsRemaining s",
                 fontSize = 11.sp,
@@ -496,10 +506,10 @@ fun DiscriminationControl(
             Modifier.fillMaxWidth().height(74.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            SlotButton("1", "First", activeSlot == 0, enabled, { onSelectSlot(0) }, Modifier.weight(1f))
-            SlotButton("2", "Second", activeSlot == 1, enabled, { onSelectSlot(1) }, Modifier.weight(1f))
+            SlotButton("1", FIRST.text, activeSlot == 0, enabled, { onSelectSlot(0) }, Modifier.weight(1f))
+            SlotButton("2", SECOND.text, activeSlot == 1, enabled, { onSelectSlot(1) }, Modifier.weight(1f))
         }
-        HearingLine(if (activeSlot == 0) "1 - First" else "2 - Second", isPaused, canSwitch = true, TrainerColours.Accent)
+        HearingLine(if (activeSlot == 0) "1 - ${FIRST.text}" else "2 - ${SECOND.text}", isPaused, canSwitch = true, TrainerColours.Accent)
     }
 }
 
@@ -540,7 +550,7 @@ private fun SlotButton(
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Text(subtitle, fontSize = 11.sp)
+            Text(subtitle, fontSize = 11.sp, textAlign = TextAlign.Center)
         }
     }
 }
@@ -574,9 +584,9 @@ fun NotchSweep(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.Bottom,
         ) {
-            Text("NOTCH FILTER", fontSize = 9.sp, color = TrainerColours.Muted)
+            Text(tr("NOTCH FILTER", "KERBFILTER"), fontSize = 9.sp, color = TrainerColours.Muted)
             Text(
-                ThirdOctave.format(valueHz),
+                ThirdOctave.format(valueHz).text,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
                 color = when (correct) {
@@ -600,17 +610,17 @@ fun NotchSweep(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(ThirdOctave.format(range.start), fontSize = 9.sp, color = TrainerColours.Muted)
+            Text(ThirdOctave.format(range.start).text, fontSize = 9.sp, color = TrainerColours.Muted)
             Text(
                 if (targetHz != null) {
-                    "It was ringing at ${ThirdOctave.format(targetHz)}"
+                    (Words("It was whistling at ", "Gepfiffen hat es bei ") + ThirdOctave.format(targetHz)).text
                 } else {
-                    "Sweep until the ringing stops"
+                    tr("Slide until the whistling stops", "Schieb, bis das Pfeifen aufhört")
                 },
                 fontSize = 10.sp,
                 color = if (targetHz != null) TrainerColours.Correct else TrainerColours.Muted,
             )
-            Text(ThirdOctave.format(range.endInclusive), fontSize = 9.sp, color = TrainerColours.Muted)
+            Text(ThirdOctave.format(range.endInclusive).text, fontSize = 9.sp, color = TrainerColours.Muted)
         }
     }
 }
@@ -638,13 +648,13 @@ fun NotchSweep(
  */
 @Composable
 fun FaderBank(
-    names: List<String>,
+    names: List<Words>,
     positions: List<Double>,
     enabled: Boolean,
     deviationsDb: List<Double>?,
     referencePositions: List<Double>?,
     anchorChannel: Int?,
-    anchorName: String,
+    anchorName: Words,
     toleranceDb: Double,
     /** Added to the 2 dp between two rows. */
     extraSpacing: Dp,
@@ -658,14 +668,14 @@ fun FaderBank(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                "CHANNEL FADERS",
+                tr("CHANNEL FADERS", "FADER DER KANÄLE"),
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold,
                 color = TrainerColours.Accent,
             )
             if (revealed) {
                 Text(
-                    "dB vs $anchorName",
+                    tr("dB, compared with ${anchorName.en}", "dB, verglichen mit: ${anchorName.de}"),
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,
                     color = TrainerColours.Muted,
@@ -683,7 +693,7 @@ fun FaderBank(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    name,
+                    name.text,
                     fontSize = 11.sp,
                     fontWeight = if (isAnchor) FontWeight.Bold else FontWeight.Normal,
                     color = when {
@@ -730,11 +740,11 @@ fun FaderBank(
                         // Its room is taken from the start, or the faders would
                         // get shorter when the figures appear.
                         !revealed -> ""
-                        isAnchor -> "ref"
+                        isAnchor -> "0"
                         withinTolerance -> "ok"
                         else -> {
                             val d = deviation ?: 0.0
-                            "${if (d > 0) "+" else ""}${"%.1f".format(Locale.ROOT, d)}"
+                            Words.figure("${if (d > 0) "+" else ""}${"%.1f".format(Locale.ROOT, d)}").text
                         }
                     },
                     fontSize = 10.sp,
@@ -749,13 +759,7 @@ fun FaderBank(
             }
         }
         Text(
-            if (!revealed) {
-                "Balance the channels so every instrument is clearly audible. The scale has " +
-                    "no unit and overall loudness is not judged \u2014 only how the channels " +
-                    "sit against each other."
-            } else {
-                "${Instructions.FADER_MARKS} Figures are dB against $anchorName."
-            },
+            (if (revealed) Instructions.FADER_MARKS else Instructions.FADERS).text,
             fontSize = 10.sp,
             color = if (!revealed) TrainerColours.Muted else TrainerColours.Accent,
         )

@@ -1,6 +1,7 @@
 package com.upmixtrainer.media
 
 import com.upmixtrainer.dsp.LoopBuffer
+import com.upmixtrainer.language.Words
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -136,7 +137,7 @@ class ProgramMaterialCacheTest {
     private fun material(id: String) = ProgramMaterial(
         metadata = MaterialMetadata(
             id = id,
-            title = id,
+            title = Words.same(id),
             source = "test",
             licence = "test",
             kind = MaterialKind.USER_IMPORT,

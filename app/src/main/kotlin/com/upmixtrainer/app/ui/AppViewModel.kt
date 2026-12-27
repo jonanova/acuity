@@ -1,6 +1,8 @@
 package com.upmixtrainer.app.ui
 
 import androidx.lifecycle.ViewModel
+import com.upmixtrainer.language.Language
+import com.upmixtrainer.language.Words
 import com.upmixtrainer.media.BuiltInSignalProvider
 import com.upmixtrainer.media.MaterialReference
 import com.upmixtrainer.training.CategoryRegistry
@@ -18,10 +20,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /** Where the working area is pointing. */
-enum class Destination(val label: String) {
-    TRAIN("Train"),
-    PROGRESS("Progress"),
-    MANUAL("Manual"),
+enum class Destination(val label: Words) {
+    TRAIN(Words("Train", "Training")),
+    PROGRESS(Words("Progress", "Fortschritt")),
+    MANUAL(Words("Manual", "Handbuch")),
 }
 
 /** Everything outside a running session. */
@@ -40,7 +42,8 @@ data class AppUiState(
     val lastSession: List<SessionSummary> = emptyList(),
     val profile: ListeningProfile = ListeningProfile.untested(),
     val tracks: List<MaterialReference> = emptyList(),
-    val message: String? = null,
+    /** What the app speaks. The texts of the screen follow [Language.current], which is the same. */
+    val language: Language = Language.current,
 ) {
     /** Tracks the listener added; [tracks] always holds the built-in ones as well. */
     val ownTracks: List<MaterialReference>
@@ -66,7 +69,11 @@ data class AppUiState(
  * owns a session in flight. The split matches how long the state lives: this
  * survives sessions, that one does not.
  */
-class AppViewModel(private val store: TrainerStore) : ViewModel() {
+class AppViewModel(
+    private val store: TrainerStore,
+    /** What to speak as long as the listener has not chosen a language. */
+    phoneLanguage: Language = Language.ofComputer(),
+) : ViewModel() {
 
     private val _state = MutableStateFlow(AppUiState())
     val state: StateFlow<AppUiState> = _state.asStateFlow()
@@ -75,6 +82,7 @@ class AppViewModel(private val store: TrainerStore) : ViewModel() {
 
     init {
         settings = store.loadSettings()
+        speak(settings.languageOn(phoneLanguage))
         val statistics = store.loadStatistics()
         _state.update {
             it.copy(
@@ -97,6 +105,19 @@ class AppViewModel(private val store: TrainerStore) : ViewModel() {
                 } ?: CategoryRegistry.playableIds.first(),
             )
         }
+    }
+
+    fun setLanguage(language: Language) {
+        persist { it.copy(language = language.code) }
+        speak(language)
+    }
+
+    /** The phone itself may have been switched to another language while the app was open. */
+    fun followPhone(phoneLanguage: Language) = speak(settings.languageOn(phoneLanguage))
+
+    private fun speak(language: Language) {
+        Language.current = language
+        _state.update { it.copy(language = language) }
     }
 
     fun navigateTo(destination: Destination) =
@@ -199,8 +220,6 @@ class AppViewModel(private val store: TrainerStore) : ViewModel() {
         store.saveStatistics(empty)
         _state.update { it.copy(statistics = empty) }
     }
-
-    fun dismissMessage() = _state.update { it.copy(message = null) }
 
     private fun persist(transform: (TrainerSettings) -> TrainerSettings) {
         settings = transform(settings)

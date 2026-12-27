@@ -5,6 +5,7 @@ import com.upmixtrainer.dsp.MaterialPreference
 import com.upmixtrainer.dsp.ResponseCurve
 import com.upmixtrainer.dsp.ResponseGrid
 import com.upmixtrainer.dsp.StereoEffect
+import com.upmixtrainer.language.Words
 import com.upmixtrainer.media.MaterialDifficulty
 import com.upmixtrainer.media.ProgramMaterial
 import kotlin.random.Random
@@ -21,12 +22,16 @@ enum class TaskType {
     DISCRIMINATE,
 }
 
+/** The two presentations of a question that asks which one has the change. */
+val FIRST = Words("First", "Erstes")
+val SECOND = Words("Second", "Zweites")
+
 /** One selectable value in an [Question]. */
 data class AnswerOption(
     /** Machine-readable value, e.g. the cutoff in Hz. */
     val value: Double,
     /** What the listener sees, e.g. "1 kHz". */
-    val label: String,
+    val label: Words,
     /**
      * Short badge printed on the option's response curve, e.g. "1", "2", "-1".
      *
@@ -144,7 +149,7 @@ data class LevelDefinition(
      * Short description of what changes at this rung, e.g. "Two boosts".
      * Shown next to the level number so the listener knows what got harder.
      */
-    val name: String = "",
+    val name: Words = Words.NONE,
 )
 
 /**
@@ -168,8 +173,8 @@ interface Exercise {
      * right words differ per category: a width exercise wants "Original" and
      * "Processed", not "Flat" and "EQ".
      */
-    val referenceLabel: String get() = "Reference"
-    val processedLabel: String get() = "Changed"
+    val referenceLabel: Words get() = Words("Reference", "Original")
+    val processedLabel: Words get() = Words("Changed", "Verändert")
 
     /** One-line instruction shown beside the plot. */
     val instructionKey: String get() = "instruction_generic"
@@ -211,7 +216,7 @@ interface Exercise {
     val asksAboutLoudness: Boolean get() = false
 
     /** Formats a raw parameter value for display, e.g. 1000.0 -> "1 kHz". */
-    fun formatValue(value: Double): String
+    fun formatValue(value: Double): Words
 
     /**
      * Badge for the option at [index]. The default is a 1-based ordinal;
@@ -299,7 +304,7 @@ interface Exercise {
             val effect = createEffect(value, level, compensateLevel = false)
             if (effect !is MagnitudeResponse) return emptyList()
             effect.prepare(REFERENCE_SAMPLE_RATE)
-            ResponseCurve.sample(effect, badgeFor(index, value, level), grid)
+            ResponseCurve.sample(effect, Words.same(badgeFor(index, value, level)), grid)
         }
 
     /**
@@ -383,8 +388,8 @@ interface Exercise {
             index = index,
             taskType = TaskType.DISCRIMINATE,
             options = listOf(
-                AnswerOption(0.0, "First", "1"),
-                AnswerOption(1.0, "Second", "2"),
+                AnswerOption(0.0, FIRST, "1"),
+                AnswerOption(1.0, SECOND, "2"),
             ),
             // The processed path is the second presentation unless swapped.
             correctIndex = if (swapped) 0 else 1,

@@ -174,7 +174,8 @@ class DesktopFileProviderTest {
         val result = runCatching { runBlocking { provider.load(reference, 48_000) } }
         val exception = result.exceptionOrNull()
         assertTrue(exception is UnsupportedMaterialException)
-        assertTrue((exception as UnsupportedMaterialException).userFacingMessage.contains("Gone"))
+        val message = (exception as UnsupportedMaterialException).userFacingMessage
+        assertTrue("$message", "Gone" in message.en && "Gone" in message.de)
     }
 
     @Test

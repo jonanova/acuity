@@ -1,10 +1,27 @@
 package com.upmixtrainer.media
 
 import com.upmixtrainer.dsp.StemMixSource
+import com.upmixtrainer.language.Words
 import kotlin.random.Random
 
-/** One channel of a band: its name on the fader, where it sits, and how loud it is in the band's own mix. */
-class BandChannel(val name: String, val file: String, val pan: Double, val levelDb: Double)
+/** One channel of a band: its [name] in the code, where it sits, and how loud it is in the band's own mix. */
+class BandChannel(val name: String, val file: String, val pan: Double, val levelDb: Double) {
+    /** What stands beside its fader. */
+    val label: Words get() = labelOf(name)
+
+    companion object {
+        /** Those not listed here have the same name in every language. */
+        private val LABELS = listOf(
+            Words("Lead vocal", "Gesang"),
+            Words("Backing vocals", "Chor"),
+            Words("Guitar", "Gitarre"),
+            Words("Cymbals", "Becken"),
+            Words("Organ", "Orgel"),
+        ).associateBy { it.en }
+
+        fun labelOf(name: String): Words = LABELS[name] ?: Words.same(name)
+    }
+}
 
 /**
  * A song with every channel in a file of its own.
@@ -131,6 +148,6 @@ object BandRecording {
         // The class path, so the same line works in the desktop jar and in the APK.
         readWav(BandRecording::class.java.getResourceAsStream("/multitrack/${song.folder}/$file")!!.use { it.readBytes() })
     } catch (e: Exception) {
-        throw broken(song.title, e)
+        throw broken(Words.same(song.title), e)
     }
 }

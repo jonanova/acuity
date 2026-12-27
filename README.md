@@ -124,7 +124,8 @@ there.
 | Windows desktop app (.exe) | Implemented, runs |
 | Mac desktop app (.dmg) | Builds and starts on Apple silicon with macOS 15 |
 | Android app | Not yet run on a physical device. Builds only with `-Pandroid.overrideVersionCheck=true` on Gradle 8.5 |
-| CSV export, localisation | Started; the apps do not use them yet |
+| German and English, with a setting in both apps | Implemented and unit tested |
+| CSV export | Started; the apps do not use it yet |
 | Binaural categories | Not started |
 
 ## Programme material
@@ -230,7 +231,8 @@ plain JVM, with no emulator and no device, and they run in a couple of seconds.
 Implement `Exercise` and register it in `CategoryRegistry`. If it plays tracks
 from the pool, say in `MaterialChoice` which built-in ones suit it. Nothing else
 changes: the session engine, the answer plot and the UI shell all read from the
-registry. `CategoryRegistryTest` then checks the new category automatically for
+registry. Its help page goes into `ExerciseGuides`, and what each answer sounds like
+into `AnswerSounds`. `CategoryRegistryTest` then checks the new category automatically for
 usable effects, unambiguous labels, unique badges and a sane level ladder.
 
 ### The answer plot
@@ -253,6 +255,11 @@ rather than showing a misleading flat line.
   words on the button and measures the sound from outside; comparing a setting
   with itself passes even when left and right are swapped. A new exercise needs
   an entry there, and the test fails until it has one.
+- **Every text is written in both languages at once.** A text is a `Words(en, de)`,
+  or `tr(en, de)` on a screen, so nobody can add one language and forget the other,
+  and a text that is already on the screen can change its language. `EveryTextTest`
+  and `ScreenSourcesTest` find what is missing. Results are saved with the English
+  names, so another language changes no file.
 - **Effect swaps fade out, swap, then fade in.** Swapping instantly and fading
   in afterwards still steps at the swap instant. The duck is applied to the
   processed path only, because the reference path is not changing.
@@ -300,6 +307,6 @@ These are tracked as work, not as finished features:
   session without a device: marking, playback, saving. The desktop tests use the
   session screen with mouse and keys, but neither in a real window nor with a
   real sound device.
-- Both apps are in English only. The Android project has translation files for six
-  other languages, but the app does not read them.
+- The German texts and the plain help pages have not been proofread by a person, and
+  no child has tried them. Tests only measure how easy the sentences are.
 

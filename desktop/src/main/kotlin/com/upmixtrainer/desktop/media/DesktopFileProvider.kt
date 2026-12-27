@@ -3,6 +3,7 @@ package com.upmixtrainer.desktop.media
 import com.upmixtrainer.dsp.LoopBuffer
 import com.upmixtrainer.dsp.Loudness
 import com.upmixtrainer.dsp.MaterialAnalysis
+import com.upmixtrainer.language.Words
 import com.upmixtrainer.media.MaterialCapability
 import com.upmixtrainer.media.MaterialDifficulty
 import com.upmixtrainer.media.MaterialKind
@@ -34,7 +35,7 @@ class DesktopFileProvider(
 ) : MaterialProvider {
 
     override val id: String = PROVIDER_ID
-    override val displayName: String = "Audio files"
+    override val displayName: Words = Words("Audio files", "Tondateien")
     override val capability: MaterialCapability = MaterialCapability.FULL_DSP
 
     private val tracks = LinkedHashMap<String, MaterialReference>()
@@ -75,7 +76,12 @@ class DesktopFileProvider(
         withContext(Dispatchers.IO) {
             val file = File(reference.externalId)
             if (!file.isFile) {
-                throw UnsupportedMaterialException("\"${reference.title}\" is no longer on disk.")
+                throw UnsupportedMaterialException(
+                    Words(
+                        "\"${reference.title}\" is no longer where it was.",
+                        "„${reference.title}“ ist nicht mehr dort, wo es war.",
+                    ),
+                )
             }
 
             val decoded = decode(file)
@@ -86,8 +92,8 @@ class DesktopFileProvider(
             ProgramMaterial(
                 metadata = MaterialMetadata(
                     id = reference.externalId,
-                    title = reference.title,
-                    source = file.parent ?: displayName,
+                    title = Words.same(reference.title),
+                    source = file.parent ?: displayName.en,
                     licence = AppInfo.OWN_FILE_LICENCE,
                     kind = MaterialKind.USER_IMPORT,
                     difficulty = MaterialDifficulty.HARD,
@@ -115,8 +121,10 @@ class DesktopFileProvider(
             AudioSystem.getAudioInputStream(file)
         } catch (e: UnsupportedAudioFileException) {
             throw UnsupportedMaterialException(
-                "\"${file.name}\" is a format this build cannot read (.${file.extension}). " +
-                    "WAV and AIFF always work; MP3, OGG and FLAC need their decoder on the classpath.",
+                Words(
+                    "\"${file.name}\" cannot be read. The app plays WAV, AIFF, MP3, OGG and FLAC.",
+                    "„${file.name}“ lässt sich nicht lesen. Die App spielt WAV, AIFF, MP3, OGG und FLAC.",
+                ),
                 e,
             )
         }
@@ -142,7 +150,7 @@ class DesktopFileProvider(
                 AudioSystem.getAudioInputStream(targetFormat, source)
             } catch (e: IllegalArgumentException) {
                 throw UnsupportedMaterialException(
-                    "\"${file.name}\" could not be converted to PCM: ${e.message}",
+                    Words("\"${file.name}\" could not be decoded.", "„${file.name}“ konnte nicht entschlüsselt werden."),
                     e,
                 )
             }
@@ -156,7 +164,9 @@ class DesktopFileProvider(
                 val bytes = readUpTo(maxFrames * frameBytes, pcm)
                 val frames = bytes.size / frameBytes
                 if (frames == 0) {
-                    throw UnsupportedMaterialException("\"${file.name}\" contained no audio.")
+                    throw UnsupportedMaterialException(
+                        Words("There is no sound in \"${file.name}\".", "In „${file.name}“ ist kein Ton."),
+                    )
                 }
 
                 return Decoded(toStereoFloat(bytes, frames, channels), sampleRate, sourceChannels)

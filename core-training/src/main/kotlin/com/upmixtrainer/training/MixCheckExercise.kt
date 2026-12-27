@@ -5,6 +5,7 @@ import com.upmixtrainer.dsp.LoopBuffer
 import com.upmixtrainer.dsp.MixPart
 import com.upmixtrainer.dsp.PartMix
 import com.upmixtrainer.dsp.StereoEffect
+import com.upmixtrainer.language.Words
 import com.upmixtrainer.media.BandPassage
 import com.upmixtrainer.media.BandRecording
 import com.upmixtrainer.media.BandSong
@@ -20,10 +21,11 @@ data class MixFault(val part: MixPart, val tooMuch: Boolean) {
     /** Part ordinal + 1, negative for "too little". */
     val code: Double get() = (part.ordinal + 1).toDouble() * if (tooMuch) 1.0 else -1.0
 
-    val label: String
+    val label: Words
         get() = when {
-            part == MixPart.REVERB -> if (tooMuch) "Too much reverb" else "Too little reverb"
-            else -> "${part.label} too ${if (tooMuch) "loud" else "quiet"}"
+            part == MixPart.REVERB ->
+                if (tooMuch) Words("Too much reverb", "Zu viel Hall") else Words("Too little reverb", "Zu wenig Hall")
+            else -> part.label + if (tooMuch) Words(" too loud", " zu laut") else Words(" too quiet", " zu leise")
         }
 
     companion object {
@@ -35,7 +37,7 @@ data class MixFault(val part: MixPart, val tooMuch: Boolean) {
 /** What plays in the two exercises that mix a band themselves. */
 internal fun materialOf(song: BandSong) = MaterialMetadata(
     id = "band-${song.folder}",
-    title = "${song.title}, ${song.artist}",
+    title = Words.same("${song.title}, ${song.artist}"),
     artist = song.artist,
     source = song.sourceUrl,
     licence = "${song.licence}, ${song.licenceUrl}",
@@ -65,8 +67,8 @@ class MixCheckExercise : Exercise {
     override val id: String = ID
     override val titleKey: String = "category_mix_check_title"
     override val instructionKey: String = "instruction_mix_check"
-    override val referenceLabel: String = "Balanced"
-    override val processedLabel: String = "Mix"
+    override val referenceLabel: Words = Words("Balanced", "Ausgewogen")
+    override val processedLabel: Words = Words.same("Mix")
     override val taskTypes: Set<TaskType> = setOf(TaskType.IDENTIFY)
     override val scoringRule: ScoringRule = ScoringRule()
 
@@ -77,16 +79,16 @@ class MixCheckExercise : Exercise {
     override val errorUnit: String = ""
 
     /** Fault size for vocals, instruments and drums, for reverb, and whether the balanced mix is hidden. */
-    private data class Rung(val name: String, val partDb: Double, val reverbDb: Double, val tooMuchOnly: Boolean, val hidden: Boolean)
+    private data class Rung(val name: Words, val partDb: Double, val reverbDb: Double, val tooMuchOnly: Boolean, val hidden: Boolean)
 
     private val rungs = listOf(
-        Rung("One part too loud", 9.0, 12.0, tooMuchOnly = true, hidden = false),
-        Rung("Too loud or too quiet", 9.0, 12.0, tooMuchOnly = false, hidden = false),
-        Rung("Moderate faults", 7.0, 10.0, tooMuchOnly = false, hidden = false),
-        Rung("Small faults", 5.0, 9.0, tooMuchOnly = false, hidden = false),
-        Rung("Fine faults", 3.5, 7.0, tooMuchOnly = false, hidden = false),
-        Rung("No reference", 7.0, 10.0, tooMuchOnly = false, hidden = true),
-        Rung("No reference, small faults", 5.0, 9.0, tooMuchOnly = false, hidden = true),
+        Rung(Words("One part too loud", "Ein Teil zu laut"), 9.0, 12.0, tooMuchOnly = true, hidden = false),
+        Rung(Words("Too loud or too quiet", "Zu laut oder zu leise"), 9.0, 12.0, tooMuchOnly = false, hidden = false),
+        Rung(Words("Moderate faults", "Mittlere Fehler"), 7.0, 10.0, tooMuchOnly = false, hidden = false),
+        Rung(Words("Small faults", "Kleine Fehler"), 5.0, 9.0, tooMuchOnly = false, hidden = false),
+        Rung(Words("Fine faults", "Sehr kleine Fehler"), 3.5, 7.0, tooMuchOnly = false, hidden = false),
+        Rung(Words("No reference", "Ohne Vergleich"), 7.0, 10.0, tooMuchOnly = false, hidden = true),
+        Rung(Words("No reference, small faults", "Ohne Vergleich, kleine Fehler"), 5.0, 9.0, tooMuchOnly = false, hidden = true),
     )
 
     override val levels: List<LevelDefinition> = rungs.mapIndexed { index, rung ->
@@ -109,7 +111,7 @@ class MixCheckExercise : Exercise {
 
     fun hidesReference(level: LevelDefinition): Boolean = rungFor(level).hidden
 
-    override fun formatValue(value: Double): String = MixFault.of(value).label
+    override fun formatValue(value: Double): Words = MixFault.of(value).label
 
     override fun subjectOf(value: Double): Double = abs(value)
 

@@ -253,7 +253,7 @@ class SessionScreenTest : ScreenTest() {
         assertTrue(state.busy)
         assertTrue(texts.toString(), "Loading the first question\u2026" in texts)
         assertTrue("End session" in texts)
-        for (label in listOf("TRIAL", "A", "B", "Confirm answer", "What should I listen for?")) {
+        for (label in listOf("QUESTION", "A", "B", "Confirm answer", "What should I listen for?")) {
             assertFalse("$label in $texts", label in texts)
         }
 
@@ -268,18 +268,18 @@ class SessionScreenTest : ScreenTest() {
             SilentDevice.refusedRates += 48_000
             start(DYNAMICS, width = width, height = height)
             val message = checkNotNull(state.message)
-            assertNotNull(find(message))
+            assertNotNull(find(message.en))
             assertNotNull(find("End session"))
             assertWhole("$width x $height", button("Try again"))
 
             // Still refused: the message has to come back.
             click(button("Try again"))
-            assertNotNull(find(message))
+            assertNotNull(find(message.en))
 
             SilentDevice.refusedRates.clear()
             screen.press(Key.Enter)
             assertWaitingForAnswer(trial = 1)
-            assertNull(find(message))
+            assertNull(find(message.en))
         }
     }
 
@@ -303,7 +303,7 @@ class SessionScreenTest : ScreenTest() {
                     if (!state.revealAnswer) screen.press(Key.Enter)
                     assertAnsweredOnce(trial, where)
 
-                    val replays = enabledControls().filterNot { it == "Next trial" }
+                    val replays = enabledControls().filterNot { it == "Next question" }
                     val replay = replays[trial % replays.size]
                     clickAndCheck("$where, then $replay", replay)
                     screen.press(Key.Enter)
@@ -320,9 +320,9 @@ class SessionScreenTest : ScreenTest() {
         for (id in listOf("live-mix-balance", "live-mix-check")) {
             start(id)
             val named = List(5) {
-                val song = BandSong.values().single { state.nowPlaying == "${it.title}, ${it.artist}" }
+                val song = BandSong.values().single { state.nowPlaying.en == "${it.title}, ${it.artist}" }
                 if (state.faderNames.isNotEmpty()) {
-                    assertEquals(song.channels.map { it.name }.take(state.faderNames.size), state.faderNames)
+                    assertEquals(song.channels.map { it.label }.take(state.faderNames.size), state.faderNames)
                 }
                 screen.press(Key.One)
                 if (!state.revealAnswer) screen.press(Key.Enter)
@@ -380,7 +380,7 @@ class SessionScreenTest : ScreenTest() {
                 click(button("TRAIN"))
             }
 
-            name == "Confirm answer" || name == "Commit notch" || name == "Commit mix" ->
+            name == "Confirm answer" || name == "This is the frequency" || name == "My mix is ready" ->
                 assertTrue(where, state.revealAnswer)
 
             else -> fail("$where: a control this test does not know")
@@ -498,7 +498,7 @@ class SessionScreenTest : ScreenTest() {
         /** The one name all answers share in [nameOf]. */
         const val ANSWERS = "Answers"
 
-        val MAIN_BUTTONS = setOf("Confirm answer", "Commit notch", "Commit mix", "Next trial", "Try again")
+        val MAIN_BUTTONS = setOf("Confirm answer", "This is the frequency", "My mix is ready", "Next question", "Try again")
 
         /** What must never scroll: everything below the question, and the action bar. */
         val FIXED_CONTROLS = MAIN_BUTTONS + setOf(
@@ -506,7 +506,7 @@ class SessionScreenTest : ScreenTest() {
             "Output", "Different track", "End session",
         )
 
-        const val RAIL_WIDTH = 75
+        const val RAIL_WIDTH = 85
         const val TITLE_HEIGHT = 57
     }
 }

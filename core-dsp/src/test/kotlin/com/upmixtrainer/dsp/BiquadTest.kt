@@ -143,9 +143,10 @@ class BiquadTest {
 
     @Test
     fun `third octave formatting is engineer readable`() {
-        assertEquals("315 Hz", ThirdOctave.format(315.0))
-        assertEquals("1 kHz", ThirdOctave.format(1000.0))
-        assertEquals("12.5 kHz", ThirdOctave.format(12500.0))
+        assertEquals("315 Hz", ThirdOctave.format(315.0).en)
+        assertEquals("1 kHz", ThirdOctave.format(1000.0).en)
+        assertEquals("12.5 kHz", ThirdOctave.format(12500.0).en)
+        assertEquals("12,5 kHz", ThirdOctave.format(12500.0).de)
     }
 
     private fun assertArrayEqualsWithin(expected: DoubleArray, actual: DoubleArray, tolerance: Double) {

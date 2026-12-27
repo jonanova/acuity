@@ -95,10 +95,16 @@ class OptionOrderingTest {
                     val label = exercise.formatValue(value)
                     assertTrue(
                         "${exercise.id} shows \"$label\" to the listener",
-                        !label.contains("-"),
+                        listOf(label.en, label.de).none { MINUS.containsMatchIn(it) },
                     )
                 }
             }
         }
+        assertTrue(listOf("-3 dB", "\u2212 3 dB").all { MINUS.containsMatchIn(it) })
+    }
+
+    private companion object {
+        /** Before a figure. The hyphens of "3-dB-Spitzen" are none. */
+        val MINUS = Regex("[-\u2212]\\s*\\d")
     }
 }

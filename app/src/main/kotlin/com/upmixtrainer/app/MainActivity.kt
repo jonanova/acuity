@@ -9,11 +9,14 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -23,6 +26,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import com.upmixtrainer.app.ui.AppUiState
 import com.upmixtrainer.app.ui.AppViewModel
 import com.upmixtrainer.app.ui.Destination
 import com.upmixtrainer.app.ui.components.AcuityBottomBar
@@ -40,10 +44,17 @@ import com.upmixtrainer.app.media.LocalFileProvider
 import com.upmixtrainer.app.ui.screens.TrainingScreen
 import com.upmixtrainer.app.ui.screens.TrainingViewModel
 import com.upmixtrainer.app.ui.theme.UpmixTrainerTheme
+import com.upmixtrainer.language.Language
 import com.upmixtrainer.media.BuiltInSignalProvider
 import com.upmixtrainer.media.MaterialCatalog
 import com.upmixtrainer.media.MaterialReference
 import kotlinx.coroutines.runBlocking
+
+/**
+ * Nobody reads it. A new value makes Compose draw everything below it again,
+ * even the parts it would skip because nothing they were given has changed.
+ */
+private val LocalLanguage = staticCompositionLocalOf { Language.ENGLISH }
 
 class MainActivity : ComponentActivity() {
 
@@ -143,7 +154,13 @@ class MainActivity : ComponentActivity() {
         )
 
         val state by appModel.state.collectAsState()
+        LaunchedEffect(LocalConfiguration.current) { appModel.followPhone(Language.ofComputer()) }
 
+        CompositionLocalProvider(LocalLanguage provides state.language) { Shell(state, appModel) }
+    }
+
+    @Composable
+    private fun Shell(state: AppUiState, appModel: AppViewModel) {
         // The picker writes into the activity; the shell reads from the view
         // model, so the two are kept in step here rather than duplicating the
         // list in both places.

@@ -107,7 +107,7 @@ class AudibleDifferenceTest {
 
             assertTrue(
                 "level ${level.level}: balancing " +
-                    setup.misplacedChannels.joinToString { setup.channelNames[it] } +
+                    setup.misplacedChannels.joinToString { setup.channelNames[it].en } +
                     " changed the mix by only ${"%.1f".format(differenceDb)} dB relative",
                 differenceDb > -35.0,
             )

@@ -6,6 +6,34 @@ middle number (1.2.0 to 1.3.0), bug fixes alone raise the last one (1.2.0 to
 
 ## Unreleased
 
+### Added
+
+- Acuity speaks German. The whole app and the manual are in German or in English.
+  It starts in the language of your computer or phone. You choose the other one in
+  Preferences, under "Language · Sprache".
+- The help page of an exercise has a table that says what every answer sounds like,
+  for example 2:1, 4:1 and 20:1 in Dynamics.
+
+### Changed
+
+- "What should I listen for?" is written anew for all 20 exercises, in words a
+  child of ten knows. It starts with something from everyday life, says what the
+  two buttons play, and then leads you step by step. The usual mistake and ways to
+  practise come next. What only professionals need stands at the end, under "For
+  experts".
+- The rest of the manual, the questions and the tips after a wrong answer use
+  simple words too.
+- Mac and Windows: some names are simpler, for example "Next question" instead of
+  "Next trial", "My mix is ready" instead of "Commit mix", "This is the frequency"
+  instead of "Commit notch", and "Volume" instead of "Output".
+
+### Fixed
+
+- Mac and Windows: when an exercise had many answers, the last line of the
+  explanation after a wrong answer could be cut off.
+- Mac and Windows: a page of the manual starts at its top. Before, it opened as far
+  down as you had scrolled the page before.
+
 ## 1.5.0 (2026-12-27)
 
 ### Added

@@ -137,8 +137,8 @@ class FailedQuestionTest {
         if (state.trial == 0) act { model.confirmOrContinue() }
 
         act { model.useDifferentTake() }
-        assertEquals("\"locked\" could not be read.", state.message)
-        assertEquals("tone", state.nowPlaying)
+        assertEquals("\"locked\" could not be read.", state.message?.en)
+        assertEquals("tone", state.nowPlaying.en)
         assertFalse(state.canContinue)
         answer()
         assertEquals(1, state.answeredCount)

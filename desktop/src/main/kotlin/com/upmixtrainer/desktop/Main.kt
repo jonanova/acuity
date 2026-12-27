@@ -14,12 +14,16 @@ import androidx.compose.ui.window.rememberWindowState
 import com.upmixtrainer.desktop.media.DesktopFileProvider
 import com.upmixtrainer.desktop.ui.AcuityTheme
 import com.upmixtrainer.desktop.ui.DesktopTrainerModel
+import com.upmixtrainer.language.Language
+import com.upmixtrainer.language.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.swing.Swing
 import java.awt.FileDialog
 import java.io.File
+import java.util.Locale
+import javax.swing.JComponent
 import javax.swing.JFileChooser
 
 fun main() = application {
@@ -74,9 +78,11 @@ fun main() = application {
  * folder on Windows. It opens where the user last was.
  */
 private fun pickFolder(startIn: File?): File? {
+    // Swing would write its own buttons in the language of the computer.
+    JComponent.setDefaultLocale(Locale.forLanguageTag(Language.current.code))
     val chooser = JFileChooser().apply {
         fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
-        dialogTitle = "Choose a folder of audio files"
+        dialogTitle = tr("Choose a folder with music", "Ordner mit Musik auswählen")
         startIn?.let { currentDirectory = it }
     }
     return if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
@@ -88,7 +94,7 @@ private fun pickFolder(startIn: File?): File? {
 
 /** AWT's dialog, which supports native multi-selection of files. */
 private fun pickFiles(owner: java.awt.Frame, startIn: File?): List<File> {
-    val dialog = FileDialog(owner, "Choose audio files", FileDialog.LOAD).apply {
+    val dialog = FileDialog(owner, tr("Choose music", "Musik auswählen"), FileDialog.LOAD).apply {
         isMultipleMode = true
         startIn?.let { directory = it.absolutePath }
         setFilenameFilter { _, name ->

@@ -95,9 +95,9 @@ class AnswerIsTrueTest {
             for (level in exercise.levels) {
                 val measured = HashMap<String, Double>()
                 for (question in everyAnswer(exercise, level)) {
-                    val right = question.correctOption.label
+                    val right = question.correctOption.label.en
                     val sound = measured.getOrPut(right) { claim.measure(question.effect!!) }
-                    val best = question.options.minByOrNull { abs(claim.read(it.label) - sound) }!!.label
+                    val best = question.options.minByOrNull { abs(claim.read(it.label.en) - sound) }!!.label.en
                     if (best != right) wrong += "${exercise.id} level ${level.level}: \"$right\" sounds like \"$best\""
                 }
             }
@@ -116,8 +116,8 @@ class AnswerIsTrueTest {
             }!!
             for (option in shown.question.options) {
                 val sound = claim.measure(session.auditionEffectFor(option.value, shown.question, shown.level))
-                val best = shown.question.options.minByOrNull { abs(claim.read(it.label) - sound) }!!.label
-                if (best != option.label) wrong += "${exercise.id}: \"${option.label}\" plays \"$best\""
+                val best = shown.question.options.minByOrNull { abs(claim.read(it.label.en) - sound) }!!.label.en
+                if (best != option.label.en) wrong += "${exercise.id}: \"${option.label.en}\" plays \"$best\""
             }
         }
         assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
@@ -142,7 +142,7 @@ class AnswerIsTrueTest {
             val band = bands.filter { it[0].size == balanced.size }.minByOrNull { weigh(balanced, it).last() }!!
             val before = weigh(balanced, band)
             for (question in questions) {
-                val answer = question.correctOption.label
+                val answer = question.correctOption.label.en
                 val asked = samples(comparison.version(question.correctValue!!))
                 assertEquals("level ${level.level}, $answer: loudness", ProgrammeLoudness.lkfs(balanced), ProgrammeLoudness.lkfs(asked), 0.1)
                 val moved = weigh(asked, band).mapIndexed { part, db -> db - before[part] }

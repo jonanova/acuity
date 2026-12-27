@@ -4,6 +4,7 @@ import com.upmixtrainer.dsp.ComparisonPath
 import com.upmixtrainer.dsp.LoopBuffer
 import com.upmixtrainer.dsp.RenderCore
 import com.upmixtrainer.dsp.StereoEffect
+import com.upmixtrainer.language.Words
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
@@ -64,8 +65,9 @@ class DesktopAudioEngine(
     val isRunning: Boolean get() = running.get()
 
     /** Human-readable description of the negotiated output format. */
-    val outputDescription: String
-        get() = if (sampleRate == 0) "not started" else "$sampleRate Hz, $bitsPerSample-bit, stereo"
+    val outputDescription: Words
+        get() = if (sampleRate == 0) Words("not started", "noch nicht gestartet")
+        else Words("$sampleRate Hz, $bitsPerSample-bit, stereo", "$sampleRate Hz, $bitsPerSample Bit, Stereo")
 
     @Synchronized
     fun start(sampleRate: Int) {
@@ -138,7 +140,11 @@ class DesktopAudioEngine(
         }
 
         throw AudioOutputUnavailableException(
-            "No stereo output at $sampleRate Hz. Tried: ${errors.joinToString("; ")}",
+            Words(
+                "There is no sound output in stereo. Is a headphone or speaker connected?",
+                "Es gibt keine Tonausgabe in Stereo. Ist ein Kopfhörer oder Lautsprecher angeschlossen?",
+            ),
+            "at $sampleRate Hz: ${errors.joinToString("; ")}",
         )
     }
 
@@ -191,6 +197,9 @@ class DesktopAudioEngine(
     }
 }
 
-class AudioOutputUnavailableException(message: String) : Exception(message)
+class AudioOutputUnavailableException(
+    val userFacingMessage: Words,
+    details: String,
+) : Exception("${userFacingMessage.en} ($details)")
 
 

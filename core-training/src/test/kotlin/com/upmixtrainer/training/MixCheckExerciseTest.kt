@@ -25,7 +25,7 @@ class MixCheckExerciseTest {
     @Test fun `the ladder matches the design`() {
         val levels = exercise.levels
         assertEquals(listOf("One part too loud", "Too loud or too quiet", "Moderate faults", "Small faults",
-            "Fine faults", "No reference", "No reference, small faults"), levels.map { it.name })
+            "Fine faults", "No reference", "No reference, small faults"), levels.map { it.name.en })
         assertEquals(listOf(4, 8, 8, 8, 8, 8, 8), levels.map { it.optionValues.size })
         assertEquals(listOf(9.0, 9.0, 7.0, 5.0, 3.5, 7.0, 5.0), levels.map { exercise.faultDb(MixPart.DRUMS, it) })
         assertEquals(listOf(12.0, 12.0, 10.0, 9.0, 7.0, 10.0, 9.0), levels.map { exercise.faultDb(MixPart.REVERB, it) })
@@ -35,7 +35,7 @@ class MixCheckExerciseTest {
     @Test fun `options read as plain words`() = assertEquals(
         listOf("Vocals too loud", "Vocals too quiet", "Instruments too loud", "Instruments too quiet",
             "Drums too loud", "Drums too quiet", "Too much reverb", "Too little reverb"),
-        exercise.levels[1].optionValues.map(exercise::formatValue),
+        exercise.levels[1].optionValues.map { exercise.formatValue(it).en },
     )
 
     @Test fun `each option is a different mix at the same loudness`() {

@@ -67,7 +67,7 @@ class LoudnessIsNoClueTest {
                         )
                     }
                     val heardAgain = if (shown.question.isDiscrimination) emptyList() else level.optionValues.map {
-                        play(exercise.formatValue(it), session.auditionEffectFor(it, shown.question, level))
+                        play(exercise.formatValue(it).en, session.auditionEffectFor(it, shown.question, level))
                     }
                     heardAgain + play("asked", shown.question.effect)
                 }

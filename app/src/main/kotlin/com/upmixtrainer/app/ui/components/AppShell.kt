@@ -133,7 +133,7 @@ private fun ModeSwitch(
                     .padding(horizontal = 14.dp, vertical = 7.dp),
             ) {
                 Text(
-                    option.displayName,
+                    option.displayName.text,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = if (selected) AcuityColours.OnAccent else AcuityColours.Muted,
@@ -205,7 +205,7 @@ fun AcuityBottomBar(
                     NavGlyph(destination, colour)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        destination.label.uppercase(),
+                        destination.label.text.uppercase(),
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
                         color = colour,

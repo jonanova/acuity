@@ -141,7 +141,7 @@ class RingOutTest {
         assertEquals(130.0, state.sweep!!.valueHz, 0.0)
         assertNotNull(state.sweep!!.targetHz)
         assertNull(state.clock)
-        assertTrue(state.feedback!!, state.feedback!!.startsWith("Out of time"))
+        assertTrue("${state.feedback}", state.feedback!!.en.startsWith("The time is up, so your last setting counts. It was whistling at "))
 
         next()
         settle()

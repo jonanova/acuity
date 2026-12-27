@@ -12,7 +12,7 @@ class VerdictWordsTest {
         levelChange = null,
         errorInUnit = exercise.error(chosen.value, question.correctOption.value),
         errorUnit = exercise.errorUnit,
-    ).distancePhrase
+    ).distancePhrase.en
 
     @Test
     fun `a distance is only named where the answers have one`() {
@@ -22,10 +22,10 @@ class VerdictWordsTest {
             if (question.isMatch) return@repeat
             for (chosen in question.options - question.correctOption) {
                 val phrase = phrase(exercise, question, chosen)
-                val where = "${exercise.id}: ${question.correctOption.label}, not ${chosen.label}$phrase"
+                val where = "${exercise.id}: ${question.correctOption.label.en}, not ${chosen.label.en}$phrase"
                 assertTrue(where, phrase.isEmpty() || phrase.matches(Regex(", out by [1-9]?\\d(\\.[1-9])? (octaves?|dB)")))
                 val sides = listOf(chosen, question.correctOption).map { it.value > 0 }.distinct().size
-                if (sides == 2 || chosen.label.none(Char::isDigit)) assertEquals(where, "", phrase)
+                if (sides == 2 || chosen.label.en.none(Char::isDigit)) assertEquals(where, "", phrase)
                 if (phrase.isNotEmpty()) seen[exercise.id] = where
             }
         }
@@ -37,7 +37,7 @@ class VerdictWordsTest {
     fun `the name of a level counts the answers it gives`() {
         var counted = 0
         for (exercise in CategoryRegistry.availableExercises) for (level in exercise.levels) {
-            val count = Regex("^(\\d+) (amounts|cutoffs)").find(level.name)?.groupValues?.get(1)?.toInt() ?: continue
+            val count = Regex("^(\\d+) (amounts|cutoffs)").find(level.name.en)?.groupValues?.get(1)?.toInt() ?: continue
             counted++
             val answers = exercise.nextQuestion(0, level, exercise.taskTypeFor(level), true, kotlin.random.Random(1)).options
             assertEquals("${exercise.id} level ${level.level}: \"${level.name}\"", answers.size, count)
@@ -49,7 +49,7 @@ class VerdictWordsTest {
     fun `no label is an empty word`() {
         for (exercise in CategoryRegistry.availableExercises) {
             for (label in listOf(exercise.referenceLabel, exercise.processedLabel)) {
-                assertTrue("${exercise.id}: the button for \"$label\"", label.length > 1)
+                assertTrue("${exercise.id}: the button for \"$label\"", label.en.length > 1 && label.de.length > 1)
             }
         }
     }

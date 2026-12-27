@@ -123,15 +123,15 @@ class ChannelCheckTest {
             val buffer = FloatArray(frames * 2)
             loop.read(buffer, frames)
             val peak = Loudness.peakDbfs(buffer, frames)
-            assertTrue("${check.label} peaked at $peak dBFS", peak <= 0.0)
+            assertTrue("${check.label.en} peaked at $peak dBFS", peak <= 0.0)
         }
     }
 
     @Test
     fun `every check states what the listener should expect`() {
         for (check in ChannelCheck.entries) {
-            assertTrue(check.label.isNotBlank())
-            assertTrue(check.expectation.length > 30)
+            assertTrue(check.label.isNotEmpty())
+            assertTrue(check.expectation.en.length > 30)
         }
     }
 }

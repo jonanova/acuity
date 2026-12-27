@@ -31,6 +31,9 @@ import com.upmixtrainer.app.ui.AppUiState
 import com.upmixtrainer.app.ui.AppViewModel
 import com.upmixtrainer.app.ui.components.BrandMark
 import com.upmixtrainer.app.ui.theme.AcuityColours
+import com.upmixtrainer.language.Language
+import com.upmixtrainer.language.tr
+import com.upmixtrainer.media.BuiltInSignalProvider
 import com.upmixtrainer.media.MaterialReference
 import com.upmixtrainer.training.AppInfo
 
@@ -60,7 +63,7 @@ fun PreferencesScreen(
             Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "Preferences",
+                    tr("Preferences", "Einstellungen"),
                     fontSize = 21.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
@@ -72,15 +75,15 @@ fun PreferencesScreen(
                         .clickable(onClick = onClose)
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                 ) {
-                    Text("Done", fontSize = 12.sp, color = AcuityColours.Accent)
+                    Text(tr("Done", "Fertig"), fontSize = 12.sp, color = AcuityColours.Accent)
                 }
             }
         }
 
-        item { SettingsLabel("Music") }
+        item { SettingsLabel(tr("Music", "Musik")) }
         item {
             Text(
-                AppInfo.MUSIC_HINT,
+                AppInfo.MUSIC_HINT.text,
                 fontSize = 12.sp,
                 color = AcuityColours.Muted,
             )
@@ -88,10 +91,7 @@ fun PreferencesScreen(
 
         if (state.ownTracks.isEmpty()) {
             item {
-                InfoNote(
-                    "No tracks loaded. Training falls back to the built-in set: " +
-                        "${AppInfo.BUILT_IN_SET}.",
-                )
+                InfoNote(AppInfo.NO_OWN_SONGS.text)
             }
         } else {
             items(state.tracks.size) { index ->
@@ -114,7 +114,7 @@ fun PreferencesScreen(
                     Spacer(Modifier.width(11.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            track.title,
+                            BuiltInSignalProvider.titleOf(track).text,
                             fontSize = 12.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -146,28 +146,40 @@ fun PreferencesScreen(
                     .clickable(onClick = onAddMusic)
                     .padding(horizontal = 16.dp, vertical = 12.dp),
             ) {
-                Text("Add music\u2026", fontSize = 12.sp, color = AcuityColours.Body)
+                Text(tr("Add songs\u2026", "Lieder hinzufügen\u2026"), fontSize = 12.sp, color = AcuityColours.Body)
             }
         }
 
-        item { SettingsLabel("Listening") }
+        item { SettingsLabel(tr("Listening", "Hören")) }
         item {
             SettingSwitch(
-                label = "Compensate loudness",
-                description = AppInfo.LOUDNESS_HINT,
+                label = tr("Compensate loudness", "Lautstärke ausgleichen"),
+                description = AppInfo.LOUDNESS_HINT.text,
                 checked = state.compensateLevel,
                 onCheckedChange = model::setCompensateLevel,
             )
         }
         item {
             InfoNote(
-                "Use wired headphones. Bluetooth resamples and adds delay, which makes " +
-                    "the spatial categories unreliable for reasons that have nothing to do " +
-                    "with your hearing.",
+                tr(
+                    "Use headphones with a cable. Bluetooth changes the sound a little, and that spoils the exercises about space.",
+                    "Nimm Kopfhörer mit Kabel. Bluetooth verändert den Klang ein wenig, und das stört bei den Übungen zum Raum.",
+                ),
             )
         }
 
-        item { SettingsLabel("About") }
+        // In both languages, or whoever landed in the wrong one could not find the way back.
+        item { SettingsLabel("Language \u00b7 Sprache") }
+        item { Text(AppInfo.LANGUAGE_HINT.text, fontSize = 12.sp, color = AcuityColours.Muted) }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                for (language in Language.entries) {
+                    LanguageChip(language, selected = language == state.language) { model.setLanguage(language) }
+                }
+            }
+        }
+
+        item { SettingsLabel(tr("About", "Über die App")) }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 BrandMark(Modifier.width(30.dp).height(28.dp))
@@ -175,18 +187,18 @@ fun PreferencesScreen(
                 Column {
                     Text(AppInfo.NAME, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        "${AppInfo.TAGLINE} \u00b7 version ${AppInfo.VERSION}",
+                        "${AppInfo.TAGLINE.text} \u00b7 ${tr("version", "Version")} ${AppInfo.VERSION}",
                         fontSize = 11.sp,
                         color = AcuityColours.Muted,
                     )
                 }
             }
         }
-        item { Text(AppInfo.CREDIT, fontSize = 12.sp, color = AcuityColours.Body) }
+        item { Text(AppInfo.CREDIT.text, fontSize = 12.sp, color = AcuityColours.Body) }
 
         items(AppInfo.notices.size) { index ->
             Text(
-                AppInfo.notices[index],
+                AppInfo.notices[index].text,
                 fontSize = 11.sp,
                 lineHeight = 16.sp,
                 color = AcuityColours.Muted,
@@ -195,6 +207,23 @@ fun PreferencesScreen(
 
         item { Spacer(Modifier.height(16.dp)) }
     }
+}
+
+@Composable
+private fun LanguageChip(language: Language, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(8.dp)
+    Text(
+        language.ownName,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = if (selected) AcuityColours.Accent else AcuityColours.Body,
+        modifier = Modifier
+            .clip(shape)
+            .background(if (selected) AcuityColours.Selected else AcuityColours.Sunken)
+            .border(1.dp, if (selected) AcuityColours.Accent else AcuityColours.Outline, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+    )
 }
 
 @Composable

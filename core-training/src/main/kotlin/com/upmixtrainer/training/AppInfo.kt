@@ -1,5 +1,6 @@
 package com.upmixtrainer.training
 
+import com.upmixtrainer.language.Words
 import com.upmixtrainer.media.BandSong
 import com.upmixtrainer.media.RECORDINGS
 
@@ -21,7 +22,7 @@ object AppInfo {
      * trains, so the gloss is shown next to the name rather than a restatement
      * of the product category.
      */
-    const val TAGLINE = "Keenness of hearing"
+    val TAGLINE = Words("Keenness of hearing", "Hörschärfe")
 
     /**
      * Semantic version, and the only place it is written: the build reads it
@@ -36,7 +37,7 @@ object AppInfo {
     const val AUTHOR = "Valentin Schmidtke"
 
     /** Shown wherever there is room for one line. */
-    const val CREDIT = "Designed by Valentin Schmidtke"
+    val CREDIT = Words("Designed by $AUTHOR", "Entworfen von $AUTHOR")
 
     val title: String get() = "$NAME $VERSION"
 
@@ -46,7 +47,7 @@ object AppInfo {
      * Collected here so a new notice appears wherever notices are shown
      * without anyone having to remember a second place to add it.
      */
-    val notices: List<String>
+    val notices: List<Words>
         get() = listOf(
             INDEPENDENCE_NOTICE,
             HEARING_SAFETY_NOTICE,
@@ -64,11 +65,16 @@ object AppInfo {
      * layout or scoring formula has been taken from any other product, and
      * saying so plainly is the honest position as well as the safe one.
      */
-    const val INDEPENDENCE_NOTICE =
+    val INDEPENDENCE_NOTICE = Words(
         "This is an independent implementation, written from functional descriptions and " +
             "from standard audio engineering practice. It contains no code, audio, artwork, " +
             "screen layouts or scoring formulas from any other product, and it is not " +
-            "affiliated with, endorsed by or derived from any other trainer."
+            "affiliated with, endorsed by or derived from any other trainer.",
+        "Diese App ist eigenständig entstanden, nach Beschreibungen von Funktionen und nach " +
+            "üblicher Praxis der Tontechnik. Sie enthält weder Code noch Ton, Bilder, " +
+            "Bildschirmaufteilung oder Bewertungsformeln eines anderen Produkts. Sie ist mit " +
+            "keinem anderen Trainer verbunden, von keinem empfohlen und von keinem abgeleitet.",
+    )
 
     /**
      * The hearing-safety notice.
@@ -77,44 +83,83 @@ object AppInfo {
      * headphones on, which is precisely the exposure pattern that causes
      * permanent damage. It would be negligent to ship one without saying so.
      */
-    const val HEARING_SAFETY_NOTICE =
-        "Listen at a moderate level. This application can produce continuous tones, noise " +
-            "and resonances, and training sessions encourage long periods of concentrated " +
-            "listening on headphones. Prolonged exposure to loud sound causes permanent " +
-            "hearing damage. Set a comfortable level during calibration, take a break every " +
-            "twenty minutes or so, and turn it down if anything is uncomfortable."
+    val HEARING_SAFETY_NOTICE = Words(
+        "Do not listen too loud. This app plays long tones and noise, often through headphones. " +
+            "Loud sound for a long time damages your hearing, and that never heals. " +
+            "Choose a comfortable volume during the calibration. Take a break about every " +
+            "twenty minutes. Turn it down at once if anything is unpleasant.",
+        "Hör nicht zu laut. Diese App spielt lange Töne und Rauschen, oft über Kopfhörer. " +
+            "Lauter Klang über lange Zeit schadet deinem Gehör, und das heilt nie wieder. " +
+            "Wähl beim Kalibrieren eine angenehme Lautstärke. Mach ungefähr alle zwanzig " +
+            "Minuten eine Pause. Dreh sofort leiser, wenn etwas unangenehm ist.",
+    )
 
     /** The limits of what the results mean. */
-    const val ACCURACY_NOTICE =
-        "Scores describe how you did on this material, through this signal path, on this " +
-            "day. The calibration measures what your setup and your ears can reach together " +
-            "and cannot separate the two, so it is not a hearing test and is no substitute " +
-            "for an audiological examination. If you suspect hearing loss, see an audiologist."
+    val ACCURACY_NOTICE = Words(
+        "Your score says how you did today, with this music and these headphones or speakers. " +
+            "The calibration measures your ears and your headphones together and cannot tell " +
+            "them apart. So it is not a hearing test and does not replace one. If you think that " +
+            "you hear badly, see an ear doctor or an audiologist.",
+        "Dein Ergebnis sagt, wie es heute lief, mit dieser Musik und diesen Kopfhörern oder Boxen. " +
+            "Die Kalibrierung misst deine Ohren und deine Kopfhörer zusammen und kann sie nicht " +
+            "trennen. Sie ist also kein Hörtest und ersetzt keinen. Wenn du glaubst, dass du " +
+            "schlecht hörst, geh zum Ohrenarzt oder zu einem Hörakustiker.",
+    )
 
     /** What the built-in tracks are, for every text that lists them. */
-    const val BUILT_IN_SET =
-        "speech, voice and guitar, a funk groove, two bands, an electronic track and a dense mix"
+    val BUILT_IN_SET = Words(
+        "speech, voice and guitar, a funk groove, two bands, an electronic track and a dense mix",
+        "Sprache, Gesang mit Gitarre, ein Funk-Groove, zwei Bands, ein elektronisches Stück und ein dichter Mix",
+    )
+
+    /** Under "Music" in the preferences, as long as there is none. */
+    val NO_OWN_SONGS = Words("Without songs of your own, the training plays the built-in ones: ", "Ohne eigene Lieder spielt das Training die eingebauten: ") +
+        BUILT_IN_SET + "."
+
+    /** Under "Language" in the preferences. */
+    val LANGUAGE_HINT = Words("The whole app speaks the language you choose here.", "Die ganze App spricht die Sprache, die du hier wählst.")
+
+    /** In place of the statistics, as long as there are none. */
+    val NO_RESULTS = Words(
+        "Nothing here yet. Practice does not count. Switch to Assessment when you want to see how good you are.",
+        "Hier steht noch nichts. Üben zählt nicht mit. Wechsle zu Test, wenn du sehen willst, wie gut du bist.",
+    )
 
     /** Under "Music" in the preferences. */
-    const val MUSIC_HINT =
-        "The tracks training plays. Use material you know well \u2014 the skill transfers through real mixes, not through test tones."
+    val MUSIC_HINT = Words(
+        "The songs that the training plays. Take songs you know well: then you notice at once when something is different.",
+        "Die Lieder, die im Training laufen. Nimm Lieder, die du gut kennst: Dann merkst du sofort, wenn etwas anders ist.",
+    )
 
     /** Under "Compensate loudness" in the preferences. */
-    const val LOUDNESS_HINT = "Train on timbre and space, not on which version is louder."
+    val LOUDNESS_HINT = Words(
+        "Makes both versions equally loud, so that the volume does not give the answer away.",
+        "Macht beide Fassungen gleich laut, damit die Lautstärke nicht die Antwort verrät.",
+    )
 
     /** The licence of a track the listener has added. */
     const val OWN_FILE_LICENCE = "User-supplied file; rights are the user's responsibility"
 
     /** Material and licensing position. */
-    val MATERIAL_NOTICE =
-        "The built-in set is ${RECORDINGS.size} short excerpts of real recordings, and ${BandSong.values().size} songs " +
-            "recorded on separate channels, all under licences that allow redistribution. They are credited in the manual, under About and disclaimer. A " +
-            "track being free to download does not make it free to redistribute, which is why " +
-            "no others are bundled. Any audio you load stays on your own machine and is never " +
-            "transmitted anywhere."
+    val MATERIAL_NOTICE = Words(
+        "The app contains ${RECORDINGS.size} short excerpts of real recordings and ${BandSong.values().size} songs " +
+            "recorded on separate channels, all under licences that allow redistribution. They " +
+            "are credited in the manual, under ${ABOUT_TITLE.en}. A track being free to download " +
+            "does not make it free to redistribute, which is why there are no others. Any music " +
+            "you add stays on your own device and is never sent anywhere.",
+        "Die App enthält ${RECORDINGS.size} kurze Ausschnitte echter Aufnahmen und ${BandSong.values().size} Lieder " +
+            "auf einzelnen Spuren, alle unter Lizenzen, die eine Weitergabe erlauben. Sie sind " +
+            "im Handbuch aufgeführt, unter ${ABOUT_TITLE.de}. Was man kostenlos herunterladen darf, " +
+            "darf man noch lange nicht weitergeben, darum sind es nicht mehr. Musik, die du " +
+            "hinzufügst, bleibt auf deinem Gerät und wird nirgendwohin geschickt.",
+    )
 
-    const val WARRANTY_NOTICE =
+    val WARRANTY_NOTICE = Words(
         "Provided as is, without warranty of any kind. It is a training aid, not a " +
             "measurement instrument, and should not be relied upon for compliance, " +
-            "certification or any decision where an error would matter."
+            "certification or any decision where an error would matter.",
+        "Die App wird ohne jede Gewährleistung bereitgestellt. Sie ist eine Übungshilfe und kein " +
+            "Messgerät. Verlass dich nicht auf sie, wenn es um Vorschriften, Zertifizierungen " +
+            "oder Entscheidungen geht, bei denen ein Fehler Folgen hätte.",
+    )
 }

@@ -1,6 +1,7 @@
 package com.upmixtrainer.training
 
 import com.upmixtrainer.dsp.ThirdOctave
+import com.upmixtrainer.language.Words
 import kotlinx.serialization.Serializable
 import kotlin.math.abs
 import kotlin.math.ln
@@ -14,15 +15,15 @@ data class EarRange(
     fun canHear(frequencyHz: Double): Boolean =
         frequencyHz >= lowestHz && frequencyHz <= highestHz
 
-    fun describe(): String =
-        "${ThirdOctave.format(lowestHz)} to ${ThirdOctave.format(highestHz)}"
+    fun describe(): Words =
+        ThirdOctave.format(lowestHz) + Words(" to ", " bis ") + ThirdOctave.format(highestHz)
 }
 
 /** Which ear a calibration step is testing. */
-enum class Ear(val label: String) {
-    LEFT("Left"),
-    RIGHT("Right"),
-    BOTH("Both"),
+enum class Ear(val label: Words) {
+    LEFT(Words("Left", "Links")),
+    RIGHT(Words("Right", "Rechts")),
+    BOTH(Words("Both", "Beide")),
 }
 
 /**
@@ -108,21 +109,23 @@ data class ListeningProfile(
      * next to "Calibrated". [describe] stays the long form for Preferences,
      * where there is room to report each ear separately.
      */
-    val usableRangeLabel: String
+    val usableRangeLabel: Words
         get() {
             val low = minOf(left.lowestHz, right.lowestHz)
             val high = maxOf(left.highestHz, right.highestHz)
-            return "${ThirdOctave.format(low)} \u2013 ${ThirdOctave.format(high)}"
+            return ThirdOctave.format(low) + " \u2013 " + ThirdOctave.format(high)
         }
 
     /** Human-readable summary for the settings screen. */
-    fun describe(): String = when {
-        !isCalibrated -> "Not calibrated: the full range is offered."
-        perEar && hasNotableAsymmetry ->
-            "Left ${left.describe()}, right ${right.describe()} (ears differ)"
-        perEar -> "Left ${left.describe()}, right ${right.describe()}"
+    fun describe(): Words = when {
+        !isCalibrated -> Words("Not measured yet: you get questions about all sounds.", "Noch nicht gemessen: Du bekommst Fragen zu allen Tönen.")
+        perEar && hasNotableAsymmetry -> eachEar() + Words(" (your ears differ)", " (deine Ohren sind verschieden)")
+        perEar -> eachEar()
         else -> left.describe()
     }
+
+    private fun eachEar(): Words =
+        Words("Left ", "Links ") + left.describe() + Words(", right ", ", rechts ") + right.describe()
 
     companion object {
         const val DEFAULT_LOW_HZ = 20.0

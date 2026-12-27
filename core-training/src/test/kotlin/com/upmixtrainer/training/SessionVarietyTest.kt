@@ -48,7 +48,7 @@ class SessionVarietyTest {
         val before = Locale.getDefault()
         try {
             Locale.setDefault(Locale.GERMANY)
-            val labels = CategoryRegistry.availableExercises.flatMap { e -> e.levels.flatMap { l -> l.optionValues.map(e::formatValue) + l.name } }
+            val labels = CategoryRegistry.availableExercises.flatMap { e -> e.levels.flatMap { l -> (l.optionValues.map(e::formatValue) + l.name).map { it.en } } }
             assertTrue(labels.filter { Regex("""\d,\d""") in it }.distinct().toString(), labels.none { Regex("""\d,\d""") in it })
         } finally {
             Locale.setDefault(before)

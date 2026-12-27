@@ -1,6 +1,7 @@
 package com.upmixtrainer.training
 
 import com.upmixtrainer.dsp.BypassEffect
+import com.upmixtrainer.language.Words
 import com.upmixtrainer.media.MaterialDifficulty
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -117,8 +118,8 @@ class ListeningProfileTest {
 
     @Test
     fun `a profile describes itself for the settings screen`() {
-        assertTrue(ListeningProfile.untested().describe().contains("Not calibrated"))
-        assertTrue(restricted.describe().contains("10 kHz"))
+        assertTrue(ListeningProfile.untested().describe().en.contains("Not measured yet"))
+        assertTrue(restricted.describe().en.contains("10 kHz"))
     }
 }
 
@@ -126,8 +127,8 @@ class WeakSpotAnalysisTest {
 
     private fun answer(correct: Boolean): AnsweredQuestion {
         val options = listOf(
-            AnswerOption(1.0, "100 Hz boost", "1"),
-            AnswerOption(2.0, "3.15 kHz boost", "2"),
+            AnswerOption(1.0, Words.same("100 Hz boost"), "1"),
+            AnswerOption(2.0, Words.same("3.15 kHz boost"), "2"),
         )
         val question = Question(
             index = 0,
@@ -203,7 +204,7 @@ class WeakSpotAnalysisTest {
     @Test
     fun `a weak spot explains itself with the mistake actually made`() {
         val statistics = TrainingStatistics().record(summary("cat03-band-id", 5, 20))
-        val description = WeakSpotAnalysis.weakSpots(statistics).single().describe("Band ID")
+        val description = WeakSpotAnalysis.weakSpots(statistics).single().describe().en
         assertTrue(description.contains("Band ID"))
         assertTrue(description.contains("%"))
     }
@@ -256,7 +257,7 @@ class DiscriminationTaskTest {
             random = Random(1),
         )
         assertEquals(2, question.options.size)
-        assertEquals(listOf("First", "Second"), question.options.map { it.label })
+        assertEquals(listOf(FIRST, SECOND), question.options.map { it.label })
         assertTrue(question.isDiscrimination)
     }
 
@@ -303,8 +304,8 @@ class DiscriminationTaskTest {
     fun `discrimination coaching does not quote meaningless values`() {
         val hint = ListeningHints.forDiscrimination(exercise)
         assertNotNull(hint)
-        assertTrue(hint.listenFor.isNotBlank())
-        assertTrue("should coach switching technique", hint.why!!.contains("switch", true))
+        assertTrue(hint.listenFor.isNotEmpty())
+        assertTrue("should coach switching technique", hint.why!!.en.contains("switch", true))
     }
 }
 

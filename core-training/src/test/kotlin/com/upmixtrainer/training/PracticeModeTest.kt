@@ -1,6 +1,7 @@
 package com.upmixtrainer.training
 
 import com.upmixtrainer.dsp.BypassEffect
+import com.upmixtrainer.language.Words
 import com.upmixtrainer.media.MaterialDifficulty
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -19,8 +20,8 @@ class PracticeModeTest {
 
     private fun answer(correct: Boolean, level: Int = 1): AnsweredQuestion {
         val options = listOf(
-            AnswerOption(1.0, "100 Hz boost", "1"),
-            AnswerOption(2.0, "3.15 kHz boost", "2"),
+            AnswerOption(1.0, Words.same("100 Hz boost"), "1"),
+            AnswerOption(2.0, Words.same("3.15 kHz boost"), "2"),
         )
         val question = Question(
             index = 0,

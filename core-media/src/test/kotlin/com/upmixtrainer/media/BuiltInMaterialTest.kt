@@ -36,13 +36,13 @@ class BuiltInMaterialTest {
             val wav = readWav(resource(recording.file).readBytes())
             val seconds = wav.samples.size / 2 / 48_000.0
 
-            assertEquals(recording.title, 48_000, material.loop.sampleRate)
-            assertEquals(recording.title, 48_000, metadata.sampleRate)
-            assertEquals(recording.title, seconds, metadata.durationMs / 1000.0, 0.1)
-            assertEquals(recording.title, seconds, reference.durationMs / 1000.0, 0.1)
-            assertEquals(recording.title, recording.channels, metadata.channelCount)
-            assertEquals(recording.title, recording.channels, wav.channels)
-            assertEquals(recording.title, reference.title)
+            assertEquals(recording.title.en, 48_000, material.loop.sampleRate)
+            assertEquals(recording.title.en, 48_000, metadata.sampleRate)
+            assertEquals(recording.title.en, seconds, metadata.durationMs / 1000.0, 0.1)
+            assertEquals(recording.title.en, seconds, reference.durationMs / 1000.0, 0.1)
+            assertEquals(recording.title.en, recording.channels, metadata.channelCount)
+            assertEquals(recording.title.en, recording.channels, wav.channels)
+            assertEquals(recording.title.en, reference.title)
             assertEquals(recording.artist, reference.artist)
             assertEquals(recording.artist, metadata.artist)
             assertEquals(recording.sourceUrl, metadata.source)
@@ -88,7 +88,7 @@ class BuiltInMaterialTest {
         val missing = RECORDINGS.first().copy(file = "nothing.wav")
         val error = runCatching { readRecording(missing) }.exceptionOrNull()
         assertTrue(error is UnsupportedMaterialException)
-        assertTrue((error as UnsupportedMaterialException).userFacingMessage.contains(missing.title))
+        assertTrue((error as UnsupportedMaterialException).userFacingMessage.en.contains(missing.title.en))
     }
 
     @Test
@@ -105,9 +105,9 @@ class BuiltInMaterialTest {
             assertTrue("$what: $error", error is UnsupportedMaterialException)
             assertEquals(
                 what,
-                "The built-in track \"${recording.title}\" is missing or damaged. " +
+                "The built-in track \"${recording.title.en}\" is missing or damaged. " +
                     "Reinstalling the app should restore it.",
-                (error as UnsupportedMaterialException).userFacingMessage,
+                (error as UnsupportedMaterialException).userFacingMessage.en,
             )
         }
     }

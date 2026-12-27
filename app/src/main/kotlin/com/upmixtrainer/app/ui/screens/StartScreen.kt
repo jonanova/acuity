@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import com.upmixtrainer.app.ui.AppUiState
 import com.upmixtrainer.app.ui.AppViewModel
 import com.upmixtrainer.app.ui.theme.AcuityColours
+import com.upmixtrainer.language.tr
 import com.upmixtrainer.training.CategoryEntry
 import com.upmixtrainer.training.CategoryFamily
 import com.upmixtrainer.training.CategoryRegistry
@@ -59,54 +60,54 @@ fun StartScreen(
         ) {
             item {
                 Spacer(Modifier.height(14.dp))
-                Text("Build a session", fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                Text(tr("Build a session", "Training zusammenstellen"), fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    "${state.sessionMode.displayName} mode \u2014 ${state.sessionMode.consequence}.",
+                    "${state.sessionMode.displayName.text}: ${state.sessionMode.consequence.text}.",
                     fontSize = 12.sp,
                     color = AcuityColours.Muted,
                 )
                 Spacer(Modifier.height(4.dp))
                 val own = when (val count = state.ownTracks.size) {
                     0 -> ""
-                    1 -> " and your own track"
-                    else -> " and your own $count tracks"
+                    1 -> tr(" and your own track", " und dein eigenes Lied")
+                    else -> tr(" and $count of your own tracks", " und $count eigene Lieder")
                 }
-                Text("Playing the built-in set$own", fontSize = 11.sp, color = AcuityColours.Dim)
+                Text(tr("Music: the built-in set", "Musik: die eingebauten Lieder") + own, fontSize = 11.sp, color = AcuityColours.Dim)
             }
 
             if (state.lastSession.isNotEmpty()) {
-                item { InfoNote((listOf(state.lastSession.resultTitle) + state.lastSession.map { it.resultLine }).joinToString("\n")) }
+                item { InfoNote((listOf(state.lastSession.resultTitle) + state.lastSession.map { it.resultLine }).joinToString("\n") { it.text }) }
             }
 
-            item { SectionLabel("Rotation") }
+            item { SectionLabel(tr("One exercise or several?", "Eine Übung oder mehrere?")) }
             item {
                 RotationCard(
                     selected = state.rotationMode == RotationMode.MIXED,
-                    title = RotationMode.MIXED.title,
-                    description = RotationMode.MIXED.description,
+                    title = RotationMode.MIXED.title.text,
+                    description = RotationMode.MIXED.description.text,
                     onClick = { model.setRotationMode(RotationMode.MIXED) },
                 )
             }
             item {
                 RotationCard(
                     selected = state.rotationMode == RotationMode.FOCUS,
-                    title = RotationMode.FOCUS.title,
-                    description = RotationMode.FOCUS.description,
+                    title = RotationMode.FOCUS.title.text,
+                    description = RotationMode.FOCUS.description.text,
                     onClick = { model.setRotationMode(RotationMode.FOCUS) },
                 )
             }
 
             item {
                 val count = if (state.rotationMode == RotationMode.FOCUS) 1 else state.selectedCategories.size
-                SectionLabel("Categories", "$count selected")
+                SectionLabel(tr("Exercises", "Übungen"), tr("$count selected", "$count ausgewählt"))
             }
 
             items(CategoryRegistry.playableByFamily()) { (family, members) ->
                 FamilyCard(family, members, state, model)
             }
 
-            item { SectionLabel("Session length") }
+            item { SectionLabel(tr("How many questions?", "Wie viele Fragen?")) }
             item { TrialStepper(state.questionCount, model::setQuestionCount) }
 
             item {
@@ -115,9 +116,9 @@ fun StartScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     val focus = state.rotationMode == RotationMode.FOCUS
-                    GhostButton("Select all", enabled = !focus) { model.selectAllCategories() }
-                    GhostButton("Clear", enabled = !focus) { model.clearCategorySelection() }
-                    GhostButton("Weak spots", enabled = state.hasWeakSpots, accent = true) {
+                    GhostButton(tr("Select all", "Alle auswählen"), enabled = !focus) { model.selectAllCategories() }
+                    GhostButton(tr("Select none", "Keine auswählen"), enabled = !focus) { model.clearCategorySelection() }
+                    GhostButton(tr("Weak spots", "Schwächen"), enabled = state.hasWeakSpots, accent = true) {
                         model.selectWeakestCategories()
                     }
                 }
@@ -225,7 +226,7 @@ private fun FamilyCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                family.displayName.uppercase(),
+                family.displayName.text.uppercase(),
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.4.sp,
@@ -276,7 +277,7 @@ private fun CategoryRow(
         SelectionBox(chosen, round = focus)
         Spacer(Modifier.width(12.dp))
         Text(
-            entry.workingTitle,
+            entry.workingTitle.text,
             fontSize = 13.sp,
             color = if (chosen) AcuityColours.Text else Color(0xFF97A0AB),
             maxLines = 1,
@@ -363,7 +364,7 @@ private fun LevelBadge(level: Int?, questions: Int) {
             .padding(horizontal = 6.dp, vertical = 3.dp),
     ) {
         Text(
-            if (known) "L$level" else "\u2014",
+            if (known) tr("L$level", "S$level") else "\u2014",
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
             color = if (known) AcuityColours.Accent else AcuityColours.Disabled,
@@ -407,7 +408,7 @@ private fun GhostButton(
 @Composable
 private fun TrialStepper(value: Int, onChange: (Int) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Trials", fontSize = 12.sp, color = AcuityColours.Muted)
+        Text(tr("Questions", "Fragen"), fontSize = 12.sp, color = AcuityColours.Muted)
         Spacer(Modifier.width(12.dp))
         Row(
             Modifier
@@ -463,7 +464,7 @@ private fun StartBar(onStart: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    "Start session",
+                    tr("Start session", "Training starten"),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     color = AcuityColours.OnAccent,

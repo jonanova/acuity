@@ -6,6 +6,8 @@ import android.provider.OpenableColumns
 import com.upmixtrainer.dsp.LoopBuffer
 import com.upmixtrainer.dsp.Loudness
 import com.upmixtrainer.dsp.MaterialAnalysis
+import com.upmixtrainer.language.Words
+import com.upmixtrainer.language.tr
 import com.upmixtrainer.media.MaterialCapability
 import com.upmixtrainer.media.MaterialDifficulty
 import com.upmixtrainer.media.MaterialKind
@@ -31,7 +33,7 @@ class LocalFileProvider(
 ) : MaterialProvider {
 
     override val id: String = PROVIDER_ID
-    override val displayName: String = "Files on this device"
+    override val displayName: Words = Words("Files on this device", "Dateien auf diesem Gerät")
     override val capability: MaterialCapability = MaterialCapability.FULL_DSP
 
     override suspend fun list(query: String?): List<MaterialReference> =
@@ -42,7 +44,7 @@ class LocalFileProvider(
      * persistable URI permission, or the track will not survive a restart.
      */
     fun register(uri: Uri): MaterialReference {
-        val title = displayNameOf(uri) ?: uri.lastPathSegment ?: "Imported track"
+        val title = displayNameOf(uri) ?: uri.lastPathSegment ?: tr("My song", "Mein Lied")
         val reference = MaterialReference(
             providerId = id,
             externalId = uri.toString(),
@@ -62,13 +64,13 @@ class LocalFileProvider(
             val decoded = try {
                 decoder.decode(uri)
             } catch (e: UnsupportedAudioFileException) {
-                throw UnsupportedMaterialException(
-                    "\"${reference.title}\" could not be decoded: ${e.message}",
-                    e,
-                )
+                throw UnsupportedMaterialException.unreadable(reference, e)
             } catch (e: SecurityException) {
                 throw UnsupportedMaterialException(
-                    "Access to \"${reference.title}\" was lost. Import the file again.",
+                    Words(
+                        "The app may no longer open \"${reference.title}\". Add the song again.",
+                        "Die App darf „${reference.title}“ nicht mehr öffnen. Füg das Lied noch einmal hinzu.",
+                    ),
                     e,
                 )
             }
@@ -81,8 +83,8 @@ class LocalFileProvider(
             ProgramMaterial(
                 metadata = MaterialMetadata(
                     id = reference.externalId,
-                    title = reference.title,
-                    source = displayName,
+                    title = Words.same(reference.title),
+                    source = displayName.en,
                     licence = AppInfo.OWN_FILE_LICENCE,
                     kind = MaterialKind.USER_IMPORT,
                     difficulty = MaterialDifficulty.HARD,

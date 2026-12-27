@@ -85,8 +85,8 @@ class BandMixTest {
             repeat(2) { setup.source.seek(0); setup.source.read(out, setup.source.loopFrames) }
             assertEquals("seed $seed", -20.0, ProgrammeLoudness.lkfs(out, REFERENCE_SAMPLE_RATE), 0.2)
             assertTrue("seed $seed peaks at ${out.maxOf { abs(it) }}", out.maxOf { abs(it) } < 0.89f)
-            assertEquals("Kick", setup.anchorName)
-            assertTrue(setup.title, BandSong.values().any { setup.title == "${it.title}, ${it.artist}" })
+            assertEquals("Kick", setup.anchorName.en)
+            assertTrue(setup.title.en, BandSong.values().any { setup.title.en == "${it.title}, ${it.artist}" })
         }
     }
 
@@ -104,9 +104,9 @@ class BandMixTest {
             val level = check.levels[i % check.levels.size]
             val question = check.nextQuestion(0, level, TaskType.IDENTIFY, true, Random(1))
             val reference = check.renderComparison(question, level, REFERENCE_SAMPLE_RATE, random)!!.reference
-            assertEquals(titleOf(reference.loop.loopFrames), reference.metadata.title)
+            assertEquals(titleOf(reference.loop.loopFrames), reference.metadata.title.en)
             val setup = balance.buildSetup(balance.levels[i % balance.levels.size], random, REFERENCE_SAMPLE_RATE)
-            assertEquals(titleOf(setup.source.loopFrames), setup.title)
+            assertEquals(titleOf(setup.source.loopFrames), setup.title.en)
             setup.title
         }
         assertEquals("$named", BandSong.values().size, named.distinct().size)

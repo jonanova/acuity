@@ -16,7 +16,7 @@ class MixBalanceTest {
     @Test
     fun `a fader is heard at once`() = TestSession.use {
         start(MIX_BALANCE)
-        assertEquals(channels.map { it.name }, state.faders!!.names)
+        assertEquals(channels.map { it.label }, state.faders!!.names)
         val before = rms(heardSecond())
 
         for (channel in 0..3) model.moveFader(channel, 0.0)
@@ -32,7 +32,7 @@ class MixBalanceTest {
         model.submit()
 
         assertEquals(100.0, state.scorePercent, 0.0)
-        assertTrue(state.feedback!!, state.feedback!!.startsWith("Balanced"))
+        assertTrue("${state.feedback}", state.feedback!!.en.startsWith("Well balanced"))
         for (out in state.faders!!.verdict!!.outByDb) assertEquals(0.0, out, 0.01)
     }
 
@@ -44,7 +44,7 @@ class MixBalanceTest {
         model.submit()
 
         assertEquals(0.0, state.scorePercent, 0.0)
-        assertTrue(state.feedback!!, "Bass" in state.feedback!!)
+        assertTrue("${state.feedback}", "Bass" in state.feedback!!.en)
         val verdict = state.faders!!.verdict!!
         assertEquals(-9.0, verdict.outByDb[2], 0.01)
         assertEquals(0, verdict.measuredAgainst)
@@ -60,8 +60,7 @@ class MixBalanceTest {
         model.submit()
 
         assertEquals(0.0, state.scorePercent, 0.0)
-        assertTrue(state.feedback!!, state.feedback!!.startsWith("Kick is furthest out"))
-        assertTrue(state.feedback!!, "against the others" in state.feedback!!)
+        assertTrue("${state.feedback}", state.feedback!!.en.startsWith("The furthest off is \"Kick\""))
         val verdict = state.faders!!.verdict!!
         assertEquals(-15.0, verdict.outByDb[0], 0.01)
         for (channel in 1..3) assertEquals(0.0, verdict.outByDb[channel], 0.01)
@@ -108,7 +107,7 @@ class MixBalanceTest {
         assertTrue(state.curves.isEmpty())
         assertNotNull(state.faders)
         // No track of the listener is playing.
-        assertTrue(state.materialTitle, BandSong.values().any { state.materialTitle == "${it.title}, ${it.artist}" })
+        assertTrue("${state.materialTitle}", BandSong.values().any { state.materialTitle.en == "${it.title}, ${it.artist}" })
     }
 
     @Test
@@ -126,7 +125,7 @@ class MixBalanceTest {
 
     /** The four channels of the song on the screen. */
     private val TestSession.channels
-        get() = BandSong.values().single { state.materialTitle.startsWith(it.title) }.channels.take(4)
+        get() = BandSong.values().single { state.materialTitle.en.startsWith(it.title) }.channels.take(4)
 
     private fun TestSession.balance(louderByDb: Double = 0.0) {
         for ((channel, element) in channels.withIndex()) {

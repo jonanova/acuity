@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.upmixtrainer.language.tr
 import com.upmixtrainer.training.CategoryEntry
 import com.upmixtrainer.training.CategoryStatistics
 import com.upmixtrainer.training.CategoryFamily
@@ -68,7 +69,7 @@ fun StartScreen(
         ) {
             StartHeader(state)
             Spacer(Modifier.height(24.dp))
-            SectionLabel("Rotation")
+            SectionLabel(tr("One exercise or several?", "Eine Übung oder mehrere?"))
             Spacer(Modifier.height(8.dp))
             RotationCards(state, model)
             Spacer(Modifier.height(18.dp))
@@ -84,10 +85,10 @@ fun StartScreen(
 private fun StartHeader(state: DesktopUiState) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f)) {
-            Text("Build a session", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr("Build a session", "Training zusammenstellen"), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(4.dp))
             Text(
-                "${state.sessionMode.displayName} mode \u2014 ${state.sessionMode.consequence}.",
+                "${state.sessionMode.displayName.text}: ${state.sessionMode.consequence.text}.",
                 fontSize = 12.sp,
                 color = TrainerColours.Muted,
             )
@@ -95,16 +96,17 @@ private fun StartHeader(state: DesktopUiState) {
         Column(horizontalAlignment = Alignment.End) {
             val trackCount = state.tracks.size
             val source = if (trackCount == 0) {
-                "the built-in set"
+                tr("the built-in set", "die eingebauten Lieder")
             } else {
-                "$trackCount of your own tracks"
+                if (trackCount == 1) tr("your own track", "dein eigenes Lied")
+                else tr("$trackCount of your own tracks", "$trackCount eigene Lieder")
             }
-            FactLine("Playing from ", source)
+            FactLine(tr("Music: ", "Musik: "), source)
             Spacer(Modifier.height(3.dp))
             if (state.profile.isCalibrated) {
-                FactLine("Calibrated ", state.profile.usableRangeLabel)
+                FactLine(tr("You hear: ", "Du hörst: "), state.profile.usableRangeLabel.text)
             } else {
-                FactLine("Hearing ", "not calibrated", warn = true)
+                FactLine(tr("Hearing: ", "Gehör: "), tr("not measured yet", "noch nicht gemessen"), warn = true)
             }
         }
     }
@@ -153,15 +155,15 @@ private fun RotationCards(state: DesktopUiState, model: DesktopTrainerModel) {
         RotationCard(
             modifier = Modifier.weight(1f),
             selected = state.rotationMode == RotationMode.MIXED,
-            title = RotationMode.MIXED.title,
-            description = RotationMode.MIXED.description,
+            title = RotationMode.MIXED.title.text,
+            description = RotationMode.MIXED.description.text,
             onClick = { model.setRotationMode(RotationMode.MIXED) },
         )
         RotationCard(
             modifier = Modifier.weight(1f),
             selected = state.rotationMode == RotationMode.FOCUS,
-            title = RotationMode.FOCUS.title,
-            description = RotationMode.FOCUS.description,
+            title = RotationMode.FOCUS.title.text,
+            description = RotationMode.FOCUS.description.text,
             onClick = { model.setRotationMode(RotationMode.FOCUS) },
         )
     }
@@ -221,7 +223,7 @@ private fun RadioDot(selected: Boolean) {
 @Composable
 private fun CategoryPickerHeading(state: DesktopUiState) {
     val selected = if (state.rotationMode == RotationMode.FOCUS) 1 else state.mixedCategoryIds.size
-    SectionLabel("Categories", "$selected selected")
+    SectionLabel(tr("Exercises", "Übungen"), tr("$selected selected", "$selected ausgewählt"))
 }
 
 /**
@@ -275,7 +277,7 @@ private fun FamilyCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                family.displayName.uppercase(),
+                family.displayName.text.uppercase(),
                 fontSize = 9.5.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.4.sp,
@@ -334,7 +336,7 @@ private fun CategoryRow(
         SelectionBox(chosen, round = focus)
         Spacer(Modifier.width(9.dp))
         Text(
-            entry.workingTitle,
+            entry.workingTitle.text,
             fontSize = 11.5.sp,
             color = if (chosen) MaterialTheme.colorScheme.onSurface else Color(0xFF97A0AB),
             maxLines = 1,
@@ -422,7 +424,7 @@ private fun LevelBadge(level: Int?) {
             .padding(horizontal = 5.dp, vertical = 2.dp),
     ) {
         Text(
-            if (known) "L$level" else "\u2014",
+            if (known) tr("L$level", "S$level") else "\u2014",
             fontSize = 9.5.sp,
             fontWeight = FontWeight.Bold,
             color = if (known) TrainerColours.Accent else Color(0xFF5E6772),
@@ -450,16 +452,16 @@ private fun ActionBar(state: DesktopUiState, model: DesktopTrainerModel) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         val focus = state.rotationMode == RotationMode.FOCUS
-        GhostButton("Select all", enabled = !focus) { model.selectAllCategories() }
-        GhostButton("Clear", enabled = !focus) { model.clearCategorySelection() }
+        GhostButton(tr("Select all", "Alle auswählen"), enabled = !focus) { model.selectAllCategories() }
+        GhostButton(tr("Select none", "Keine auswählen"), enabled = !focus) { model.clearCategorySelection() }
         GhostButton(
-            "Drill my weak spots",
+            tr("Drill my weak spots", "Meine Schwächen üben"),
             enabled = state.hasWeakSpots,
             accent = true,
         ) { model.selectWeakestCategories() }
 
         Spacer(Modifier.width(8.dp))
-        Text("Trials", fontSize = 11.sp, color = TrainerColours.Muted)
+        Text(tr("Questions", "Fragen"), fontSize = 11.sp, color = TrainerColours.Muted)
         Spacer(Modifier.width(2.dp))
         TrialStepper(state.questionCount, model::setQuestionCount)
 
@@ -565,7 +567,7 @@ private fun StartButton(enabled: Boolean, onClick: () -> Unit) {
             drawPath(path, if (enabled) Color(0xFF08121A) else Color(0xFF6E7884))
         }
         Text(
-            "Start session",
+            tr("Start session", "Training starten"),
             fontSize = 12.5.sp,
             fontWeight = FontWeight.Bold,
             color = if (enabled) Color(0xFF08121A) else Color(0xFF6E7884),

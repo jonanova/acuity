@@ -50,7 +50,7 @@ class WaitingTest {
     fun `each question comes with its instruction`() {
         TestSession.use {
             start(LEVEL_MATCH)
-            assertNotEquals("", state.instruction)
+            assertNotEquals("", state.instruction.en)
             assertNotEquals(Instructions.TWO_INTERVALS, state.instruction)
         }
         TestSession.use {
