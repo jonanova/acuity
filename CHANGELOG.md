@@ -6,6 +6,8 @@ middle number (1.2.0 to 1.3.0), bug fixes alone raise the last one (1.2.0 to
 
 ## Unreleased
 
+## 1.7.0 (2026-12-27)
+
 ### Added
 
 - Android: "What should I listen for?" is now in every question. It opens the help
