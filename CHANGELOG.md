@@ -6,6 +6,8 @@ middle number (1.2.0 to 1.3.0), bug fixes alone raise the last one (1.2.0 to
 
 ## Unreleased
 
+## 1.9.0 (2026-12-28)
+
 ### Added
 
 - Android: the hearing calibration, as on Mac and Windows. The app plays tones, and you
