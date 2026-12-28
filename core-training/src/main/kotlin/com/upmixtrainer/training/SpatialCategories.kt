@@ -37,14 +37,14 @@ class InterchannelLevelExercise : Exercise {
     override val materialPreference: MaterialPreference = MaterialPreference.STEREO_RICH
 
     override val levels: List<LevelDefinition> = listOf(
-        LevelDefinition(1, listOf(-12.0, 12.0), MaterialDifficulty.EASY, name = Words("Hard left or right", "Ganz links oder ganz rechts")),
-        LevelDefinition(2, listOf(-12.0, -6.0, 6.0, 12.0), MaterialDifficulty.EASY, name = Words("Four positions", "Vier Positionen")),
-        LevelDefinition(3, listOf(-9.0, -6.0, -3.0, 3.0, 6.0, 9.0), MaterialDifficulty.EASY, name = Words("3 dB steps", "3-dB-Schritte")),
-        LevelDefinition(4, listOf(-6.0, -4.0, -2.0, 2.0, 4.0, 6.0), MaterialDifficulty.MEDIUM, name = Words("2 dB steps", "2-dB-Schritte")),
-        LevelDefinition(5, listOf(-3.0, -2.0, -1.0, 1.0, 2.0, 3.0), MaterialDifficulty.MEDIUM, name = Words("1 dB steps", "1-dB-Schritte")),
-        LevelDefinition(6, listOf(-2.0, -1.5, -1.0, -0.5, 0.5, 1.0, 1.5, 2.0), MaterialDifficulty.MEDIUM, name = Words("0.5 dB steps", "0,5-dB-Schritte")),
-        LevelDefinition(7, listOf(-1.0, -0.75, -0.5, -0.25, 0.25, 0.5, 0.75, 1.0), MaterialDifficulty.HARD, name = Words("0.25 dB steps", "0,25-dB-Schritte")),
-        LevelDefinition(8, listOf(-0.5, -0.4, -0.3, -0.2, -0.1, 0.1, 0.2, 0.3, 0.4, 0.5), MaterialDifficulty.HARD, name = Words("0.1 dB steps", "0,1-dB-Schritte")),
+        LevelDefinition(1, listOf(-12.0, 12.0), MaterialDifficulty.EASY, title = Words("Hard left or right", "Ganz links oder ganz rechts")),
+        LevelDefinition(2, listOf(-12.0, -6.0, 6.0, 12.0), MaterialDifficulty.EASY, title = Words("Four positions", "Vier Positionen")),
+        LevelDefinition(3, listOf(-9.0, -6.0, -3.0, 3.0, 6.0, 9.0), MaterialDifficulty.EASY, title = Words("3 dB steps", "3-dB-Schritte")),
+        LevelDefinition(4, listOf(-6.0, -4.0, -2.0, 2.0, 4.0, 6.0), MaterialDifficulty.MEDIUM, title = Words("2 dB steps", "2-dB-Schritte")),
+        LevelDefinition(5, listOf(-3.0, -2.0, -1.0, 1.0, 2.0, 3.0), MaterialDifficulty.MEDIUM, title = Words("1 dB steps", "1-dB-Schritte")),
+        LevelDefinition(6, listOf(-2.0, -1.5, -1.0, -0.5, 0.5, 1.0, 1.5, 2.0), MaterialDifficulty.MEDIUM, title = Words("0.5 dB steps", "0,5-dB-Schritte")),
+        LevelDefinition(7, listOf(-1.0, -0.75, -0.5, -0.25, 0.25, 0.5, 0.75, 1.0), MaterialDifficulty.HARD, title = Words("0.25 dB steps", "0,25-dB-Schritte")),
+        LevelDefinition(8, listOf(-0.5, -0.4, -0.3, -0.2, -0.1, 0.1, 0.2, 0.3, 0.4, 0.5), MaterialDifficulty.HARD, title = Words("0.1 dB steps", "0,1-dB-Schritte")),
     )
 
     /**
@@ -108,14 +108,14 @@ class InterchannelDelayExercise : Exercise {
         // because position is an immediate cue and comb filtering is not. The
         // hardest rungs are therefore the middle ones, and the shortest delays
         // are asked as detection rather than identification.
-        LevelDefinition(1, listOf(-100_000.0, 100_000.0), MaterialDifficulty.EASY, name = Words("100 ms slapback, left or right", "Echo nach 100 ms, links oder rechts")),
-        LevelDefinition(2, listOf(-100_000.0, -30_000.0, 30_000.0, 100_000.0), MaterialDifficulty.EASY, name = Words("30 and 100 ms, distinct repeats", "30 und 100 ms, deutliches Echo")),
-        LevelDefinition(3, listOf(-100_000.0, -30_000.0, -10_000.0, 10_000.0, 30_000.0, 100_000.0), MaterialDifficulty.EASY, name = Words("10 to 100 ms", "10 bis 100 ms")),
-        LevelDefinition(4, listOf(-30_000.0, -10_000.0, -3000.0, 3000.0, 10_000.0, 30_000.0), MaterialDifficulty.MEDIUM, name = Words("3 to 30 ms, echo turning into colour", "3 bis 30 ms, aus Echo wird Klangfarbe")),
-        LevelDefinition(5, listOf(-10_000.0, -3000.0, -1000.0, 1000.0, 3000.0, 10_000.0), MaterialDifficulty.MEDIUM, name = Words("1 to 10 ms, comb filtering only", "1 bis 10 ms, nur noch Klangfarbe")),
-        LevelDefinition(6, listOf(-3000.0, -1000.0, -300.0, 300.0, 1000.0, 3000.0), MaterialDifficulty.HARD, name = Words("0.3 to 3 ms, colour into position", "0,3 bis 3 ms, aus Klangfarbe wird Richtung")),
-        LevelDefinition(7, listOf(-300.0, 300.0), MaterialDifficulty.HARD, name = Words("300 \u00b5s: is the image off centre at all", "300 \u00b5s: Ist der Klang überhaupt aus der Mitte?")),
-        LevelDefinition(8, listOf(-100.0, 100.0), MaterialDifficulty.HARD, name = Words("100 \u00b5s, near the threshold", "100 \u00b5s, kaum noch hörbar")),
+        LevelDefinition(1, listOf(-100_000.0, 100_000.0), MaterialDifficulty.EASY, title = Words("100 ms slapback, left or right", "Echo nach 100 ms, links oder rechts")),
+        LevelDefinition(2, listOf(-100_000.0, -30_000.0, 30_000.0, 100_000.0), MaterialDifficulty.EASY, title = Words("30 and 100 ms, distinct repeats", "30 und 100 ms, deutliches Echo")),
+        LevelDefinition(3, listOf(-100_000.0, -30_000.0, -10_000.0, 10_000.0, 30_000.0, 100_000.0), MaterialDifficulty.EASY, title = Words("10 to 100 ms", "10 bis 100 ms")),
+        LevelDefinition(4, listOf(-30_000.0, -10_000.0, -3000.0, 3000.0, 10_000.0, 30_000.0), MaterialDifficulty.MEDIUM, title = Words("3 to 30 ms, echo turning into colour", "3 bis 30 ms, aus Echo wird Klangfarbe")),
+        LevelDefinition(5, listOf(-10_000.0, -3000.0, -1000.0, 1000.0, 3000.0, 10_000.0), MaterialDifficulty.MEDIUM, title = Words("1 to 10 ms, comb filtering only", "1 bis 10 ms, nur noch Klangfarbe")),
+        LevelDefinition(6, listOf(-3000.0, -1000.0, -300.0, 300.0, 1000.0, 3000.0), MaterialDifficulty.HARD, title = Words("0.3 to 3 ms, colour into position", "0,3 bis 3 ms, aus Klangfarbe wird Richtung")),
+        LevelDefinition(7, listOf(-300.0, 300.0), MaterialDifficulty.HARD, title = Words("300 \u00b5s: is the image off centre at all", "300 \u00b5s: Ist der Klang überhaupt aus der Mitte?")),
+        LevelDefinition(8, listOf(-100.0, 100.0), MaterialDifficulty.HARD, title = Words("100 \u00b5s, near the threshold", "100 \u00b5s, kaum noch hörbar")),
     )
 
     /**
@@ -187,14 +187,14 @@ class StereoWidthExercise : Exercise {
     override val materialPreference: MaterialPreference = MaterialPreference.STEREO_RICH
 
     override val levels: List<LevelDefinition> = listOf(
-        LevelDefinition(1, listOf(0.0, 2.0), MaterialDifficulty.EASY, name = Words("Mono or very wide", "Mono oder sehr breit")),
-        LevelDefinition(2, listOf(0.0, 0.5, 1.5, 2.0), MaterialDifficulty.EASY, name = Words("Four widths", "Vier Breiten")),
-        LevelDefinition(3, listOf(0.0, 0.25, 0.5, 0.75, 1.5, 2.0), MaterialDifficulty.EASY, name = Words("Narrow side detail", "Feine Stufen im Schmalen")),
-        LevelDefinition(4, listOf(0.4, 0.6, 0.8, 1.2, 1.4, 1.6), MaterialDifficulty.MEDIUM, name = Words("20 % steps", "20-%-Schritte")),
-        LevelDefinition(5, listOf(0.6, 0.7, 0.8, 0.9, 1.1, 1.2, 1.3, 1.4), MaterialDifficulty.MEDIUM, name = Words("10 % steps", "10-%-Schritte")),
-        LevelDefinition(6, listOf(0.75, 0.8, 0.85, 0.9, 0.95, 1.05, 1.1, 1.15, 1.2), MaterialDifficulty.MEDIUM, name = Words("5 % steps", "5-%-Schritte")),
-        LevelDefinition(7, listOf(0.85, 0.9, 0.95, 1.05, 1.1, 1.15), MaterialDifficulty.HARD, name = Words("Close to unchanged", "Fast unverändert")),
-        LevelDefinition(8, listOf(0.9, 0.94, 0.97, 1.03, 1.06, 1.1), MaterialDifficulty.HARD, name = Words("3 % steps", "3-%-Schritte")),
+        LevelDefinition(1, listOf(0.0, 2.0), MaterialDifficulty.EASY, title = Words("Mono or very wide", "Mono oder sehr breit")),
+        LevelDefinition(2, listOf(0.0, 0.5, 1.5, 2.0), MaterialDifficulty.EASY, title = Words("Four widths", "Vier Breiten")),
+        LevelDefinition(3, listOf(0.0, 0.25, 0.5, 0.75, 1.5, 2.0), MaterialDifficulty.EASY, title = Words("Narrow side detail", "Feine Stufen im Schmalen")),
+        LevelDefinition(4, listOf(0.4, 0.6, 0.8, 1.2, 1.4, 1.6), MaterialDifficulty.MEDIUM, title = Words("20 % steps", "20-%-Schritte")),
+        LevelDefinition(5, listOf(0.6, 0.7, 0.8, 0.9, 1.1, 1.2, 1.3, 1.4), MaterialDifficulty.MEDIUM, title = Words("10 % steps", "10-%-Schritte")),
+        LevelDefinition(6, listOf(0.75, 0.8, 0.85, 0.9, 0.95, 1.05, 1.1, 1.15, 1.2), MaterialDifficulty.MEDIUM, title = Words("5 % steps", "5-%-Schritte")),
+        LevelDefinition(7, listOf(0.85, 0.9, 0.95, 1.05, 1.1, 1.15), MaterialDifficulty.HARD, title = Words("Close to unchanged", "Fast unverändert")),
+        LevelDefinition(8, listOf(0.9, 0.94, 0.97, 1.03, 1.06, 1.1), MaterialDifficulty.HARD, title = Words("3 % steps", "3-%-Schritte")),
     )
 
     override fun formatValue(value: Double): Words = when {

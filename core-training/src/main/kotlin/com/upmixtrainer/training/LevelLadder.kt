@@ -60,9 +60,6 @@ class LevelLadder(
     var highestLevelReached: Int = currentLevel
         private set
 
-    fun currentDefinition(): LevelDefinition =
-        levels.first { it.level == currentLevel }
-
     fun definitionFor(level: Int): LevelDefinition =
         levels.first { it.level == level.coerceIn(minLevel, maxLevel) }
 

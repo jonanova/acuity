@@ -46,6 +46,7 @@ import com.upmixtrainer.language.Words
 import com.upmixtrainer.language.tr
 import com.upmixtrainer.media.MaterialPool
 import com.upmixtrainer.training.AppInfo
+import com.upmixtrainer.training.Calibration
 
 /** The sections of Preferences, in the order they are offered. */
 enum class PreferencePage(val title: Words, val subtitle: Words) {
@@ -54,7 +55,7 @@ enum class PreferencePage(val title: Words, val subtitle: Words) {
         Words("Left and right, equal loudness", "Links und rechts, gleiche Lautstärke"),
     ),
     HEARING(
-        Words("Hearing calibration", "Gehör kalibrieren"),
+        Calibration.TITLE,
         Words("Which tones you can hear", "Welche Töne du hörst"),
     ),
     MUSIC(Words("Music", "Musik"), Words("Your own songs", "Deine eigenen Lieder")),
@@ -269,24 +270,19 @@ private fun HearingPage(state: DesktopUiState, model: DesktopTrainerModel) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         PageHeader(
             PreferencePage.HEARING,
-            tr(
-                "The app plays tones, and you say which ones you hear. If one is missing, that can be your ears " +
-                    "or your headphones. So measure again when you use other headphones.",
-                "Die App spielt Töne, und du sagst, welche du hörst. Fehlt einer, kann das an deinen Ohren " +
-                    "oder an deinen Kopfhörern liegen. Miss darum neu, wenn du andere Kopfhörer nimmst.",
-            ),
+            Calibration.PURPOSE.text,
         )
 
         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             ChoiceChip(
-                title = tr("Headphones", "Kopfhörer"),
-                trailing = tr("each ear on its own", "jedes Ohr einzeln"),
+                title = Calibration.HEADPHONES.text,
+                trailing = Calibration.EACH_EAR.text,
                 selected = state.profile.perEar,
                 onClick = { model.setPerEarCalibration(true) },
             )
             ChoiceChip(
-                title = tr("Speakers", "Boxen"),
-                trailing = tr("both together", "beide zusammen"),
+                title = Calibration.SPEAKERS.text,
+                trailing = Calibration.BOTH_EARS.text,
                 selected = !state.profile.perEar,
                 onClick = { model.setPerEarCalibration(false) },
             )
@@ -294,8 +290,7 @@ private fun HearingPage(state: DesktopUiState, model: DesktopTrainerModel) {
 
         Spacer(Modifier.height(18.dp))
         Text(
-            if (state.profile.isCalibrated) tr("You hear: ", "Du hörst: ") + state.profile.describe().text
-            else state.profile.describe().text,
+            Calibration.result(state.profile).text,
             fontSize = 12.sp,
             color = if (state.profile.isCalibrated) {
                 MaterialTheme.colorScheme.onSurface
@@ -306,19 +301,11 @@ private fun HearingPage(state: DesktopUiState, model: DesktopTrainerModel) {
 
         if (state.profile.isCalibrated) {
             Spacer(Modifier.height(10.dp))
-            InfoNote(
-                tr(
-                    "The app no longer asks you about tones outside this range.",
-                    "Nach Tönen außerhalb dieses Bereichs fragt dich die App nicht mehr.",
-                ),
-            )
+            InfoNote(Calibration.WHAT_IT_CHANGES.text)
             if (state.profile.hasNotableAsymmetry) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    tr(
-                        "Your ears hear the high tones differently well. That makes the exercises about space harder. It is not your fault.",
-                        "Deine Ohren hören die hohen Töne verschieden gut. Das macht die Übungen zum Raum schwerer. Dafür kannst du nichts.",
-                    ),
+                    Calibration.EARS_DIFFER.text,
                     fontSize = 11.sp,
                     color = TrainerColours.Wrong,
                 )
@@ -328,10 +315,10 @@ private fun HearingPage(state: DesktopUiState, model: DesktopTrainerModel) {
         Spacer(Modifier.height(22.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             Button(onClick = model::startCalibration) {
-                Text(if (state.profile.isCalibrated) tr("Measure again", "Neu messen") else tr("Start measuring", "Messung starten"))
+                Text(Calibration.start(state.profile).text)
             }
             if (state.profile.isCalibrated) {
-                OutlinedButton(onClick = model::clearCalibration) { Text(tr("Delete", "Löschen")) }
+                OutlinedButton(onClick = model::clearCalibration) { Text(Calibration.DELETE.text) }
             }
         }
     }

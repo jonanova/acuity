@@ -99,7 +99,7 @@ class MixCheckExercise : Exercise {
             level = index + 1,
             optionValues = faults.map { it.code },
             materialDifficulty = MaterialDifficulty.MEDIUM,
-            name = rung.name,
+            title = rung.name,
         )
     }
 

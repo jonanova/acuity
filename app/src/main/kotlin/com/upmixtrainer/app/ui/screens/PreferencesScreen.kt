@@ -15,8 +15,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -38,6 +41,8 @@ import com.upmixtrainer.language.tr
 import com.upmixtrainer.media.BuiltInSignalProvider
 import com.upmixtrainer.media.MaterialReference
 import com.upmixtrainer.training.AppInfo
+import com.upmixtrainer.training.Calibration
+import com.upmixtrainer.training.ListeningProfile
 
 /**
  * Everything set once and then left alone.
@@ -53,15 +58,18 @@ fun PreferencesScreen(
     /** The channel check that plays, if one does. */
     activeCheck: ChannelCheck?,
     onCheck: (ChannelCheck) -> Unit,
+    onCalibrate: () -> Unit,
     onAddMusic: () -> Unit,
     onRemoveTrack: (MaterialReference) -> Unit,
     onClose: () -> Unit,
+    scroll: LazyListState,
     modifier: Modifier = Modifier,
 ) {
     BackHandler(onBack = onClose)
 
     LazyColumn(
         modifier.fillMaxSize().padding(horizontal = 16.dp),
+        state = scroll,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
@@ -160,6 +168,17 @@ fun PreferencesScreen(
         items(ChannelCheck.entries) { check -> CheckRow(check.label.text, playing = check == activeCheck) { onCheck(check) } }
         item { InfoNote(ChannelCheck.advice(activeCheck).text) }
 
+        item { SettingsLabel(Calibration.TITLE.text) }
+        item { Text(Calibration.PURPOSE.text, fontSize = 12.sp, color = AcuityColours.Muted) }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                val perEar = state.profile.perEar
+                SetupChip(Calibration.HEADPHONES.text, Calibration.EACH_EAR.text, perEar, Modifier.weight(1f)) { model.setPerEarCalibration(true) }
+                SetupChip(Calibration.SPEAKERS.text, Calibration.BOTH_EARS.text, !perEar, Modifier.weight(1f)) { model.setPerEarCalibration(false) }
+            }
+        }
+        item { HearingResult(state.profile, onCalibrate, onDelete = model::clearCalibration) }
+
         item { SettingsLabel(tr("Listening", "Hören")) }
         item {
             SettingSwitch(
@@ -235,6 +254,37 @@ private fun CheckRow(label: String, playing: Boolean, onClick: () -> Unit) {
         val colour = if (playing) AcuityColours.Accent else AcuityColours.Body
         Text(label, fontSize = 13.sp, color = colour, modifier = Modifier.weight(1f))
         Text(if (playing) tr("Stop", "Stopp") else tr("Play", "Abspielen"), fontSize = 12.sp, color = colour)
+    }
+}
+
+/** What the calibration measures with. */
+@Composable
+private fun SetupChip(title: String, how: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(8.dp)
+    Column(
+        modifier
+            .clip(shape)
+            .background(if (selected) AcuityColours.Selected else AcuityColours.Sunken)
+            .border(1.dp, if (selected) AcuityColours.Accent else AcuityColours.Outline, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (selected) AcuityColours.Accent else AcuityColours.Body)
+        Text(how, fontSize = 11.sp, color = AcuityColours.Muted)
+    }
+}
+
+@Composable
+private fun HearingResult(profile: ListeningProfile, onMeasure: () -> Unit, onDelete: () -> Unit) {
+    val measured = profile.isCalibrated
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(Calibration.result(profile).text, fontSize = 13.sp, color = if (measured) AcuityColours.Body else AcuityColours.Muted)
+        if (measured) InfoNote(Calibration.WHAT_IT_CHANGES.text)
+        if (measured && profile.hasNotableAsymmetry) Text(Calibration.EARS_DIFFER.text, fontSize = 12.sp, color = AcuityColours.Wrong)
+        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            Button(onClick = onMeasure) { Text(Calibration.start(profile).text) }
+            if (measured) OutlinedButton(onClick = onDelete) { Text(Calibration.DELETE.text) }
+        }
     }
 }
 

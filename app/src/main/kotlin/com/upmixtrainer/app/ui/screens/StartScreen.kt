@@ -77,6 +77,12 @@ fun StartScreen(
                     else -> tr(" and $count of your own tracks", " und $count eigene Lieder")
                 }
                 Text(tr("Music: the built-in set", "Musik: die eingebauten Lieder") + own, fontSize = 11.sp, color = AcuityColours.Dim)
+                Text(
+                    if (state.profile.isCalibrated) tr("You hear: ", "Du hörst: ") + state.profile.usableRangeLabel.text
+                    else tr("Hearing: not measured yet", "Gehör: noch nicht gemessen"),
+                    fontSize = 11.sp,
+                    color = AcuityColours.Dim,
+                )
             }
 
             if (state.lastSession.isNotEmpty()) {

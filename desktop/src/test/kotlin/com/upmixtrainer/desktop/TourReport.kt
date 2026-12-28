@@ -70,6 +70,7 @@ class TourReport(private val language: Language, part: String) {
         val seen = layout.getLineEnd(lines.last, visibleEnd = true)
         if (seen < written.length) this += "$name: only \"${written.take(seen)}\" is left of \"$written\""
         if (max(hidden, missing) > 1) this += "$name: ${text.texts} is cut off by ${max(hidden, missing)} pixels"
+        if (layout.lineCount > 1 && FIGURE.matches(written)) this += "$name: \"$written\" is torn apart"
         for (end in lines.map { layout.getLineEnd(it) }) {
             if (end in 1 until written.length && written[end - 1].isLetter() && written[end].isLetter()) {
                 this += "$name: a line ends in the middle of a word: \"${written.take(end)}|${written.drop(end)}\""
@@ -118,6 +119,9 @@ class TourReport(private val language: Language, part: String) {
 
         /** Songs and people. */
         val NAMES = BandSong.values().flatMap { listOf(it.title, it.artist) } + RECORDINGS.flatMap { listOf(it.artist, it.title.en.substringAfter(": ")) } + AppInfo.AUTHOR
+
+        /** A figure with its unit, and nothing else. */
+        val FIGURE = Regex("[\\d.,]+ \\p{L}+")
 
         /** Figures and units are no words. */
         val LETTERS = Regex("(?!\\b(?:k?Hz|dB|ms|\u00B5s|ok|LUFS)\\b)\\b\\p{L}{2,}")

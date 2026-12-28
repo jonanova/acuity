@@ -131,6 +131,8 @@ class SessionEngine(
     private val exercise: Exercise,
     private val config: SessionConfig = SessionConfig(),
     private val random: Random = Random.Default,
+    /** Which tones the listener can hear, or null if nobody knows. */
+    private val profile: ListeningProfile? = null,
 ) {
 
     private val ladder = LevelLadder(exercise.levels, config.adaptiveRule, config.startLevel)
@@ -157,6 +159,13 @@ class SessionEngine(
     )
 
     /**
+     * Level [number] without the tones the listener cannot hear, as far as
+     * [ProfileFilter] can leave them out. Whatever shows
+     * the answers of a question has to take them from here, as the question does.
+     */
+    fun level(number: Int): LevelDefinition = ProfileFilter.apply(ladder.definitionFor(number), exercise, profile)
+
+    /**
      * Produces the next question, or null when the session is finished.
      * In Explore mode the session never finishes.
      */
@@ -165,7 +174,7 @@ class SessionEngine(
             current = null
             return null
         }
-        val level = ladder.currentDefinition()
+        val level = level(ladder.currentLevel)
         val question = generateSequence {
             exercise.nextQuestion(
                 index = questionIndex,

@@ -6,6 +6,38 @@ middle number (1.2.0 to 1.3.0), bug fixes alone raise the last one (1.2.0 to
 
 ## Unreleased
 
+### Added
+
+- Android: the hearing calibration, as on Mac and Windows. The app plays tones, and you
+  say which ones you hear: each ear on its own with headphones, or both together with
+  speakers. You find it in Preferences. After it, the app leaves out tones that you
+  cannot hear, as long as at least 3 answers are left.
+- Android: the start page tells you which tones you hear.
+
+### Changed
+
+- The manual no longer says that only the app for Mac and Windows has the calibration.
+- Preferences and the manual now say when the app still asks you about a tone that you
+  cannot hear: only if fewer than 3 answers would be left. That happens on some levels
+  if you hear no deep tones, for example with small speakers.
+- The line under the level counts the tones that are really there to choose from. If the
+  calibration leaves one of six out, it says "5 cutoffs". Band ID now writes "2 boosts"
+  instead of "Two boosts".
+
+### Fixed
+
+- Mac and Windows: after the calibration the app still asked you about tones that you
+  cannot hear, and a curve in the plot could stand for another answer than the one you
+  got. Now it really leaves these tones out. If you have measured already, you do not
+  need to do it again.
+- Mac and Windows: if you measured while a song with a low sample rate was open, for
+  example an old or very small sound file, the highest tones came out much too deep. If
+  you did that, measure again.
+- Mac and Windows: the calibration showed the tone of 31.5 Hz as "31 Hz". Now it writes
+  every tone as the result does, for example "31.5 Hz" and "16 kHz".
+- Mac and Windows: a channel check no longer looks as if it were still playing after a
+  calibration.
+
 ## 1.8.0 (2026-12-28)
 
 ### Changed

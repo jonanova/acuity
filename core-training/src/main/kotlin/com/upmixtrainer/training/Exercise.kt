@@ -8,6 +8,7 @@ import com.upmixtrainer.dsp.StereoEffect
 import com.upmixtrainer.language.Words
 import com.upmixtrainer.media.MaterialDifficulty
 import com.upmixtrainer.media.ProgramMaterial
+import kotlin.math.abs
 import kotlin.random.Random
 
 /** Task types from section 5.1 of the specification. */
@@ -145,12 +146,25 @@ data class LevelDefinition(
     val materialDifficulty: MaterialDifficulty = MaterialDifficulty.EASY,
     /** Optional per-level parameter, e.g. filter slope or EQ gain. */
     val parameter: Double? = null,
+    /** The [name], with [TONES] in place of the number of tones to choose from. */
+    private val title: Words = Words.NONE,
+) {
     /**
-     * Short description of what changes at this rung, e.g. "Two boosts".
+     * Short description of what changes at this rung, e.g. "2 boosts".
      * Shown next to the level number so the listener knows what got harder.
+     * It counts the tones that are really offered: [ProfileFilter] may leave some out.
      */
-    val name: Words = Words.NONE,
-)
+    val name: Words
+        get() {
+            // Louder and quieter are two answers about one tone.
+            val tones = optionValues.distinctBy { abs(it) }.size.toString()
+            return Words(title.en.replace(TONES, tones), title.de.replace(TONES, tones))
+        }
+
+    companion object {
+        const val TONES = "#"
+    }
+}
 
 /**
  * A training category.

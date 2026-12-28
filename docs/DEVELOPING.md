@@ -116,8 +116,9 @@ core-dsp/        Pure Kotlin. Biquads, filters, spatial and dynamics effects,
 core-media/      Pure Kotlin. Programme material abstraction, the capability
                  model, the random track pool and the decoded-audio cache.
 core-training/   Pure Kotlin. Exercise interface, level ladders, adaptive rule,
-                 session engine, category rotation, listening hints, lifetime
-                 statistics, and the 26-category registry.
+                 session engine, category rotation, listening hints, the
+                 hearing calibration, lifetime statistics, and the 26-category
+                 registry.
 desktop/         Compose Desktop. JavaSound output, file decoding, and the
                  desktop harness. Packages to an .exe or a .dmg.
 app/             Android. AudioTrack engine, MediaCodec decoding, Compose UI.

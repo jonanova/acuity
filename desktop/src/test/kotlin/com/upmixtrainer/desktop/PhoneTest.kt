@@ -2,11 +2,18 @@ package com.upmixtrainer.desktop
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.toArgb
+import com.upmixtrainer.app.ui.theme.AcuityColours
 import com.upmixtrainer.dsp.ChannelCheck
+import com.upmixtrainer.dsp.ThirdOctave
 import com.upmixtrainer.language.Language
 import com.upmixtrainer.language.Words
+import com.upmixtrainer.training.Calibration
 import com.upmixtrainer.training.CategoryStatistics
+import com.upmixtrainer.training.EarRange
+import com.upmixtrainer.training.ListeningProfile
 import com.upmixtrainer.training.LevelStatistics
+import com.upmixtrainer.training.LowpassIdExercise
 import com.upmixtrainer.training.Manual
 import com.upmixtrainer.training.TrainerSettings
 import com.upmixtrainer.training.TrainerStore
@@ -22,6 +29,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.File
 import kotlin.math.abs
 
 /** The Android app does what the manual says about it. The listener's hands and ears are here, the phone is not. */
@@ -155,6 +163,163 @@ class PhoneTest {
     }
 
     @Test
+    fun `the calibration finds out what each ear hears, and it is kept`() {
+        open("live-room-modes")
+        openHearing()
+        assertNotNull(phone.find(ListeningProfile.untested().describe().en))
+        val left = EarRange(31.5, 14_000.0)
+        val right = EarRange(63.0, 8000.0)
+        assertEquals("two edges for each ear", 4, calibrate(left, right).distinctBy { (sides, hz) -> sides to (hz > 1000) }.size)
+
+        assertFalse("still playing", phone.engine.isRunning)
+        assertNotNull(phone.find("You hear: Left 31.5 Hz to 14 kHz, right 63 Hz to 8 kHz (your ears differ)"))
+        scrollTo(Calibration.EARS_DIFFER.en)
+        // As it is when the app is opened again.
+        phone.close()
+        phone = PhoneScreen(store, Language.ENGLISH)
+        assertEquals(left to right, phone.app.state.value.profile.run { this.left to this.right })
+        assertNotNull(phone.find("You hear: 31.5 Hz \u2013 14 kHz"))
+
+        openHearing()
+        phone.tap("Delete")
+        assertFalse(store.loadSettings().profile.isCalibrated)
+        assertNotNull(phone.find(ListeningProfile.untested().describe().en))
+    }
+
+    @Test
+    fun `speakers are measured with both ears at once`() {
+        open("live-room-modes")
+        openHearing()
+        phone.tap(Calibration.SPEAKERS.en)
+        assertFalse(store.loadSettings().profile.perEar)
+        val range = EarRange(40.0, 12_500.0)
+        assertEquals("sides that played", setOf(true to true), calibrate(range, range).map { it.first }.toSet())
+        assertNotNull(phone.find("You hear: 40 Hz to 12.5 kHz"))
+        assertEquals(range to range, store.loadSettings().profile.run { left to right })
+    }
+
+    @Test
+    fun `nobody is asked about tones that the calibration found missing`() {
+        val exercise = LowpassIdExercise()
+        val top = exercise.levels.last()
+        open(exercise.id, TrainingStatistics().recordLevel(exercise.id, top.level))
+        fun offered() = phone.state.optionLabels.also { phone.act(phone.training::stop); phone.act(phone.app::sessionEnded) }
+        fun labels(values: List<Double>) = values.map(exercise::formatValue)
+
+        phone.tap("Start session")
+        assertEquals("before", labels(top.optionValues).toSet(), offered().toSet())
+        openHearing()
+        val range = EarRange(20.0, 10_000.0)
+        calibrate(range, range)
+        phone.goBack()
+        phone.tap("Start session")
+        val heard = top.optionValues.filter { it <= 10_000 }
+        assertTrue("nothing to leave out", heard.size in 3 until top.optionValues.size)
+        assertEquals("after", labels(heard).toSet(), offered().toSet())
+    }
+
+    @Test
+    fun `a question goes on after a calibration`() {
+        start("live-room-modes")
+        val before = phone.state
+        val everything = EarRange()
+        for ((name, end) in mapOf<String, () -> Unit>(
+            "cancelled" to { phone.tap("Cancel") },
+            "gone back" to { phone.goBack() },
+            "finished" to { while (phone.state.calibration != null) answerTone(everything, everything) },
+        )) {
+            openHearing()
+            phone.tap(Calibration.start(phone.app.state.value.profile).en)
+            phone.tap("This is comfortable")
+            assertTrue("$name: no tone on the left alone", heardTone().let { it.first == (true to false) })
+            end()
+            // Back where it was started, not at the top of the page.
+            assertNotNull(name, phone.find(Calibration.PURPOSE.en))
+            phone.goBack()
+            assertTrue(name, phone.engine.isRunning)
+            assertEquals("$name: still the tone", true to true, heardTone().first)
+            assertEquals(name, before, phone.state)
+            assertNotNull(name, phone.find(before.instruction.en))
+        }
+    }
+
+    @Test
+    fun `a calibration waits while the app is out of sight`() {
+        open("live-room-modes")
+        openHearing()
+        phone.tap("Start measuring")
+        phone.tap("This is comfortable")
+        phone.tap("I hear nothing")
+        val before = heardTone()
+        val step = phone.state.calibration
+        phone.act(phone.training::leaveScreen)
+        assertFalse(phone.engine.isRunning)
+        phone.act(phone.training::returnToScreen)
+        assertTrue(phone.engine.isRunning)
+        assertEquals(before, heardTone())
+        assertEquals(step, phone.state.calibration)
+        phone.goBack()
+        assertFalse(phone.engine.isRunning)
+    }
+
+    /** At its rate 20 kHz would come out as 2 kHz, which everybody hears. */
+    @Test
+    fun `a song with a low sample rate does not make the highest tones deeper`() {
+        open("cat13-dynamics", songs = listOf(writeSteadyTone(File(folder.root, "low.wav"), sampleRate = 22_050)))
+        phone.tap("Start session")
+        assertEquals(22_050, phone.engine.sampleRate)
+        openHearing()
+        phone.tap("Start measuring")
+        phone.tap("This is comfortable")
+        assertTrue("${phone.engine.sampleRate}", phone.engine.sampleRate > 2 * 20_000)
+        assertEquals(20_000.0, heardTone().second, 0.0)
+        phone.tap("Cancel")
+        assertEquals("the question goes on at another speed", 22_050, phone.engine.sampleRate)
+        assertTrue(phone.engine.isRunning)
+
+        phone.act { phone.training.toggleCheck(ChannelCheck.MONO) }
+        phone.act(phone.training::leaveScreen)
+        assertFalse("sound while the app is out of sight", phone.engine.isRunning)
+        phone.act(phone.training::returnToScreen)
+        assertTrue(phone.engine.isRunning)
+        assertEquals("the question goes on at another speed", 22_050, phone.engine.sampleRate)
+    }
+
+    @Test
+    fun `a calibration takes the place of a channel check`() {
+        open("live-room-modes")
+        openHearing()
+        phone.act { phone.training.toggleCheck(ChannelCheck.LEFT_ONLY) }
+        phone.tap("Start measuring")
+        assertEquals("still the check", true to true, heardTone().first)
+        phone.tap("Cancel")
+        assertNull(phone.state.activeCheck)
+        assertFalse(phone.engine.isRunning)
+    }
+
+    @Test
+    fun `the calibration can be done with letters of every size and on the side`() {
+        for ((width, height, letters) in listOf(Triple(360, 740, 1.3f), Triple(360, 740, 2f), Triple(740, 320, 1f), Triple(740, 320, 1.3f))) {
+            for (language in Language.entries) {
+                phone = PhoneScreen(TrainerStore(folder.newFolder()), language, width, height, letters)
+                phone.act { phone.training.startCalibration(phone.app.state.value.profile, phone.app::saveProfile) }
+                phone.act(phone.app::openPreferences)
+                fun check(vararg buttons: Words) = buttons.forEach { button ->
+                    val where = "$language, $width x $height, $letters: ${button.en}"
+                    val node = checkNotNull(phone.find(button.inLanguage(language))) { "$where is not there" }
+                    assertEquals("$where is cut off", node.fullBounds, node.boundsInRoot)
+                    assertTrue("$where is only ${node.size.height / 2} dp high", node.size.height >= 2 * 40)
+                }
+                check(Calibration.LEVEL_IS_SET, Calibration.CANCEL)
+                phone.tap(Calibration.LEVEL_IS_SET.inLanguage(language))
+                check(Calibration.HEARD, Calibration.NOT_HEARD, Calibration.CANCEL)
+                close()
+            }
+        }
+        open("live-room-modes")
+    }
+
+    @Test
     fun `what to listen for comes only after a mistake`() {
         start("cat13-dynamics", mode = TrainingMode.PRACTICE)
         val seen = mutableSetOf<Boolean>()
@@ -214,6 +379,56 @@ class PhoneTest {
         )
     }
 
+    /** Opens Preferences and scrolls to the calibration. */
+    private fun openHearing() {
+        phone.act(phone.app::openPreferences)
+        scrollTo("Start measuring", Calibration.DELETE.en)
+    }
+
+    /** Scrolls down until one of [texts] is in sight. */
+    private fun scrollTo(vararg texts: String) {
+        var turns = 0
+        while (texts.none { phone.find(it) != null }) {
+            assertTrue("there is no ${texts.toList()}", turns++ < 40)
+            phone.scroll(Offset(360f, 900f), 1f)
+        }
+    }
+
+    /** Goes through the calibration with these ears. Returns every tone that was played, and on which sides. */
+    private fun calibrate(left: EarRange, right: EarRange): List<Pair<Pair<Boolean, Boolean>, Double>> {
+        phone.tap(Calibration.start(phone.app.state.value.profile).en)
+        assertNotNull(phone.find("Set a comfortable volume"))
+        assertEquals("noise on both sides", true to true, heardTone().first)
+        phone.tap("This is comfortable")
+        return buildList { while (phone.state.calibration != null) add(answerTone(left, right)) }
+    }
+
+    /** Answers as somebody with these ears does, by the sound alone. The screen has to say the same as the sound. */
+    private fun answerTone(left: EarRange, right: EarRange): Pair<Pair<Boolean, Boolean>, Double> {
+        val tone = heardTone()
+        val (sides, hz) = tone
+        val ear = if (sides.first && sides.second) "Both" else if (sides.first) "Left" else "Right"
+        assertNotNull("$tone", phone.find("$ear: can you hear this tone?"))
+        assertNotNull("$tone", phone.find(ThirdOctave.format(hz).en))
+        assertEquals("$tone", sides, isLit("L") to isLit("R"))
+        phone.tap(if (sides.first && left.canHear(hz) || sides.second && right.canHear(hz)) "I can hear it" else "I hear nothing")
+        return tone
+    }
+
+    private fun isLit(side: String): Boolean = checkNotNull(phone.find(side)).fullBounds.run {
+        phone.colourAt(left.toInt() - 6, center.y.toInt()) == AcuityColours.Accent.toArgb()
+    }
+
+    /** Whether the left and the right side play, and the tone in Hz, which is one of those the calibration has. */
+    private fun heardTone(): Pair<Pair<Boolean, Boolean>, Double> {
+        val sound = phone.engine.heard(blocks = 100)
+        val sides = List(2) { side -> sound.filterIndexed { i, _ -> i % 2 == side } }
+        val (left, right) = sides.map { side -> side.any { abs(it) > 0.001f } }
+        val waves = (if (left) sides[0] else sides[1]).zipWithNext().count { (one, next) -> one < 0 && next >= 0 }
+        val hz = waves * phone.engine.sampleRate / (sound.size / 2.0)
+        return (left to right) to (ListeningProfile.HIGH_TEST_FREQUENCIES + ListeningProfile.LOW_TEST_FREQUENCIES).minBy { abs(it - hz) }
+    }
+
     private fun start(id: String, level: Int = 1, mode: TrainingMode = TrainingMode.TEST) {
         open(id, TrainingStatistics().recordLevel(id, level), mode)
         phone.tap("Start session")
@@ -226,11 +441,12 @@ class PhoneTest {
         mode: TrainingMode = TrainingMode.TEST,
         width: Int = 360,
         height: Int = 740,
+        songs: List<File> = emptyList(),
     ) {
         store = TrainerStore(folder.newFolder())
         store.saveSettings(TrainerSettings(rotationMode = "FOCUS", categoryId = id, questionCount = 50, sessionMode = mode.name))
         store.saveStatistics(statistics)
-        phone = PhoneScreen(store, Language.ENGLISH, width, height)
+        phone = PhoneScreen(store, Language.ENGLISH, width, height, songs = songs)
     }
 
     private companion object {

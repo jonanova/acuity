@@ -51,6 +51,11 @@ class SilentDevice : MixerProvider() {
         /** Sample rates at which the device cannot be opened. */
         val refusedRates: MutableSet<Int> = ConcurrentHashMap.newKeySet()
 
+        /** The sample rate at which it was opened last. */
+        @Volatile
+        var openedAt = 0
+            private set
+
         /** What opening it at one of the [refusedRates] throws. */
         @Volatile
         var refusal: () -> Exception = ::refused
@@ -101,6 +106,7 @@ class SilentDevice : MixerProvider() {
                         val format = arguments[0] as AudioFormat
                         if (format.sampleRate.toInt() in refusedRates) throw refusal()
                         bits = format.sampleSizeInBits
+                        openedAt = format.sampleRate.toInt()
                         null
                     }
 

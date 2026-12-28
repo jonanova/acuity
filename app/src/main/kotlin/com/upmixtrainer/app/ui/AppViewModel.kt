@@ -217,6 +217,17 @@ class AppViewModel(
         _state.update { it.copy(selectedCategories = weak.toSet()) }
     }
 
+    /** Headphones are measured for [perEar], speakers for both together. */
+    fun setPerEarCalibration(perEar: Boolean) = saveProfile(_state.value.profile.copy(perEar = perEar))
+
+    fun clearCalibration() = saveProfile(_state.value.profile.cleared())
+
+    /** Which tones the listener hears. The next session asks about no others. */
+    fun saveProfile(profile: ListeningProfile) {
+        persist { it.copy(profile = profile) }
+        _state.update { it.copy(profile = profile) }
+    }
+
     fun setTracks(tracks: List<MaterialReference>) = _state.update { it.copy(tracks = tracks) }
 
     fun sessionStarted() = _state.update { it.copy(inSession = true, destination = Destination.TRAIN, lastSession = emptyList()) }

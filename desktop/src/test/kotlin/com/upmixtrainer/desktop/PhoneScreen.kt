@@ -8,6 +8,7 @@ import com.upmixtrainer.app.ui.AppViewModel
 import com.upmixtrainer.app.ui.screens.TrainingUiState
 import com.upmixtrainer.app.ui.screens.TrainingViewModel
 import com.upmixtrainer.app.ui.theme.UpmixTrainerTheme
+import com.upmixtrainer.desktop.media.DesktopFileProvider
 import com.upmixtrainer.language.Language
 import com.upmixtrainer.media.BuiltInSignalProvider
 import com.upmixtrainer.media.MaterialCatalog
@@ -15,18 +16,23 @@ import com.upmixtrainer.training.TrainerStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import java.io.File
 
-/** The real app for Android, without a phone. Sizes are in dp, and [letters] is the size of the letters set on the phone. */
-class PhoneScreen(store: TrainerStore, language: Language, width: Int = 360, height: Int = 740, letters: Float = 1f) :
+/**
+ * The real app for Android, without a phone. Sizes are in dp, and [letters] is the size of the letters set on the phone.
+ * It plays [songs], or the built-in ones if there are none.
+ */
+class PhoneScreen(store: TrainerStore, language: Language, width: Int = 360, height: Int = 740, letters: Float = 1f, songs: List<File> = emptyList()) :
     DrawnScreen(2 * width, 2 * height, density = 2f, letters) {
 
     val engine = SilentPhone()
     val app = onUi { AppViewModel(store, language) }
-    val training = onUi { TrainingViewModel(engine, MaterialCatalog(listOf(BuiltInSignalProvider())), scope) }
+    private val files = DesktopFileProvider().also { songs.forEach(it::add) }
+    val training = onUi { TrainingViewModel(engine, MaterialCatalog(listOf(BuiltInSignalProvider(), files)), scope) }
     val state: TrainingUiState get() = training.state.value
 
     init {
-        app.setTracks(BuiltInSignalProvider.SIGNALS)
+        app.setTracks(runBlocking { files.list() }.ifEmpty { BuiltInSignalProvider.SIGNALS })
         show { UpmixTrainerTheme { AcuityApp(app, training, onAddMusic = {}, onRemoveTrack = {}) } }
     }
 
@@ -72,5 +78,9 @@ class SilentPhone : AudioEngine() {
     }
 
     /** What plays now, left and right by turns. Every fade is over by then. */
-    fun heard(): FloatArray = FloatArray(blockFrames * 2).also { block -> repeat(8) { render(block) } }
+    fun heard(blocks: Int = 1): FloatArray {
+        val block = FloatArray(blockFrames * 2)
+        repeat(7) { render(block) }
+        return (1..blocks).map { block.also(::render).copyOf() }.reduce(FloatArray::plus)
+    }
 }

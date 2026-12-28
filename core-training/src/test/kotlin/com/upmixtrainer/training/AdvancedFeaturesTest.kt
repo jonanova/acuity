@@ -102,6 +102,46 @@ class ListeningProfileTest {
         }
     }
 
+    /** Preferences and the manual promise this, for every result a calibration can have. */
+    @Test
+    fun `tones that were not heard are left out, except where too few answers would be left`() {
+        var exceptions = 0
+        for (low in ListeningProfile.LOW_TEST_FREQUENCIES) for (high in ListeningProfile.HIGH_TEST_FREQUENCIES) {
+            val range = EarRange(low, high)
+            val profile = ListeningProfile(left = range, right = range, calibratedEpochMs = 1)
+            for (exercise in CategoryRegistry.availableExercises.filter { it.optionsAreFrequencies }) for (level in exercise.levels) {
+                val where = "${exercise.id}, level ${level.level}, heard $low to $high Hz"
+                val asked = ProfileFilter.apply(level, exercise, profile).optionValues
+                assertTrue("$where: a tone that is too high", asked.all { abs(it) <= high })
+                if (asked.all { range.canHear(abs(it)) }) continue
+                exceptions++
+                assertEquals("$where: all answers or none that is not heard", level.optionValues, asked)
+                assertTrue(where, asked.count { range.canHear(abs(it)) } < ListeningProfile.MINIMUM_OPTIONS)
+            }
+        }
+        assertTrue("without an exception the texts need not name one", exceptions > 0)
+    }
+
+    /** The screen once said "6 cutoffs" above five answers. */
+    @Test
+    fun `the line under the level counts the tones that are left`() {
+        var fewer = 0
+        for (low in ListeningProfile.LOW_TEST_FREQUENCIES) for (high in ListeningProfile.HIGH_TEST_FREQUENCIES) {
+            val range = EarRange(low, high)
+            val profile = ListeningProfile(left = range, right = range, calibratedEpochMs = 1)
+            for (exercise in CategoryRegistry.availableExercises.filter { it.optionsAreFrequencies }) for (level in exercise.levels) {
+                val asked = ProfileFilter.apply(level, exercise, profile)
+                val tones = asked.optionValues.map { abs(it) }.toSet().size
+                for (name in listOf(asked.name.en, asked.name.de)) {
+                    val number = Regex("^(\\d+) (cutoffs|boosts|cuts|bands|Frequenzen|Bänder)").find(name)?.groupValues?.get(1) ?: continue
+                    assertEquals("${exercise.id}, level ${level.level}, heard $low to $high Hz: \"$name\"", tones, number.toInt())
+                    if (asked != level) fewer++
+                }
+            }
+        }
+        assertTrue("no level with a number had anything to leave out", fewer > 0)
+    }
+
     @Test
     fun `the calibration sweep covers the range that actually varies`() {
         assertEquals(20_000.0, ListeningProfile.HIGH_TEST_FREQUENCIES.first(), 1e-9)
