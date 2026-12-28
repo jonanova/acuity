@@ -83,8 +83,8 @@ object Manual {
                     "Mach die Kanalprüfung. Du findest sie in den Einstellungen. Sie zeigt dir, ob links und rechts wirklich links und rechts ankommen.",
                 ),
                 w(
-                    "On Mac and Windows, do the calibration too. It measures which tones you can hear with your headphones. Then the app does not ask you about tones that you cannot hear.",
-                    "Mach auf Mac und Windows auch die Kalibrierung. Sie misst, welche Töne du mit deinen Kopfhörern hörst. Dann fragt dich die App nicht nach Tönen, die du nicht hören kannst.",
+                    "Do the calibration there too. It measures which tones you can hear with your headphones. Then the app leaves out tones that you cannot hear, as long as at least ${ListeningProfile.MINIMUM_OPTIONS} answers are left.",
+                    "Mach dort auch die Kalibrierung. Sie misst, welche Töne du mit deinen Kopfhörern hörst. Dann lässt die App Töne weg, die du nicht hören kannst, solange mindestens ${ListeningProfile.MINIMUM_OPTIONS} Antworten übrig bleiben.",
                 ),
                 w(
                     "Add five to ten songs that you know very well. If you know how a song sounds, you notice at once when something is different.",
@@ -487,9 +487,9 @@ object Manual {
             h("I cannot hear the highest tones", "Ich höre die höchsten Töne nicht"),
             p(
                 "Many people do not hear the highest ones, and the older they get, the more are missing. " +
-                    "On Mac and Windows, do the calibration. After it, the app asks you only about tones that you can hear.",
+                    "Do the calibration in Preferences. After it, the app no longer asks you about those tones.",
                 "Viele Menschen hören die höchsten nicht, und je älter sie werden, desto mehr fehlen. " +
-                    "Mach auf Mac und Windows die Kalibrierung. Danach fragt dich die App nur nach Tönen, die du hören kannst.",
+                    "Mach die Kalibrierung in den Einstellungen. Danach fragt dich die App nicht mehr nach diesen Tönen.",
             ),
             h("I suddenly make more mistakes", "Ich mache plötzlich mehr Fehler"),
             p(

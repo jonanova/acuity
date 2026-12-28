@@ -105,7 +105,7 @@ There are 20 exercises, most of them with eight levels.
 
 ### On the phone
 
-The Android app has the same exercises, levels and help pages.
+The Android app has the same exercises, levels, help pages and hearing calibration.
 
 <p align="center">
   <img src="docs/images/android-question.png" width="30%" alt="Lowpass ID on Android, with the right answer and a tip">
@@ -141,9 +141,9 @@ Use headphones with a cable if you have some, and do not listen too loud.
 
 - The Android app has not been tried on a real phone yet, only in tests that draw and
   use its screens.
-- The hearing calibration, which leaves out tones that you cannot hear, exists only on
-  Windows and Mac.
-- Acuity is not a hearing test and does not replace one.
+- The hearing calibration in Preferences finds out which tones you hear, and leaves out
+  the others, as long as at least 3 answers are left. It is not a hearing test and does
+  not replace one.
 - No person has proofread the German texts yet.
 
 Found a fault, or missing an exercise? [Open an issue](https://github.com/jonanova/acuity/issues).

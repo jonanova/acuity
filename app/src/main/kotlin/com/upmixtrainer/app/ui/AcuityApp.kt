@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -13,6 +14,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import com.upmixtrainer.app.ui.components.AcuityBottomBar
 import com.upmixtrainer.app.ui.components.AcuityTopBar
+import com.upmixtrainer.app.ui.screens.CalibrationScreen
 import com.upmixtrainer.app.ui.screens.ManualScreen
 import com.upmixtrainer.app.ui.screens.PreferencesScreen
 import com.upmixtrainer.app.ui.screens.ProgressScreen
@@ -63,14 +65,19 @@ private fun Shell(
         // A check that goes on after this would be the sound of the next question.
         DisposableEffect(Unit) { onDispose(trainingModel::stopCheck) }
         val training by trainingModel.state.collectAsState()
-        PreferencesScreen(
+        // The calibration ends where it was started, and that is where its result is.
+        val scroll = rememberLazyListState()
+        val calibration = training.calibration
+        if (calibration != null) CalibrationScreen(calibration, trainingModel) else PreferencesScreen(
             state = state,
             model = appModel,
             activeCheck = training.activeCheck,
             onCheck = trainingModel::toggleCheck,
+            onCalibrate = { trainingModel.startCalibration(state.profile, onMeasured = appModel::saveProfile) },
             onAddMusic = onAddMusic,
             onRemoveTrack = onRemoveTrack,
             onClose = appModel::closePreferences,
+            scroll = scroll,
             modifier = Modifier,
         )
         return

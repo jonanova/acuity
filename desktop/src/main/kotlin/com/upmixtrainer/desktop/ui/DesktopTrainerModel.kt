@@ -17,6 +17,9 @@ import com.upmixtrainer.media.MaterialPool
 import com.upmixtrainer.media.ProgramMaterial
 import com.upmixtrainer.media.MaterialReference
 import com.upmixtrainer.media.UnsupportedMaterialException
+import com.upmixtrainer.training.Calibration
+import com.upmixtrainer.training.CalibrationStage
+import com.upmixtrainer.training.CalibrationState
 import com.upmixtrainer.training.CategoryRegistry
 import com.upmixtrainer.training.FocusPlan
 import com.upmixtrainer.training.Instructions
@@ -26,8 +29,6 @@ import com.upmixtrainer.training.ListeningHints
 import com.upmixtrainer.training.MixedPlan
 import com.upmixtrainer.training.RotationMode
 import com.upmixtrainer.training.SessionPlan
-import com.upmixtrainer.training.Ear
-import com.upmixtrainer.training.EarRange
 import com.upmixtrainer.training.ListeningProfile
 import com.upmixtrainer.training.Manual
 import com.upmixtrainer.training.TaskType
@@ -69,70 +70,6 @@ import java.io.File
 
 /** Outcome of the question just answered, for the verdict banner. */
 enum class Verdict { NONE, CORRECT, WRONG }
-
-/** Stages of the calibration wizard, in the order they run. */
-enum class CalibrationStage { SET_LEVEL, HIGH_END, LOW_END, DONE }
-
-/**
- * Progress through the headphone calibration wizard.
- *
- * Calibration is per listening setup rather than per person: a tone you cannot
- * hear might be your ears or might be your headphones, and for choosing which
- * options to offer the distinction does not matter. What does matter is that
- * the answer changes completely when you change headphones.
- *
- * The level step comes first and is not optional. A frequency range measured
- * at whatever volume happened to be set is not a measurement of the setup, it
- * is a measurement of the volume knob, and every result after it would inherit
- * that error.
- */
-data class CalibrationState(
-    val stage: CalibrationStage,
-    val ear: Ear,
-    val index: Int = 0,
-    val frequencyHz: Double = 0.0,
-    val trimDb: Double = -12.0,
-    val leftHigh: Double? = null,
-    val leftLow: Double? = null,
-    val rightHigh: Double? = null,
-    val rightLow: Double? = null,
-) {
-    val prompt: Words
-        get() = when (stage) {
-            CalibrationStage.SET_LEVEL -> Words("Set a comfortable volume", "Stell eine angenehme Lautstärke ein")
-            CalibrationStage.HIGH_END, CalibrationStage.LOW_END ->
-                ear.label + Words(": can you hear this tone?", ": Hörst du diesen Ton?")
-            CalibrationStage.DONE -> Words("Done", "Fertig")
-        }
-
-    val explanation: Words
-        get() = when (stage) {
-            CalibrationStage.SET_LEVEL -> Words(
-                "Turn it up until you hear this noise clearly and it is still pleasant, so that you could " +
-                    "listen for an hour. Do not change the volume after that. If it is too quiet, " +
-                    "you miss tones that you could really hear.",
-                "Dreh lauter, bis du dieses Rauschen deutlich hörst und es noch angenehm ist, so dass du eine " +
-                    "Stunde zuhören könntest. Verstell die Lautstärke danach nicht mehr. Ist sie zu leise, " +
-                    "überhörst du Töne, die du eigentlich hören kannst.",
-            )
-
-            CalibrationStage.HIGH_END -> Words(
-                "The tones start very high and get lower. Not hearing one is not a mistake. " +
-                    "If you say yes without hearing it, the app will ask you about sounds that you cannot hear.",
-                "Die Töne fangen ganz hoch an und werden tiefer. Einen Ton nicht zu hören, ist kein Fehler. " +
-                    "Sagst du ja, ohne ihn zu hören, fragt dich die App nach Klängen, die du nicht hören kannst.",
-            )
-
-            CalibrationStage.LOW_END -> Words(
-                "Now the tones start very deep and get higher. Small headphones cannot play the deepest ones, " +
-                    "so it is normal to hear nothing at first.",
-                "Jetzt fangen die Töne ganz tief an und werden höher. Kleine Kopfhörer können die tiefsten nicht spielen. " +
-                    "Es ist also normal, dass du am Anfang nichts hörst.",
-            )
-
-            CalibrationStage.DONE -> Words.NONE
-        }
-}
 
 /** Which processed version is being auditioned after the answer is revealed. */
 enum class AuditionTarget { NONE, CORRECT, CHOSEN }
@@ -303,6 +240,9 @@ class DesktopTrainerModel(
     /** The next question being prepared; rendering a mix check takes about a second. */
     private var loading: Job? = null
     private var questionShownAt = 0L
+
+    /** Of the track in the question. A test signal can need another one meanwhile. */
+    private var questionSampleRate = SAMPLE_RATE
     private var countdown: Job? = null
     private var countdownStarted = false
 
@@ -731,6 +671,7 @@ class DesktopTrainerModel(
      */
     private fun retargetEngine(material: ProgramMaterial, effect: StereoEffect) {
         openOutput(material.metadata.sampleRate)
+        questionSampleRate = material.metadata.sampleRate
         engine.setSource(material.loop)
         // Effects hold coefficients designed for one rate, so this has to
         // happen after any restart, not before.
@@ -849,6 +790,7 @@ class DesktopTrainerModel(
                     null
                 }
                 openOutput(material.metadata.sampleRate)
+                questionSampleRate = material.metadata.sampleRate
 
                 currentQuestion = question
                 currentLevel = presentation.level
@@ -1549,7 +1491,7 @@ class DesktopTrainerModel(
 
     /** Plays a signal without any processing. An open question waits until [endTestSignal]. */
     private fun playTestSignal(build: (sampleRate: Int) -> LoopBuffer) {
-        if (!engine.isRunning) engine.start(SAMPLE_RATE)
+        if (!engine.isRunning || engine.sampleRate < Calibration.MIN_SAMPLE_RATE) openOutput(SAMPLE_RATE)
         engine.testSignal = build(engine.sampleRate)
         _state.update { it.copy(isPaused = false) }
     }
@@ -1558,6 +1500,11 @@ class DesktopTrainerModel(
     private fun endTestSignal() {
         if (_state.value.inSession && currentQuestion != null) {
             engine.testSignal = null
+            try {
+                openOutput(questionSampleRate)
+            } catch (e: AudioOutputUnavailableException) {
+                _state.update { it.copy(message = e.userFacingMessage) }
+            }
             _state.update { it.copy(isPaused = engine.isPaused) }
         } else {
             engine.stop()
@@ -1585,189 +1532,30 @@ class DesktopTrainerModel(
 
     // --- Calibration ------------------------------------------------------
 
-    /**
-     * Begins calibration with the level step.
-     *
-     * Nothing is measured until the listener has set a sensible level, because
-     * a range measured too quietly describes the volume setting rather than the
-     * setup.
-     */
+    /** Preferences steps aside: calibration is a wizard that wants the whole window. */
     fun startCalibration() {
-        _state.update {
-            it.copy(
-                // Preferences steps aside: calibration is a wizard that wants
-                // the whole window, and leaving the modal open behind it means
-                // cancelling drops you back onto a stale dialog.
-                showPreferences = false,
-                calibration = CalibrationState(
-                    stage = CalibrationStage.SET_LEVEL,
-                    ear = Ear.BOTH,
-                    trimDb = it.outputTrimDb,
-                ),
-            )
-        }
-        playReferenceNoise()
+        closePreferences()
+        calibrate(CalibrationState(profile.perEar))
     }
 
-    private fun playReferenceNoise() {
+    fun confirmCalibrationLevel() = calibrate(_state.value.calibration?.levelIsSet())
+
+    fun answerCalibration(heard: Boolean) = calibrate(_state.value.calibration?.answered(heard))
+
+    /** Shows and plays [step]. After the last one the result is saved. */
+    private fun calibrate(step: CalibrationState?) {
+        if (step == null) return
+        if (step.stage == CalibrationStage.DONE) {
+            cancelCalibration()
+            saveProfile(step.addTo(profile, _state.value.outputTrimDb))
+            _state.update { it.copy(message = Words("Measured. You hear: ", "Gemessen. Du hörst: ") + profile.describe() + ".") }
+            return
+        }
+        _state.update { it.copy(calibration = step) }
         try {
-            playTestSignal {
-                ChannelCheckSignal.referenceNoise(it, targetDbfsRms = ListeningProfile.REFERENCE_LEVEL_DBFS)
-            }
+            playTestSignal { checkNotNull(step.signal(it)) }
         } catch (e: AudioOutputUnavailableException) {
             _state.update { it.copy(message = e.userFacingMessage, calibration = null) }
-        }
-    }
-
-    private fun playCalibrationTone(frequencyHz: Double, ear: Ear) {
-        try {
-            playTestSignal {
-                ChannelCheckSignal.tone(
-                    frequencyHz = frequencyHz,
-                    sampleRate = it,
-                    amplitude = decibelsToAmplitude(ListeningProfile.REFERENCE_LEVEL_DBFS),
-                    leftEnabled = ear != Ear.RIGHT,
-                    rightEnabled = ear != Ear.LEFT,
-                )
-            }
-        } catch (e: AudioOutputUnavailableException) {
-            _state.update { it.copy(message = e.userFacingMessage, calibration = null) }
-        }
-    }
-
-    /** Tones are generated at the same reference level as the noise. */
-    private fun decibelsToAmplitude(dbfs: Double): Double = Math.pow(10.0, dbfs / 20.0)
-
-    /** Level step: the listener has set a level they are happy to work at. */
-    fun confirmCalibrationLevel() {
-        val state = _state.value.calibration ?: return
-        if (state.stage != CalibrationStage.SET_LEVEL) return
-
-        val firstEar = if (_state.value.profile.perEar) Ear.LEFT else Ear.BOTH
-        val frequency = ListeningProfile.HIGH_TEST_FREQUENCIES.first()
-        _state.update {
-            it.copy(
-                calibration = state.copy(
-                    stage = CalibrationStage.HIGH_END,
-                    ear = firstEar,
-                    index = 0,
-                    frequencyHz = frequency,
-                    trimDb = it.outputTrimDb,
-                ),
-            )
-        }
-        playCalibrationTone(frequency, firstEar)
-    }
-
-    /** Records whether the current calibration tone was audible. */
-    fun answerCalibration(heard: Boolean) {
-        val state = _state.value.calibration ?: return
-        if (state.stage == CalibrationStage.SET_LEVEL) return
-
-        val sweep = if (state.stage == CalibrationStage.HIGH_END) {
-            ListeningProfile.HIGH_TEST_FREQUENCIES
-        } else {
-            ListeningProfile.LOW_TEST_FREQUENCIES
-        }
-
-        // The first audible tone in the sweep is the edge of the range.
-        if (heard) {
-            advance(state, state.frequencyHz)
-            return
-        }
-
-        val next = state.index + 1
-        if (next >= sweep.size) {
-            // Nothing in the sweep was audible: take the last value tried, so
-            // the range is narrow rather than unknown.
-            advance(state, sweep.last())
-            return
-        }
-
-        val frequency = sweep[next]
-        _state.update {
-            it.copy(calibration = state.copy(index = next, frequencyHz = frequency))
-        }
-        playCalibrationTone(frequency, state.ear)
-    }
-
-    /** Stores the edge just found and moves to the next stage or ear. */
-    private fun advance(state: CalibrationState, edgeHz: Double) {
-        val perEar = _state.value.profile.perEar
-
-        val updated = when {
-            state.stage == CalibrationStage.HIGH_END && state.ear != Ear.RIGHT ->
-                state.copy(leftHigh = edgeHz)
-
-            state.stage == CalibrationStage.HIGH_END ->
-                state.copy(rightHigh = edgeHz)
-
-            state.ear != Ear.RIGHT -> state.copy(leftLow = edgeHz)
-
-            else -> state.copy(rightLow = edgeHz)
-        }
-
-        // Order: left high, left low, right high, right low.
-        val next = when {
-            updated.stage == CalibrationStage.HIGH_END ->
-                updated.copy(
-                    stage = CalibrationStage.LOW_END,
-                    index = 0,
-                    frequencyHz = ListeningProfile.LOW_TEST_FREQUENCIES.first(),
-                )
-
-            perEar && updated.ear == Ear.LEFT ->
-                updated.copy(
-                    stage = CalibrationStage.HIGH_END,
-                    ear = Ear.RIGHT,
-                    index = 0,
-                    frequencyHz = ListeningProfile.HIGH_TEST_FREQUENCIES.first(),
-                )
-
-            else -> updated.copy(stage = CalibrationStage.DONE)
-        }
-
-        if (next.stage == CalibrationStage.DONE) {
-            finishCalibration(next)
-            return
-        }
-
-        _state.update { it.copy(calibration = next) }
-        playCalibrationTone(next.frequencyHz, next.ear)
-    }
-
-    private fun finishCalibration(state: CalibrationState) {
-        endTestSignal()
-
-        val leftRange = EarRange(
-            lowestHz = state.leftLow ?: ListeningProfile.DEFAULT_LOW_HZ,
-            highestHz = state.leftHigh ?: ListeningProfile.DEFAULT_HIGH_HZ,
-        )
-        // In speaker mode only one measurement is taken and both ears share it.
-        val rightRange = if (_state.value.profile.perEar) {
-            EarRange(
-                lowestHz = state.rightLow ?: leftRange.lowestHz,
-                highestHz = state.rightHigh ?: leftRange.highestHz,
-            )
-        } else {
-            leftRange
-        }
-
-        val updated = profile.copy(
-            left = leftRange,
-            right = rightRange,
-            referenceTrimDb = _state.value.outputTrimDb,
-            calibratedEpochMs = System.currentTimeMillis(),
-        )
-        profile = updated
-        persistSettings { it.copy(profile = updated) }
-
-        _state.update {
-            it.copy(
-                calibration = null,
-                profile = updated,
-                message = Words("Measured. You hear: ", "Gemessen. Du hörst: ") + updated.describe() + ".",
-            )
         }
     }
 
@@ -1776,15 +1564,11 @@ class DesktopTrainerModel(
         _state.update { it.copy(calibration = null) }
     }
 
-    fun setPerEarCalibration(perEar: Boolean) {
-        val updated = profile.copy(perEar = perEar)
-        profile = updated
-        persistSettings { it.copy(profile = updated) }
-        _state.update { it.copy(profile = updated) }
-    }
+    fun setPerEarCalibration(perEar: Boolean) = saveProfile(profile.copy(perEar = perEar))
 
-    fun clearCalibration() {
-        val updated = ListeningProfile.untested(profile.name, profile.perEar)
+    fun clearCalibration() = saveProfile(profile.cleared())
+
+    private fun saveProfile(updated: ListeningProfile) {
         profile = updated
         persistSettings { it.copy(profile = updated) }
         _state.update { it.copy(profile = updated) }

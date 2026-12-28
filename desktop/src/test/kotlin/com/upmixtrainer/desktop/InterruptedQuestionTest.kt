@@ -64,6 +64,30 @@ class InterruptedQuestionTest : ScreenTest() {
         }
     }
 
+    @Test
+    fun `a channel check does not seem to go on after a calibration`() {
+        open(DYNAMICS)
+        act { openPreferences() }
+        act { playCheck(ChannelCheck.LEFT_ONLY) }
+        act { startCalibration() }
+        act { cancelCalibration() }
+        assertFalse(screen.isPlaying)
+        assertNull(state.activeCheck)
+    }
+
+    @Test
+    fun `a song with a low sample rate does not make the highest tones deeper`() {
+        start(DYNAMICS, tracks = listOf(writeSteadyTone(File(folder.root, "low.wav"), sampleRate = 22_050)))
+        val before = SilentDevice.level()
+        act { startCalibration() }
+        act { confirmCalibrationLevel() }
+        val asked = checkNotNull(state.calibration?.frequencyHz)
+        assertTrue("$asked Hz cannot be played at ${SilentDevice.openedAt} Hz", SilentDevice.openedAt > 2 * asked)
+        act { cancelCalibration() }
+        assertEquals("the question goes on at another speed", 22_050, SilentDevice.openedAt)
+        assertEquals(before, SilentDevice.level(), before * 0.01)
+    }
+
     /** "1" is wrong about every other time. */
     private fun answerWrong() {
         while (true) {

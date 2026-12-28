@@ -135,7 +135,7 @@ class FeedbackNotchExercise : Exercise {
                 else -> MaterialDifficulty.HARD
             },
             parameter = rung.loopGainDb,
-            name = rung.description,
+            title = rung.description,
         )
     }
 
@@ -500,7 +500,7 @@ class MixBalanceExercise : Exercise {
             optionValues = (0 until rung.channels).map { it.toDouble() },
             materialDifficulty = MaterialDifficulty.MEDIUM,
             parameter = rung.spreadDb,
-            name = rung.description,
+            title = rung.description,
         )
     }
 

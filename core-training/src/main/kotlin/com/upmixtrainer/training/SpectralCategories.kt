@@ -60,9 +60,9 @@ class LowpassIdExercise : FrequencyExercise() {
 
     override val levels: List<LevelDefinition> = listOf(
         // Early levels: few options, octaves apart, steep slope, easy material.
-        LevelDefinition(1, listOf(250.0, 1000.0, 4000.0), MaterialDifficulty.EASY, 48.0, Words("3 cutoffs, 2 octaves apart", "3 Frequenzen, 2 Oktaven Abstand")),
-        LevelDefinition(2, listOf(250.0, 500.0, 1000.0, 2000.0, 4000.0), MaterialDifficulty.EASY, 48.0, Words("5 cutoffs, 1 octave apart", "5 Frequenzen, 1 Oktave Abstand")),
-        LevelDefinition(3, listOf(250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0), MaterialDifficulty.EASY, 48.0, Words("6 cutoffs, 1 octave apart", "6 Frequenzen, 1 Oktave Abstand")),
+        LevelDefinition(1, listOf(250.0, 1000.0, 4000.0), MaterialDifficulty.EASY, 48.0, Words("# cutoffs, 2 octaves apart", "# Frequenzen, 2 Oktaven Abstand")),
+        LevelDefinition(2, listOf(250.0, 500.0, 1000.0, 2000.0, 4000.0), MaterialDifficulty.EASY, 48.0, Words("# cutoffs, 1 octave apart", "# Frequenzen, 1 Oktave Abstand")),
+        LevelDefinition(3, listOf(250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0), MaterialDifficulty.EASY, 48.0, Words("# cutoffs, 1 octave apart", "# Frequenzen, 1 Oktave Abstand")),
         LevelDefinition(4, ThirdOctave.centresIn(250.0..8000.0).filterIndexed { i, _ -> i % 2 == 0 }, MaterialDifficulty.MEDIUM, 48.0, Words("2/3-octave spacing", "2/3 Oktave Abstand")),
         LevelDefinition(5, ThirdOctave.centresIn(160.0..12500.0).filterIndexed { i, _ -> i % 2 == 0 }, MaterialDifficulty.MEDIUM, 24.0, Words("Wider range, 24 dB/oct", "Größerer Bereich, 24 dB/Oktave")),
         LevelDefinition(6, ThirdOctave.centresIn(160.0..12500.0), MaterialDifficulty.MEDIUM, 24.0, Words("1/3 octave apart", "1/3 Oktave Abstand")),
@@ -101,9 +101,9 @@ class HighpassIdExercise : FrequencyExercise() {
 
     /** From 100 Hz: small speakers play so little below it that nothing seems to be missing. */
     override val levels: List<LevelDefinition> = listOf(
-        LevelDefinition(1, listOf(100.0, 400.0, 1600.0), MaterialDifficulty.EASY, 48.0, Words("3 cutoffs, 2 octaves apart", "3 Frequenzen, 2 Oktaven Abstand")),
-        LevelDefinition(2, listOf(100.0, 200.0, 400.0, 800.0, 1600.0), MaterialDifficulty.EASY, 48.0, Words("5 cutoffs, 1 octave apart", "5 Frequenzen, 1 Oktave Abstand")),
-        LevelDefinition(3, listOf(100.0, 200.0, 400.0, 800.0, 1600.0, 3150.0), MaterialDifficulty.EASY, 48.0, Words("6 cutoffs, 1 octave apart", "6 Frequenzen, 1 Oktave Abstand")),
+        LevelDefinition(1, listOf(100.0, 400.0, 1600.0), MaterialDifficulty.EASY, 48.0, Words("# cutoffs, 2 octaves apart", "# Frequenzen, 2 Oktaven Abstand")),
+        LevelDefinition(2, listOf(100.0, 200.0, 400.0, 800.0, 1600.0), MaterialDifficulty.EASY, 48.0, Words("# cutoffs, 1 octave apart", "# Frequenzen, 1 Oktave Abstand")),
+        LevelDefinition(3, listOf(100.0, 200.0, 400.0, 800.0, 1600.0, 3150.0), MaterialDifficulty.EASY, 48.0, Words("# cutoffs, 1 octave apart", "# Frequenzen, 1 Oktave Abstand")),
         LevelDefinition(4, ThirdOctave.centresIn(100.0..2500.0).filterIndexed { i, _ -> i % 2 == 0 }, MaterialDifficulty.MEDIUM, 48.0, Words("2/3-octave spacing", "2/3 Oktave Abstand")),
         LevelDefinition(5, ThirdOctave.centresIn(100.0..4000.0).filterIndexed { i, _ -> i % 2 == 0 }, MaterialDifficulty.MEDIUM, 24.0, Words("Wider range, 24 dB/oct", "Größerer Bereich, 24 dB/Oktave")),
         LevelDefinition(6, ThirdOctave.centresIn(100.0..4000.0), MaterialDifficulty.MEDIUM, 24.0, Words("1/3 octave apart", "1/3 Oktave Abstand")),
@@ -154,13 +154,13 @@ class BandIdExercise : FrequencyExercise() {
 
     override val levels: List<LevelDefinition> = listOf(
         // Two wide-apart boosts, large gain: the shape from the screenshots.
-        LevelDefinition(1, listOf(100.0, 3150.0), MaterialDifficulty.EASY, 6.0, Words("Two boosts", "Zwei Bänder, lauter")),
+        LevelDefinition(1, listOf(100.0, 3150.0), MaterialDifficulty.EASY, 6.0, Words("# boosts", "# Bänder, lauter")),
         // Same bands as cuts; cuts are harder to hear than boosts.
-        LevelDefinition(2, listOf(-100.0, -3150.0), MaterialDifficulty.EASY, 6.0, Words("Two cuts", "Zwei Bänder, leiser")),
+        LevelDefinition(2, listOf(-100.0, -3150.0), MaterialDifficulty.EASY, 6.0, Words("# cuts", "# Bänder, leiser")),
         // Boosts and cuts mixed: polarity now matters as well as frequency.
-        LevelDefinition(3, listOf(100.0, 3150.0, -100.0, -3150.0), MaterialDifficulty.EASY, 6.0, Words("Two bands, boost or cut", "Zwei Bänder, lauter oder leiser")),
-        LevelDefinition(4, listOf(63.0, 250.0, 1000.0, 4000.0), MaterialDifficulty.MEDIUM, 6.0, Words("Four boosts", "Vier Bänder, lauter")),
-        LevelDefinition(5, listOf(63.0, 250.0, 1000.0, 4000.0, -63.0, -250.0, -1000.0, -4000.0), MaterialDifficulty.MEDIUM, 6.0, Words("Four bands, boost or cut", "Vier Bänder, lauter oder leiser")),
+        LevelDefinition(3, listOf(100.0, 3150.0, -100.0, -3150.0), MaterialDifficulty.EASY, 6.0, Words("# bands, boost or cut", "# Bänder, lauter oder leiser")),
+        LevelDefinition(4, listOf(63.0, 250.0, 1000.0, 4000.0), MaterialDifficulty.MEDIUM, 6.0, Words("# boosts", "# Bänder, lauter")),
+        LevelDefinition(5, listOf(63.0, 250.0, 1000.0, 4000.0, -63.0, -250.0, -1000.0, -4000.0), MaterialDifficulty.MEDIUM, 6.0, Words("# bands, boost or cut", "# Bänder, lauter oder leiser")),
         LevelDefinition(6, ThirdOctave.centresIn(63.0..8000.0).filterIndexed { i, _ -> i % 3 == 0 }, MaterialDifficulty.MEDIUM, 4.0, Words("1 octave apart, +4 dB", "1 Oktave Abstand, +4 dB")),
         LevelDefinition(7, ThirdOctave.centresIn(80.0..12500.0).filterIndexed { i, _ -> i % 2 == 0 }, MaterialDifficulty.HARD, 3.0, Words("2/3-octave spacing, +3 dB", "2/3 Oktave Abstand, +3 dB")),
         LevelDefinition(8, ThirdOctave.centresIn(100.0..12500.0), MaterialDifficulty.HARD, 3.0, Words("1/3 octave apart, +3 dB", "1/3 Oktave Abstand, +3 dB"))

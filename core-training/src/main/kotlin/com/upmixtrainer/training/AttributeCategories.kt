@@ -65,7 +65,7 @@ abstract class DirectionAttributeExercise(
                     else -> MaterialDifficulty.HARD
                 },
                 parameter = magnitude,
-                name = Words.figure("${formatMagnitude(magnitude)} dB ") + Words("shift", "Unterschied"),
+                title = Words.figure("${formatMagnitude(magnitude)} dB ") + Words("shift", "Unterschied"),
             )
         }
     }
@@ -172,7 +172,7 @@ abstract class AmountAttributeExercise : Exercise {
                     else -> MaterialDifficulty.HARD
                 },
                 // From there on only one amount is asked about; see intervalValue.
-                name = if (index + 1 < discriminationFromLevel) levelName(values)
+                title = if (index + 1 < discriminationFromLevel) levelName(values)
                 else Words("Which of two has it, ", "Wo ist es zu hören? ") + formatValue(values.min()),
             )
         }

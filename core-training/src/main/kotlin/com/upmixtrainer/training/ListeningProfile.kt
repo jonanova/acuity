@@ -19,11 +19,11 @@ data class EarRange(
         ThirdOctave.format(lowestHz) + Words(" to ", " bis ") + ThirdOctave.format(highestHz)
 }
 
-/** Which ear a calibration step is testing. */
-enum class Ear(val label: Words) {
-    LEFT(Words("Left", "Links")),
-    RIGHT(Words("Right", "Rechts")),
-    BOTH(Words("Both", "Beide")),
+/** Which ear a calibration step is testing, and so which sides play. */
+enum class Ear(val label: Words, val left: Boolean, val right: Boolean) {
+    LEFT(Words("Left", "Links"), left = true, right = false),
+    RIGHT(Words("Right", "Rechts"), left = false, right = true),
+    BOTH(Words("Both", "Beide"), left = true, right = true),
 }
 
 /**
@@ -116,6 +116,9 @@ data class ListeningProfile(
             return ThirdOctave.format(low) + " \u2013 " + ThirdOctave.format(high)
         }
 
+    /** The same setup without its measurement. */
+    fun cleared(): ListeningProfile = untested(name, perEar)
+
     /** Human-readable summary for the settings screen. */
     fun describe(): Words = when {
         !isCalibrated -> Words("Not measured yet: you get questions about all sounds.", "Noch nicht gemessen: Du bekommst Fragen zu allen Tönen.")
@@ -177,7 +180,9 @@ object ProfileFilter {
 
     /**
      * Returns [level] with any inaudible options removed, or unchanged if the
-     * exercise's options are not frequencies.
+     * exercise's options are not frequencies, or if fewer than
+     * [ListeningProfile.MINIMUM_OPTIONS] would be left. The app and the manual
+     * tell the listener about that exception.
      */
     fun apply(level: LevelDefinition, exercise: Exercise, profile: ListeningProfile?): LevelDefinition {
         if (profile == null || !profile.isCalibrated) return level

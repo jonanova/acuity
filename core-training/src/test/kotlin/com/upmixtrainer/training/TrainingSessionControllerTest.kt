@@ -14,6 +14,8 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
+import kotlin.random.Random
 
 class TrainingSessionControllerTest {
 
@@ -58,6 +60,33 @@ class TrainingSessionControllerTest {
         }
         assertEquals(15, asked)
         assertTrue(controller.isComplete)
+    }
+
+    /** The answers and the plot once came from two lists, and only the plot left something out. */
+    @Test
+    fun `no question is about a tone that the listener cannot hear, and the plot shows the same answers`() = runBlocking {
+        val range = EarRange(125.0, 6300.0)
+        val profile = ListeningProfile(left = range, right = range, calibratedEpochMs = 1)
+        val shortened = mutableSetOf<String>()
+        for (exercise in CategoryRegistry.availableExercises.filter { it.optionsAreFrequencies }) for (level in exercise.levels) for (seed in 1..8) {
+            val audible = level.optionValues.filter { range.canHear(abs(it)) }
+            // With fewer than three answers it would only be guessing.
+            val expected = if (audible.size < 3) level.optionValues else audible
+            if (expected != level.optionValues) shortened += exercise.id
+
+            val where = "${exercise.id}, level ${level.level}"
+            val asked = TrainingSessionController(
+                plan = FocusPlan(exercise.id),
+                pool = MaterialPool(tracks),
+                startLevels = mapOf(exercise.id to level.level),
+                profile = profile,
+                random = Random(seed),
+            ).nextQuestion(::load)!!
+            assertEquals("$where: the plot", expected, asked.level.optionValues)
+            if (asked.question.isMatch) assertTrue("$where: ${asked.question.matchTarget} Hz", asked.question.matchTarget in expected)
+            else assertEquals(where, expected, asked.question.options.map { it.value })
+        }
+        assertEquals("exercises with something to leave out", 5, shortened.size)
     }
 
     @Test

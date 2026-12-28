@@ -107,6 +107,7 @@ class TrainingSessionController(
             // so it never finishes early; the controller owns when to stop.
             config = config.copy(startLevel = startLevels[categoryId] ?: config.startLevel),
             random = random,
+            profile = profile,
         )
     }
 
@@ -167,8 +168,7 @@ class TrainingSessionController(
         // Placing the switch here rather than in each front end means no
         // caller can get it wrong, and a future one cannot reintroduce the
         // fault by forgetting.
-        val rawLevel = exercise.levels.first { it.level == question.level }
-        val level = ProfileFilter.apply(rawLevel, exercise, profile)
+        val level = engine.level(question.level)
 
         val prepared = withContext(Dispatchers.Default) {
             // An exercise that renders its own versions brings its own reference

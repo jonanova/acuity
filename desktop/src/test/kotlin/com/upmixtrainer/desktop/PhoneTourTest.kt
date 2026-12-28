@@ -4,6 +4,7 @@ import com.upmixtrainer.app.ui.Destination
 import com.upmixtrainer.language.Language
 import com.upmixtrainer.language.tr
 import com.upmixtrainer.training.AppInfo
+import com.upmixtrainer.training.CalibrationStage
 import com.upmixtrainer.training.CategoryRegistry
 import com.upmixtrainer.training.Manual
 import com.upmixtrainer.training.TrainerSettings
@@ -52,6 +53,50 @@ abstract class PhoneTour(private val language: Language) {
         phone.act { phone.app.navigateTo(Destination.PROGRESS) }
         visit("progress-after-a-session")
         report.assertNoProblems()
+    }
+
+    /** Each step in every shape of phone, and what is said about the result. The left ear hears less than the right one. */
+    @Test
+    fun `the calibration is whole and makes sense`() {
+        report = TourReport(language, "android/calibration")
+        for ((shape, open) in mapOf(
+            "" to { open(TrainerStore(folder.newFolder())) },
+            "on-its-side-" to { open(TrainerStore(folder.newFolder()), height = 320, width = USUAL) },
+            "large-letters-" to { open(TrainerStore(folder.newFolder()), letters = 1.5f) },
+        )) {
+            open()
+            measure { visit("$shape$it") }
+        }
+
+        for (perEar in listOf(true, false)) {
+            val store = TrainerStore(folder.newFolder())
+            open(store)
+            phone.act { phone.app.setPerEarCalibration(perEar) }
+            measure {}
+            open(store, HIGH)
+            val name = if (perEar) "headphones" else "speakers"
+            visit("measured-with-$name-train")
+            phone.act { phone.app.openPreferences() }
+            visit("measured-with-$name-preferences")
+            open(store, HIGH, letters = 1.5f)
+            phone.act { phone.app.openPreferences() }
+            visit("large-letters-measured-with-$name-preferences")
+        }
+        report.assertNoProblems()
+    }
+
+    private fun measure(eachStep: (name: String) -> Unit) {
+        phone.act { phone.app.openPreferences() }
+        phone.act { phone.training.startCalibration(phone.app.state.value.profile, phone.app::saveProfile) }
+        eachStep("volume")
+        phone.act { phone.training.confirmCalibrationLevel() }
+        while (true) {
+            val step = phone.state.calibration ?: break
+            eachStep("${step.ear}-${step.stage}")
+            val misses = if (step.ear.left && step.stage == CalibrationStage.HIGH_END) 6 else 2
+            repeat(misses) { phone.act { phone.training.answerCalibration(false) } }
+            phone.act { phone.training.answerCalibration(true) }
+        }
     }
 
     /** Every exercise at its first and last level, before and after a mistake. */
@@ -125,9 +170,9 @@ abstract class PhoneTour(private val language: Language) {
         saveSettings(TrainerSettings(rotationMode = "FOCUS", categoryId = categoryId, questionCount = 20, sessionMode = mode.name))
     }
 
-    private fun open(store: TrainerStore, height: Int = USUAL) {
+    private fun open(store: TrainerStore, height: Int = USUAL, width: Int = 360, letters: Float = 1f) {
         close()
-        phone = PhoneScreen(store, language, height = height)
+        phone = PhoneScreen(store, language, width, height, letters)
     }
 
     private fun begin() = phone.tap(tr("Start session", "Training starten"))

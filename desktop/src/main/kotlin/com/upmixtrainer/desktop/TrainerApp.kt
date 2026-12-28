@@ -54,7 +54,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.upmixtrainer.desktop.ui.ComparisonControl
-import com.upmixtrainer.desktop.ui.CalibrationStage
 import com.upmixtrainer.desktop.ui.CountdownBar
 import com.upmixtrainer.desktop.ui.DiscriminationControl
 import com.upmixtrainer.desktop.ui.FaderBank
@@ -82,8 +81,12 @@ import com.upmixtrainer.language.Language
 import com.upmixtrainer.language.Words
 import com.upmixtrainer.language.tr
 import com.upmixtrainer.media.MaterialReference
+import com.upmixtrainer.training.Calibration
+import com.upmixtrainer.training.CalibrationStage
+import com.upmixtrainer.training.CalibrationState
 import com.upmixtrainer.training.CategoryRegistry
 import com.upmixtrainer.training.CategoryStatus
+import com.upmixtrainer.training.Ear
 import com.upmixtrainer.training.RotationMode
 import com.upmixtrainer.training.TrainingMode
 import kotlin.math.ceil
@@ -725,7 +728,7 @@ private fun AnswerGrid(state: DesktopUiState, model: DesktopTrainerModel, room: 
  */
 @Composable
 private fun CalibrationDialog(
-    state: com.upmixtrainer.desktop.ui.CalibrationState,
+    state: CalibrationState,
     outputTrimDb: Double,
     onTrimChange: (Double) -> Unit,
     onConfirmLevel: () -> Unit,
@@ -746,7 +749,7 @@ private fun CalibrationDialog(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Text(
-                    tr("CALIBRATION", "KALIBRIERUNG"),
+                    Calibration.HEADING.text.uppercase(),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     color = TrainerColours.Accent,
@@ -783,7 +786,7 @@ private fun CalibrationDialog(
                     ) {
                         EarIndicator(state.ear)
                         Text(
-                            "${state.frequencyHz.toInt()} Hz",
+                            state.frequency.text,
                             fontSize = 32.sp,
                             fontWeight = FontWeight.Bold,
                             color = TrainerColours.Accent,
@@ -797,21 +800,21 @@ private fun CalibrationDialog(
                     Button(
                         onClick = onConfirmLevel,
                         modifier = Modifier.fillMaxWidth().height(44.dp),
-                    ) { Text(tr("This is comfortable", "So ist es angenehm")) }
+                    ) { Text(Calibration.LEVEL_IS_SET.text) }
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
                             onClick = onHeard,
                             modifier = Modifier.weight(1f).height(44.dp),
-                        ) { Text(tr("I can hear it", "Ich höre ihn")) }
+                        ) { Text(Calibration.HEARD.text) }
                         OutlinedButton(
                             onClick = onNotHeard,
                             modifier = Modifier.weight(1f).height(44.dp),
-                        ) { Text(tr("I hear nothing", "Ich höre nichts")) }
+                        ) { Text(Calibration.NOT_HEARD.text) }
                     }
                 }
 
-                TextButton(onClick = onCancel) { Text(tr("Cancel", "Abbrechen"), fontSize = 11.sp) }
+                TextButton(onClick = onCancel) { Text(Calibration.CANCEL.text, fontSize = 11.sp) }
             }
         }
     }
@@ -819,14 +822,9 @@ private fun CalibrationDialog(
 
 /** Shows which ear is being driven, so a wrongly-worn headphone is obvious. */
 @Composable
-private fun EarIndicator(ear: com.upmixtrainer.training.Ear) {
+private fun EarIndicator(ear: Ear) {
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        for (side in listOf("L", "R")) {
-            val active = when (ear) {
-                com.upmixtrainer.training.Ear.LEFT -> side == "L"
-                com.upmixtrainer.training.Ear.RIGHT -> side == "R"
-                com.upmixtrainer.training.Ear.BOTH -> true
-            }
+        for ((side, active) in listOf("L" to ear.left, "R" to ear.right)) {
             Box(
                 Modifier
                     .size(30.dp)

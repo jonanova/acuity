@@ -8,6 +8,7 @@ import com.upmixtrainer.media.BandChannel
 import com.upmixtrainer.media.BandSong
 import com.upmixtrainer.media.RECORDINGS
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.random.Random
@@ -87,7 +88,18 @@ class EveryTextTest {
             ListeningProfile(left = range, right = range, calibratedEpochMs = 1),
             ListeningProfile(left = range, right = EarRange(63.0, 6_300.0), calibratedEpochMs = 1),
             ListeningProfile(perEar = false, left = range, right = range, calibratedEpochMs = 1),
-        )) add("profile", profile.describe(), profile.usableRangeLabel)
+        )) add("profile", profile.describe(), profile.usableRangeLabel, Calibration.result(profile), Calibration.start(profile))
+
+        for (perEar in listOf(true, false)) {
+            var step = CalibrationState(perEar)
+            add("calibration", step.prompt, step.explanation)
+            step = step.levelIsSet()
+            while (step.frequencyHz != null) step = step.also { add("calibration", it.prompt, it.frequency, it.explanation) }.answered(true)
+        }
+        with(Calibration) {
+            add("calibration", TITLE, HEADING, PURPOSE, HEADPHONES, EACH_EAR, SPEAKERS, BOTH_EARS, WHAT_IT_CHANGES, EARS_DIFFER)
+            add("calibration", DELETE, LEVEL_IS_SET, HEARD, NOT_HEARD, CANCEL)
+        }
 
         add("app", AppInfo.TAGLINE, AppInfo.CREDIT, AppInfo.BUILT_IN_SET, AppInfo.MUSIC_HINT, AppInfo.LOUDNESS_HINT, *AppInfo.notices.toTypedArray())
     }.distinct().filter { it.second.isNotEmpty() }
@@ -120,15 +132,28 @@ class EveryTextTest {
         assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
     }
 
-    /** The Android app has none, and shows the same manual. */
+    /** The manual is the same everywhere, and so is the calibration. */
     @Test
-    fun `the manual says where there is a calibration`() {
+    fun `the manual keeps the calibration from nobody`() {
         val about = Regex("calibrat|kalibrier", RegexOption.IGNORE_CASE)
         val manual = Manual.sections.flatMap { section -> section.blocks.flatMap { it.texts } } + AppInfo.notices
         val told = manual.filter { about.containsMatchIn(it.en) || about.containsMatchIn(it.de) }
         assertTrue("nothing about it", told.isNotEmpty())
         for (words in told) for (text in listOf(words.en, words.de)) {
-            assertTrue("\"$text\" is not true on Android", "Mac" in text && "Windows" in text)
+            assertFalse("\"$text\" is true on every device", Regex("\\b(Mac|Windows|Android)\\b").containsMatchIn(text))
+        }
+    }
+
+    /** A tone that was not heard stays where too few answers would be left. A text that says "never" is not true. */
+    @Test
+    fun `nobody is promised that every tone they cannot hear is left out`() {
+        val about = Regex("calibrat|kalibrier", RegexOption.IGNORE_CASE)
+        val promise = Regex("can(not)? hear|outside|hören kannst|außerhalb")
+        val manual = Manual.sections.flatMap { section -> section.blocks.flatMap { it.texts } }.filter { about.containsMatchIn(it.en) }
+        val promises = (manual + Calibration.WHAT_IT_CHANGES).flatMap { listOf(it.en, it.de) }.filter(promise::containsMatchIn)
+        assertEquals("Preferences and the first steps, in both languages", 4, promises.size)
+        for (text in promises) {
+            assertTrue("\"$text\" names no exception", Regex("\\b${ListeningProfile.MINIMUM_OPTIONS} (answers|Antworten)").containsMatchIn(text))
         }
     }
 

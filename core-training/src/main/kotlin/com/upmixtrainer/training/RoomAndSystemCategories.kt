@@ -77,7 +77,7 @@ class RoomModeExercise : Exercise {
                 else -> MaterialDifficulty.HARD
             },
             parameter = rung.gainDb,
-            name = rung.description,
+            title = rung.description,
         )
     }
 
@@ -165,7 +165,7 @@ class StageWashExercise : Exercise {
                 else -> MaterialDifficulty.HARD
             },
             parameter = rung.spillDb,
-            name = rung.description,
+            title = rung.description,
         )
     }
 
@@ -253,7 +253,7 @@ class DistortionExercise : Exercise {
                 index < 6 -> MaterialDifficulty.MEDIUM
                 else -> MaterialDifficulty.HARD
             },
-            name = formatValue(values.min()).let { smallest ->
+            title = formatValue(values.min()).let { smallest ->
                 if (index + 1 >= discriminationFromLevel) Words("Which of two has it, ", "Wo ist es zu hören? ") + smallest
                 else Words("${values.size} amounts, down to ", "${values.size} Stärken, bis ") + smallest
             },
@@ -339,7 +339,7 @@ class LevelMatchExercise : Exercise {
                 index < 6 -> MaterialDifficulty.MEDIUM
                 else -> MaterialDifficulty.HARD
             },
-            name = Words("Down to ", "Bis hinunter zu ") + decibels(values.minOf(::abs)),
+            title = Words("Down to ", "Bis hinunter zu ") + decibels(values.minOf(::abs)),
         )
     }
 

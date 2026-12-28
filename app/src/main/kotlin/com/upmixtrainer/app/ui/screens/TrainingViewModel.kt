@@ -6,6 +6,7 @@ import com.upmixtrainer.app.audio.AudioEngine
 import com.upmixtrainer.dsp.ChannelCheck
 import com.upmixtrainer.dsp.ChannelCheckSignal
 import com.upmixtrainer.dsp.ComparisonPath
+import com.upmixtrainer.dsp.LoopBuffer
 import com.upmixtrainer.dsp.ResponseCurve
 import com.upmixtrainer.language.Words
 import com.upmixtrainer.media.MaterialCatalog
@@ -13,6 +14,9 @@ import com.upmixtrainer.media.MaterialPool
 import com.upmixtrainer.media.MaterialReference
 import com.upmixtrainer.media.ProgramMaterial
 import com.upmixtrainer.media.UnsupportedMaterialException
+import com.upmixtrainer.training.Calibration
+import com.upmixtrainer.training.CalibrationStage
+import com.upmixtrainer.training.CalibrationState
 import com.upmixtrainer.training.CategoryRegistry
 import com.upmixtrainer.training.Exercise
 import com.upmixtrainer.training.FeedbackNotchExercise
@@ -137,6 +141,8 @@ data class TrainingUiState(
     val mode: TrainingMode = TrainingMode.TEST,
     /** The channel check that is heard instead of everything else. */
     val activeCheck: ChannelCheck? = null,
+    /** The hearing calibration under way, which is heard instead of everything else too. */
+    val calibration: CalibrationState? = null,
 )
 
 /**
@@ -165,6 +171,9 @@ class TrainingViewModel(
     private var currentExercise: Exercise? = null
     private var questionShownAt: Long = 0
 
+    /** Of the track in the question. A test signal can need another one meanwhile. */
+    private var questionSampleRate = DEFAULT_SAMPLE_RATE
+
     /** The next question being prepared; rendering a mix check takes about a second. */
     private var loading: Job? = null
 
@@ -191,6 +200,10 @@ class TrainingViewModel(
 
     /** Handed the exercise and its new level the moment that changes. */
     private var recordLevel: (String, Int) -> Unit = { _, _ -> }
+
+    /** What the calibration under way measures anew, and what to do with the result. */
+    private var profile = ListeningProfile.untested()
+    private var recordProfile: (ListeningProfile) -> Unit = {}
 
     /**
      * Starts a session over a pool of tracks.
@@ -337,6 +350,7 @@ class TrainingViewModel(
                 if (!audioEngine.isRunning || audioEngine.sampleRate != material.metadata.sampleRate) {
                     audioEngine.start(material.metadata.sampleRate)
                 }
+                questionSampleRate = material.metadata.sampleRate
                 if (rendered != null) {
                     // The controller has already rendered this version, so
                     // nothing heavy runs here on the UI thread.
@@ -676,11 +690,12 @@ class TrainingViewModel(
      * low-latency path while the listener is elsewhere.
      */
     fun leaveScreen() {
-        // Outside a session only a channel check can play, and that is over now.
-        playingWhenLeft = controller != null && audioEngine.isRunning
+        // A channel check is over now. A calibration waits for the listener as a question does.
+        playingWhenLeft = (controller != null || _state.value.calibration != null) && audioEngine.isRunning
         onScreen.value = false
-        audioEngine.stop()
+        // In this order: the end of a check brings back the sound of the question.
         stopCheck()
+        audioEngine.stop()
     }
 
     /**
@@ -695,17 +710,57 @@ class TrainingViewModel(
     /** Plays [check] instead of everything else, or stops it if it is the one that plays. */
     fun toggleCheck(check: ChannelCheck) {
         if (_state.value.activeCheck == check) return stopCheck()
-        if (!audioEngine.isRunning) audioEngine.start(DEFAULT_SAMPLE_RATE)
-        audioEngine.testSignal = ChannelCheckSignal.build(check, audioEngine.sampleRate)
+        playTestSignal { ChannelCheckSignal.build(check, it) }
         _state.update { it.copy(activeCheck = check) }
     }
 
     /** Ends a channel check. A question that it interrupted goes on as it was. */
     fun stopCheck() {
         if (_state.value.activeCheck == null) return
-        if (controller == null) audioEngine.stop()
-        audioEngine.testSignal = null
+        endTestSignal()
         _state.update { it.copy(activeCheck = null) }
+    }
+
+    /** Measures which tones the listener hears. [onMeasured] is handed [profile] with the result. */
+    fun startCalibration(profile: ListeningProfile, onMeasured: (ListeningProfile) -> Unit) {
+        stopCheck()
+        this.profile = profile
+        recordProfile = onMeasured
+        calibrate(CalibrationState(profile.perEar))
+    }
+
+    fun confirmCalibrationLevel() = calibrate(_state.value.calibration?.levelIsSet())
+
+    fun answerCalibration(heard: Boolean) = calibrate(_state.value.calibration?.answered(heard))
+
+    /** Shows and plays [step]. After the last one the result is saved. */
+    private fun calibrate(step: CalibrationState?) {
+        if (step == null) return
+        if (step.stage == CalibrationStage.DONE) {
+            cancelCalibration()
+            return recordProfile(step.addTo(profile, audioEngine.outputTrimDb))
+        }
+        playTestSignal { checkNotNull(step.signal(it)) }
+        _state.update { it.copy(calibration = step) }
+    }
+
+    fun cancelCalibration() {
+        endTestSignal()
+        _state.update { it.copy(calibration = null) }
+    }
+
+    /** Plays a signal without any processing. An open question waits until [endTestSignal]. */
+    private fun playTestSignal(build: (sampleRate: Int) -> LoopBuffer) {
+        if (!audioEngine.isRunning || audioEngine.sampleRate < Calibration.MIN_SAMPLE_RATE) audioEngine.start(DEFAULT_SAMPLE_RATE)
+        audioEngine.testSignal = build(audioEngine.sampleRate)
+    }
+
+    private fun endTestSignal() {
+        audioEngine.testSignal = null
+        when {
+            controller == null -> audioEngine.stop()
+            audioEngine.sampleRate != questionSampleRate -> audioEngine.start(questionSampleRate)
+        }
     }
 
     /** Leaves the session. Ended early, it still counts as far as it went. */

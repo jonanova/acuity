@@ -9,6 +9,7 @@ import com.upmixtrainer.language.Language
 import com.upmixtrainer.language.tr
 import com.upmixtrainer.training.AppInfo
 import com.upmixtrainer.training.CategoryRegistry
+import com.upmixtrainer.training.Ear
 import com.upmixtrainer.training.FIRST
 import com.upmixtrainer.training.Instructions
 import com.upmixtrainer.training.Manual
@@ -65,12 +66,16 @@ abstract class ScreenTour(language: Language) : Tour(language, "app") {
         screen.act { screen.model.startCalibration() }
         visit("calibration")
         screen.act { screen.model.confirmCalibrationLevel() }
-        while (state.calibration != null) {
-            visit("calibration-${state.calibration!!.stage}-${state.calibration!!.ear}")
-            val asked = state.calibration!!.prompt
-            while (state.calibration?.prompt == asked) screen.act { screen.model.answerCalibration(false) }
+        while (true) {
+            val step = state.calibration ?: break
+            visit("calibration-${step.stage}-${step.ear}")
+            // The right ear hears everything, the left one next to nothing.
+            while (state.calibration?.run { stage to ear } == step.stage to step.ear) {
+                screen.act { screen.model.answerCalibration(step.ear == Ear.RIGHT) }
+            }
         }
         screen.act { screen.model.openPreferences() }
+        click(button(PreferencePage.HEARING.title.text))
         visit("preferences-measured")
 
         problems.assertNoProblems()
