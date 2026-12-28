@@ -6,6 +6,15 @@ middle number (1.2.0 to 1.3.0), bug fixes alone raise the last one (1.2.0 to
 
 ## Unreleased
 
+## 1.8.0 (2026-12-28)
+
+### Changed
+
+- Mac and Windows: after your answer the space bar goes through everything you can
+  listen to: the reference, the right answer, your own answer, and round again.
+  Before, it left your own answer out unless you had clicked it. This holds for every
+  exercise that has these three.
+
 ## 1.7.0 (2026-12-27)
 
 ### Added
