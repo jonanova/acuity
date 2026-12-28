@@ -6,6 +6,8 @@ middle number (1.2.0 to 1.3.0), bug fixes alone raise the last one (1.2.0 to
 
 ## Unreleased
 
+## 1.8.0 (2026-12-28)
+
 ### Changed
 
 - Mac and Windows: after your answer the space bar goes through everything you can
