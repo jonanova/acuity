@@ -122,6 +122,12 @@ object Manual {
                 "Der erste Knopf spielt die Musik, wie sie ist. Der zweite spielt die veränderte Fassung. " +
                     "Wenn du umschaltest, läuft die Musik an derselben Stelle weiter. Es ändert sich also nur der Klang.",
             ),
+            p(
+                "After your answer you can also listen to the right answer and to your own. " +
+                    "On Mac and Windows the space bar takes you from one button to the next.",
+                "Nach deiner Antwort kannst du dir auch die richtige und deine eigene anhören. " +
+                    "Auf Mac und Windows kommst du mit der Leertaste von einem Knopf zum nächsten.",
+            ),
             tip(
                 "Switch quickly and often. If you listen to one version for a long time, you forget how the other one sounded.",
                 "Schalte schnell und oft um. Hörst du eine Fassung lange, vergisst du, wie die andere klang.",

@@ -1186,28 +1186,22 @@ class DesktopTrainerModel(
         }
     }
 
+    /**
+     * Goes on to the next version, for the space bar.
+     *
+     * In the order of the buttons on the screen, and from the last one back to
+     * the first: after the answer that is the reference, the right answer and
+     * the listener's own, if that is another one.
+     */
     fun toggleComparison() {
         val state = _state.value
-        // The mix comparison is its own thing: your balance against the
-        // reference, both built from the same channels.
-        if (mixSetup != null) {
-            if (!state.revealAnswer) return
-            switchTo(if (state.activePath == ComparisonPath.B) ComparisonPath.A else ComparisonPath.B)
-            return
-        }
-        if (state.activePath == ComparisonPath.B) {
-            switchTo(ComparisonPath.A)
-            return
-        }
-        // Coming back to B after the answer is revealed resumes whichever
-        // version was last auditioned, rather than silently reverting. The two
-        // presentations of a two-interval question stay what they were.
-        if (!state.revealAnswer || state.isDiscrimination) {
-            switchTo(ComparisonPath.B)
-        } else if (state.audition == AuditionTarget.CHOSEN) {
-            auditionChosen()
-        } else {
-            auditionCorrect()
+        val hasAnswersToHear = state.revealAnswer && !state.isDiscrimination && mixSetup == null
+        when {
+            // Only two versions. One that is still hidden stays so, see switchTo.
+            !hasAnswersToHear -> switchTo(if (state.activePath == ComparisonPath.A) ComparisonPath.B else ComparisonPath.A)
+            state.activePath == ComparisonPath.A -> auditionCorrect()
+            state.audition == AuditionTarget.CORRECT && state.chosenAnswerLabel != null -> auditionChosen()
+            else -> switchTo(ComparisonPath.A)
         }
     }
 

@@ -25,6 +25,7 @@ class ComparisonButtonsTest : ScreenTest() {
                     val where = "${exercise.id} level ${level.level}, trial ${state.trial}"
                     assertLit("$where, start", sideName(ComparisonPath.A))
                     switchThroughAll(where)
+                    spaceThroughAll(where)
                     enabled().getOrNull(side)?.let { click(inRow(it)) }
                     val before = lit().single()
 
@@ -46,12 +47,41 @@ class ComparisonButtonsTest : ScreenTest() {
                         before == "B" -> assertLit(answered, "Correct")
                         else -> assertLit(answered, before)
                     }
+                    spaceThroughAll("$answered, then")
                     switchThroughAll("$answered, then")
                     screen.press(Key.Enter)
                 }
                 assertLit("${exercise.id} level ${level.level}, next question", sideName(ComparisonPath.A))
             }
         }
+    }
+
+    @Test
+    fun `after a wrong answer Space goes to the reference, the right answer and the wrong one, in every exercise`() {
+        val checked = mutableSetOf<String>()
+        for (exercise in CategoryRegistry.availableExercises) {
+            for (level in exercise.levels) {
+                // The other questions have two versions, before and after the answer.
+                if (level.level > 1 && exercise.id in checked) break
+                start(exercise.id, level.level)
+                if (state.isDiscrimination || state.faderNames.isNotEmpty()) continue
+                while (true) {
+                    screen.press(Key.One)
+                    screen.press(Key.Enter)
+                    if (state.wrongCount > 0) break
+                    assertTrue("${exercise.id}: no wrong answer in ${state.trial} trials", state.trial < 45)
+                    screen.press(Key.Enter)
+                }
+                click(inRow("A"))
+                for (expected in listOf("Correct", "Yours", "A", "Correct", "Yours", "A")) {
+                    screen.press(Key.Spacebar)
+                    assertLit("${exercise.id} level ${level.level}", expected)
+                }
+                checked += exercise.id
+            }
+        }
+        val twoVersionsOnly = CategoryRegistry.availableExercises.map { it.id } - checked
+        assertEquals(listOf("live-mix-balance"), twoVersionsOnly)
     }
 
     @Test
@@ -73,6 +103,11 @@ class ComparisonButtonsTest : ScreenTest() {
             assertHeard("Correct")
             for (name in enabled()) {
                 click(inRow(name))
+                assertHeard(name)
+            }
+            // The same with the space bar: from the last one it goes on with the first.
+            for (name in enabled()) {
+                screen.press(Key.Spacebar)
                 assertHeard(name)
             }
             screen.press(Key.Enter)
@@ -140,6 +175,22 @@ class ComparisonButtonsTest : ScreenTest() {
         for (name in enabled()) {
             click(inRow(name))
             assertLit("$where, $name", name)
+        }
+    }
+
+    /** Presses Space until it has been everywhere, and checks that it goes from left to right and round again. */
+    private fun spaceThroughAll(where: String) {
+        val names = enabled()
+        val start = names.indexOf(lit().singleOrNull())
+        // A hidden reference leaves nothing to switch to.
+        if (names.isEmpty()) {
+            val before = lit()
+            screen.press(Key.Spacebar)
+            return assertEquals("$where, Space", before, lit())
+        }
+        for (step in 1..names.size) {
+            screen.press(Key.Spacebar)
+            assertLit("$where, Space $step times", names[(start + step) % names.size])
         }
     }
 
