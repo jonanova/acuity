@@ -116,10 +116,21 @@ abstract class DrawnScreen(val width: Int, val height: Int, density: Float, lett
         act { scene.sendPointerEvent(PointerEventType.Release, to) }
     }
 
-    /** Turns the mouse wheel over [at]; negative [steps] go towards the top. */
-    fun scroll(at: Offset, steps: Float) = act {
-        scene.sendPointerEvent(PointerEventType.Move, at)
-        scene.sendPointerEvent(PointerEventType.Scroll, at, scrollDelta = Offset(0f, steps))
+    /**
+     * Turns the mouse wheel over [at]; negative [steps] go towards the top.
+     *
+     * After a turn Compose waits 50 ms for the next one, by the clock and not by
+     * the frames. One that arrives just as they are over gets lost, which happened
+     * on slow computers. So this lets them pass.
+     */
+    fun scroll(at: Offset, steps: Float) {
+        act {
+            scene.sendPointerEvent(PointerEventType.Move, at)
+            scene.sendPointerEvent(PointerEventType.Scroll, at, scrollDelta = Offset(0f, steps))
+        }
+        act {}
+        Thread.sleep(60)
+        act {}
     }
 
     /** Sends a key, and tells whether the screen has used it. */
