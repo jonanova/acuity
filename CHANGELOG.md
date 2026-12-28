@@ -6,6 +6,41 @@ middle number (1.2.0 to 1.3.0), bug fixes alone raise the last one (1.2.0 to
 
 ## Unreleased
 
+## 1.7.0 (2026-12-27)
+
+### Added
+
+- Android: "What should I listen for?" is now in every question. It opens the help
+  page of the exercise and leads back to the same question.
+- Android: a channel check in Preferences. It tells you whether left and right
+  really come out left and right.
+- Android: after a mistake the app tells you what to listen for next time, as it
+  does on Mac and Windows. A bar shows how far it is to the next level, and
+  Progress shows how often you were right on every level.
+- The manual tells you which setting of an Android phone can mix left and right
+  together.
+
+### Changed
+
+- The manual says that only the app for Mac and Windows has the calibration.
+- Android: after an answer the verdict takes the place of the question, so that the
+  whole plot stays in sight.
+
+### Fixed
+
+- Android: a new level in an Assessment is saved at once. Before, it was lost when
+  you closed the app in the middle of a session.
+- Android: in English, the button for Preferences was squeezed so small on narrow
+  phones that it was hard to find.
+- Android: on a phone lying on its side the question was missing.
+- Android: long German words were cut in two in titles and on buttons, and some
+  names of versions were cut off.
+- Android: in plots with many curves the numbers ran into one another.
+- In Feedback ring-out the curve no longer runs through its name when the tone is
+  very high.
+- German: above the faders of "Mix ausbalancieren" it now says "verglichen mit den
+  anderen" instead of "verglichen mit: die anderen".
+
 ## 1.6.0 (2026-12-27)
 
 ### Added

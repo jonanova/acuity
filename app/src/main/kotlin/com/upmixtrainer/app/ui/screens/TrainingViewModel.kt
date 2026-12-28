@@ -3,6 +3,8 @@ package com.upmixtrainer.app.ui.screens
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.upmixtrainer.app.audio.AudioEngine
+import com.upmixtrainer.dsp.ChannelCheck
+import com.upmixtrainer.dsp.ChannelCheckSignal
 import com.upmixtrainer.dsp.ComparisonPath
 import com.upmixtrainer.dsp.ResponseCurve
 import com.upmixtrainer.language.Words
@@ -26,8 +28,11 @@ import com.upmixtrainer.training.SweepPlot
 import com.upmixtrainer.training.SweepableSystem
 import com.upmixtrainer.training.TrainingMode
 import com.upmixtrainer.training.FocusPlan
+import com.upmixtrainer.training.ListeningHint
+import com.upmixtrainer.training.ListeningHints
 import com.upmixtrainer.training.ListeningProfile
 import com.upmixtrainer.training.SessionPlan
+import com.upmixtrainer.training.SessionProgress
 import com.upmixtrainer.training.TrainingStatistics
 import com.upmixtrainer.training.TrainingSessionController
 import com.upmixtrainer.training.Verdicts
@@ -83,6 +88,8 @@ data class Clock(val limitSeconds: Int, val secondsLeft: Int = limitSeconds, val
 
 /** Everything the training screen needs to draw itself. */
 data class TrainingUiState(
+    /** The exercise that is asked, whose page of the manual helps with it. */
+    val categoryId: String? = null,
     val categoryTitle: Words = Words.NONE,
     val instruction: Words = Words.NONE,
     val referenceLabel: Words = Words.same("A"),
@@ -93,6 +100,8 @@ data class TrainingUiState(
     val trial: Int = 0,
     val totalTrials: Int = 20,
     val scorePercent: Double = 0.0,
+    /** How far it is to the next level. */
+    val progress: SessionProgress? = null,
     val curves: List<ResponseCurve> = emptyList(),
     val optionLabels: List<Words> = emptyList(),
     val optionBadges: List<String> = emptyList(),
@@ -105,6 +114,9 @@ data class TrainingUiState(
     val clock: Clock? = null,
     val revealAnswer: Boolean = false,
     val feedback: Words? = null,
+    /** What to listen for next time, after a mistake. */
+    val hint: ListeningHint? = null,
+    val levelChange: Words? = null,
     /** Which version plays. Stays on A in a two-interval question, or it would tell the answer. */
     val activePath: ComparisonPath = ComparisonPath.A,
     /**
@@ -123,6 +135,8 @@ data class TrainingUiState(
     val loadFailed: Boolean = false,
     val summary: SessionSummary? = null,
     val mode: TrainingMode = TrainingMode.TEST,
+    /** The channel check that is heard instead of everything else. */
+    val activeCheck: ChannelCheck? = null,
 )
 
 /**
@@ -175,6 +189,9 @@ class TrainingViewModel(
     /** Handed the summaries when a session ends, so statistics can be saved. */
     private var recordSession: (List<SessionSummary>) -> Unit = {}
 
+    /** Handed the exercise and its new level the moment that changes. */
+    private var recordLevel: (String, Int) -> Unit = { _, _ -> }
+
     /**
      * Starts a session over a pool of tracks.
      *
@@ -218,6 +235,7 @@ class TrainingViewModel(
         statistics: TrainingStatistics = TrainingStatistics(),
         profile: ListeningProfile = ListeningProfile.untested(),
         onSessionRecorded: (List<SessionSummary>) -> Unit = {},
+        onLevelReached: (categoryId: String, level: Int) -> Unit = { _, _ -> },
     ) {
         val trainable = materials.filter { catalog.canTrainOn(it) }
         if (trainable.isEmpty()) {
@@ -227,6 +245,7 @@ class TrainingViewModel(
         }
 
         recordSession = onSessionRecorded
+        recordLevel = onLevelReached
 
         // What is still under way belongs to the session this one replaces.
         loading?.cancel()
@@ -248,6 +267,7 @@ class TrainingViewModel(
         val first = CategoryRegistry.entry(plan.categoryIds.first())
         _state.update {
             TrainingUiState(
+                categoryId = first.id,
                 categoryTitle = first.workingTitle,
                 totalTrials = questionCount,
                 mode = mode,
@@ -341,6 +361,7 @@ class TrainingViewModel(
                 _state.update {
                     it.copy(
                         loading = false,
+                        categoryId = presentation.categoryId,
                         categoryTitle = presentation.categoryTitle,
                         instruction = Instructions.of(exercise, presentation.question),
                         referenceLabel = exercise.referenceLabel,
@@ -349,6 +370,7 @@ class TrainingViewModel(
                         level = presentation.question.level,
                         trial = presentation.trial,
                         totalTrials = presentation.totalTrials,
+                        progress = presentation.progress,
                         curves = SweepPlot.of(exercise, presentation.question, presentation.level, sweep?.valueHz),
                         optionLabels = presentation.question.options.map { option -> option.label },
                         optionBadges = presentation.question.options.map { option -> option.badge },
@@ -359,6 +381,8 @@ class TrainingViewModel(
                         clock = presentation.timeLimitSeconds?.let { limit -> Clock(limit) },
                         revealAnswer = false,
                         feedback = null,
+                        hint = null,
+                        levelChange = null,
                         activePath = if (twoIntervals) ComparisonPath.A else startPath,
                         activeSlot = if (twoIntervals) FIRST else null,
                         audition = null,
@@ -501,6 +525,11 @@ class TrainingViewModel(
             ?: return
         countdown?.cancel()
         val progress = activeController.progress()
+        // At once, not at the end of the session: closing the app in between
+        // must not take away a level that was reached.
+        if (answered.mode.isRecorded && answered.levelChange != null) {
+            answered.categoryId?.let { recordLevel(it, progress.currentLevel) }
+        }
 
         _state.value = answered.copy(
             revealAnswer = true,
@@ -510,11 +539,13 @@ class TrainingViewModel(
             scorePercent = if (progress.answered == 0) 0.0
             else progress.correct * 100.0 / progress.answered,
             level = progress.currentLevel,
+            progress = progress,
         )
     }
 
     private fun answerOption(controller: TrainingSessionController, question: Question): TrainingUiState? {
         val state = _state.value
+        val exercise = currentExercise ?: return null
         val result = controller.answer(state.selectedIndex ?: return null, responseTimeMs())
         return state.copy(
             correctIndex = question.correctIndex,
@@ -524,6 +555,8 @@ class TrainingViewModel(
                 state.activePath == ComparisonPath.B && state.activeSlot == null
             },
             feedback = Verdicts.choice(result),
+            hint = ListeningHints.after(exercise, result),
+            levelChange = result.levelChange?.let(Verdicts::levelChange),
         )
     }
 
@@ -543,6 +576,8 @@ class TrainingViewModel(
             sweep = sweep.copy(targetHz = target, correct = correct),
             curves = SweepPlot.curves(sweep.valueHz, target),
             feedback = Verdicts.ring(exercise, target, sweep.valueHz, result),
+            hint = if (correct) null else ListeningHints.forAnswer(exercise, target, sweep.valueHz),
+            levelChange = result.levelChange?.let(Verdicts::levelChange),
         )
     }
 
@@ -568,6 +603,7 @@ class TrainingViewModel(
                 ),
             ),
             feedback = Verdicts.balance(mix, offsets, result.answered.isCorrect),
+            levelChange = result.levelChange?.let(Verdicts::levelChange),
         )
     }
 
@@ -640,9 +676,11 @@ class TrainingViewModel(
      * low-latency path while the listener is elsewhere.
      */
     fun leaveScreen() {
-        playingWhenLeft = audioEngine.isRunning
+        // Outside a session only a channel check can play, and that is over now.
+        playingWhenLeft = controller != null && audioEngine.isRunning
         onScreen.value = false
         audioEngine.stop()
+        stopCheck()
     }
 
     /**
@@ -652,6 +690,22 @@ class TrainingViewModel(
     fun returnToScreen() {
         onScreen.value = true
         if (playingWhenLeft) audioEngine.start(audioEngine.sampleRate)
+    }
+
+    /** Plays [check] instead of everything else, or stops it if it is the one that plays. */
+    fun toggleCheck(check: ChannelCheck) {
+        if (_state.value.activeCheck == check) return stopCheck()
+        if (!audioEngine.isRunning) audioEngine.start(DEFAULT_SAMPLE_RATE)
+        audioEngine.testSignal = ChannelCheckSignal.build(check, audioEngine.sampleRate)
+        _state.update { it.copy(activeCheck = check) }
+    }
+
+    /** Ends a channel check. A question that it interrupted goes on as it was. */
+    fun stopCheck() {
+        if (_state.value.activeCheck == null) return
+        if (controller == null) audioEngine.stop()
+        audioEngine.testSignal = null
+        _state.update { it.copy(activeCheck = null) }
     }
 
     /** Leaves the session. Ended early, it still counts as far as it went. */

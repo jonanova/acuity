@@ -217,8 +217,6 @@ data class DesktopUiState(
     val faderDeviationsDb: List<Double>? = null,
     /** The channel the deviations are measured against, or null if that is the one that is out. */
     val anchorChannel: Int? = null,
-    /** What they are measured against, in words. */
-    val anchorName: Words = Words.NONE,
     /** How close each fader has to be to count, in dB. */
     val matchTolerance: Double = 0.0,
     val timeLimitSeconds: Int? = null,
@@ -936,7 +934,6 @@ class DesktopTrainerModel(
                         faderReferencePositions = null,
                         faderDeviationsDb = null,
                         anchorChannel = mixSetup?.anchorChannel,
-                        anchorName = mixSetup?.anchorName ?: Words.NONE,
                         matchTolerance = mixSetup?.toleranceDb ?: 0.0,
                         comparisonAvailable = mixSetup == null && !withheld,
                         generatedMix = rendered != null,
@@ -1260,20 +1257,6 @@ class DesktopTrainerModel(
             }
         }
 
-        // Coaching is only offered when it is needed. Showing it after a
-        // correct answer would train the listener to read rather than listen.
-        val hint = if (wasCorrect) {
-            null
-        } else if (question.isDiscrimination) {
-            ListeningHints.forDiscrimination(exercise)
-        } else {
-            ListeningHints.forAnswer(
-                exercise = exercise,
-                correctValue = result.answered.question.correctOption.value,
-                chosenValue = result.answered.chosenOption.value,
-            )
-        }
-
         _state.update {
             it.copy(
                 correctIndex = question.correctIndex,
@@ -1281,7 +1264,7 @@ class DesktopTrainerModel(
                 comparisonAvailable = true,
                 verdict = if (wasCorrect) Verdict.CORRECT else Verdict.WRONG,
                 feedback = Verdicts.choice(result),
-                hint = hint,
+                hint = ListeningHints.after(exercise, result),
                 levelChangeMessage = result.levelChange?.let(Verdicts::levelChange),
                 trialOutcomes = it.trialOutcomes + wasCorrect,
                 correctAnswerLabel = result.answered.question.correctOption.label,
@@ -1345,7 +1328,6 @@ class DesktopTrainerModel(
                 faderDeviationsDb = deviations,
                 faderReferencePositions = setup.referencePositions(loudnessDb = applied[0] - deviations[0]),
                 anchorChannel = setup.anchorChannel.takeUnless { anchorIsOut },
-                anchorName = Verdicts.measuredAgainst(setup, applied),
                 comparisonAvailable = true,
                 verdict = if (wasCorrect) Verdict.CORRECT else Verdict.WRONG,
                 feedback = Verdicts.balance(setup, applied, wasCorrect),

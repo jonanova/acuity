@@ -1,7 +1,9 @@
 package com.upmixtrainer.desktop
 
 import androidx.compose.ui.input.key.Key
+import com.upmixtrainer.language.Language
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
@@ -30,6 +32,9 @@ class MixBalanceFeedbackTest : ScreenTest() {
             if (name == "Kick") {
                 assertEquals(feedback, others, texts.count { it == "ok" })
                 assertTrue("$texts", "dB, compared with the others" in texts)
+                screen.act { screen.model.setLanguage(Language.GERMAN) }
+                assertNotNull(find("dB, verglichen mit den anderen"))
+                screen.act { screen.model.setLanguage(Language.ENGLISH) }
             } else {
                 assertEquals(feedback, others - 1, texts.count { it == "ok" })
                 assertTrue("$texts", "dB, compared with Kick" in texts)

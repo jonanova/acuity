@@ -33,6 +33,21 @@ class PlotGeometry(
         return (height * (0.5 - clamped / (2.0 * rangeDb))).toFloat()
     }
 
+    /**
+     * Left edge of the number or name of [curve], [badgeWidth] pixels wide. It is
+     * centred beyond the tip of the curve. A tip that reaches the edge of the plot
+     * leaves no room beyond it: beside it, then, on the right if it fits there.
+     */
+    fun badgeLeft(curve: ResponseCurve, badgeWidth: Int, width: Float): Float {
+        val x = xFor(curve.badgeFrequencyHz, width)
+        val left = when {
+            abs(curve.badgeMagnitudeDb) < rangeDb - 1 -> x - badgeWidth / 2f
+            x + BESIDE + badgeWidth <= width -> x + BESIDE
+            else -> x - BESIDE - badgeWidth
+        }
+        return left.coerceIn(0f, width - badgeWidth)
+    }
+
     /** The frequency at horizontal position [x]. */
     fun frequencyAt(x: Float, width: Float): Double {
         if (width <= 0f) return minHz
@@ -127,5 +142,8 @@ class PlotGeometry(
 
     companion object {
         val DEFAULT = PlotGeometry()
+
+        /** Pixels between the tip of a curve and a name beside it. */
+        private const val BESIDE = 8f
     }
 }

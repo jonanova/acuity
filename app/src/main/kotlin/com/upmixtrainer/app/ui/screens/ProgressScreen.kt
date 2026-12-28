@@ -195,5 +195,19 @@ private fun CategoryCard(category: CategoryStatistics) {
             fontSize = 11.sp,
             color = AcuityColours.Dim,
         )
+
+        if (category.levels.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Text(tr("Hit rate on every level", "Trefferquote auf jeder Stufe"), fontSize = 11.sp, color = AcuityColours.Muted)
+            Spacer(Modifier.height(4.dp))
+            Row(Modifier.fillMaxWidth()) {
+                for (level in category.levels.sortedBy { it.level }) {
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(tr("L${level.level}", "S${level.level}"), fontSize = 10.sp, color = AcuityColours.Dim)
+                        Text(Words.percent(level.accuracy).text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
     }
 }

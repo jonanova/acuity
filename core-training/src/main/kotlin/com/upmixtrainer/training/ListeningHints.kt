@@ -26,6 +26,16 @@ data class ListeningHint(
  */
 object ListeningHints {
 
+    /** Coaching for a wrong choice. After a right one it would only teach to read instead of to listen. */
+    fun after(exercise: Exercise, result: AnswerResult): ListeningHint? {
+        val answered = result.answered
+        return when {
+            answered.isCorrect -> null
+            answered.question.isDiscrimination -> forDiscrimination(exercise)
+            else -> forAnswer(exercise, answered.question.correctOption.value, answered.chosenOption.value)
+        }
+    }
+
     /**
      * Coaching for a two-interval question.
      *

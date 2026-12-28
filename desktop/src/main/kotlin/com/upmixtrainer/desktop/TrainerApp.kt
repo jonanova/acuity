@@ -346,7 +346,6 @@ private fun QuestionColumn(
                     deviationsDb = state.faderDeviationsDb,
                     referencePositions = state.faderReferencePositions,
                     anchorChannel = state.anchorChannel,
-                    anchorName = state.anchorName,
                     toleranceDb = state.matchTolerance,
                     extraSpacing = faderSpacing(
                         with(LocalDensity.current) { scroll.viewportSize.toDp() },

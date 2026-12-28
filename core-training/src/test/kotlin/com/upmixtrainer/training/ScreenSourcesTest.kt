@@ -36,8 +36,11 @@ class ScreenSourcesTest {
             Text("playing")
             error("only for programmers")
             require(level > 0) { "for them too" }
+            type = "audio/*"
+            Text("after a star")
+            /** Not this. */
         """
-        assertEquals(listOf("Start session", "Level ", "playing"), textsOfOneLanguage(code))
+        assertEquals(listOf("Start session", "Level ", "playing", "after a star"), textsOfOneLanguage(code))
     }
 
     private fun textsOfOneLanguage(code: String): List<String> {
@@ -87,7 +90,7 @@ class ScreenSourcesTest {
     }
 
     private companion object {
-        val COMMENT = Regex("/\\*.*?\\*/|(?<![:\"])//[^\n]*", RegexOption.DOT_MATCHES_ALL)
+        val COMMENT = Regex("(?<!\\w)/\\*.*?\\*/|(?<![:\"])//[^\n]*", RegexOption.DOT_MATCHES_ALL)
         /** What went wrong inside the app. The listener is told in other words. */
         val FOR_PROGRAMMERS = Regex("\\brequire\\([^\n]*|[^\n]*\\berrors\\b[^\n]*")
 
@@ -99,7 +102,7 @@ class ScreenSourcesTest {
         val UNIT = Regex("\\b(k?Hz|dB)\\b")
 
         /** Names of files, settings and exercises: without a space, and with a sign no word has. And the kinds of sound file. */
-        val NAME_IN_CODE = Regex("[\\w./-]*[-_./][\\w./-]*|local|wav|aiff?|au|mp3|ogg|flac")
+        val NAME_IN_CODE = Regex("[\\w./-]*[-_./][\\w./*-]*|local|wav|aiff?|au|mp3|ogg|flac")
 
         val SAME_EVERYWHERE = setOf("OK", "ok", "Pause", "Language  Sprache", "UpmixTrainer-Render")
     }

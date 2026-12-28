@@ -6,8 +6,6 @@ import kotlin.math.abs
 /** What the listener is told after an answer. Both front ends say it in the same words. */
 object Verdicts {
 
-    val THE_OTHERS = Words("the others", "die anderen")
-
     fun choice(result: AnswerResult): Words {
         val correct = result.answered.question.correctOption.label
         val right = Words("The right answer is ", "Richtig ist: ") + correct
@@ -23,7 +21,7 @@ object Verdicts {
         return whistled + Words(" You set ", " Du hast eingestellt: ") + exercise.formatValue(chosenHz) + result.distancePhrase + "."
     }
 
-    /** How far the listener's [offsetsDb] are from the reference of [setup]. [measuredAgainst] stands above the figures. */
+    /** How far the listener's [offsetsDb] are from the reference of [setup]. [comparedWith] stands above the figures. */
     fun balance(setup: MixSetup, offsetsDb: List<Double>, correct: Boolean): Words {
         if (correct) {
             val tolerance = Words.figure("${setup.toleranceDb} dB")
@@ -44,9 +42,17 @@ object Verdicts {
         )
     }
 
-    /** The channel all others are compared with, or the others themselves if that is the one that is off. */
-    fun measuredAgainst(setup: MixSetup, offsetsDb: List<Double>): Words =
-        if (setup.anchorIsOut(offsetsDb)) THE_OTHERS else setup.anchorName
+    /** The heading of the figures: they count from the channel [anchor], or from the others if that one is off itself. */
+    fun comparedWith(anchor: Words?): Words =
+        if (anchor == null) {
+            Words("dB, compared with the others", "dB, verglichen mit den anderen")
+        } else {
+            Words("dB, compared with ${anchor.en}", "dB, verglichen mit ${anchor.de}")
+        }
+
+    /** Beside the bar that fills up on the way to the next level. */
+    fun correctInARow(correct: Int, needed: Int): Words =
+        Words("$correct of $needed correct in a row", "$correct von $needed richtig nacheinander")
 
     fun levelChange(change: LevelChange): Words =
         if (change.isPromotion) {

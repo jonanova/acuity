@@ -42,6 +42,7 @@ import com.upmixtrainer.training.FIRST
 import com.upmixtrainer.training.Instructions
 import com.upmixtrainer.training.Palette
 import com.upmixtrainer.training.SECOND
+import com.upmixtrainer.training.Verdicts
 import com.upmixtrainer.training.YOUR_ANSWER
 import com.upmixtrainer.language.Words
 import com.upmixtrainer.language.tr
@@ -425,7 +426,7 @@ fun LadderProgress(
             if (atTopLevel) {
                 tr("it does not get harder", "schwerer wird es nicht")
             } else {
-                tr("$correctStreak of $correctToAdvance correct in a row", "$correctStreak von $correctToAdvance richtig nacheinander")
+                Verdicts.correctInARow(correctStreak, correctToAdvance).text
             },
             fontSize = 11.sp,
             color = TrainerColours.Muted,
@@ -654,7 +655,6 @@ fun FaderBank(
     deviationsDb: List<Double>?,
     referencePositions: List<Double>?,
     anchorChannel: Int?,
-    anchorName: Words,
     toleranceDb: Double,
     /** Added to the 2 dp between two rows. */
     extraSpacing: Dp,
@@ -675,7 +675,7 @@ fun FaderBank(
             )
             if (revealed) {
                 Text(
-                    tr("dB, compared with ${anchorName.en}", "dB, verglichen mit: ${anchorName.de}"),
+                    Verdicts.comparedWith(anchorChannel?.let(names::getOrNull)).text,
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,
                     color = TrainerColours.Muted,

@@ -7,6 +7,7 @@ import com.upmixtrainer.media.BuiltInSignalProvider
 import com.upmixtrainer.media.MaterialReference
 import com.upmixtrainer.training.CategoryRegistry
 import com.upmixtrainer.training.ListeningProfile
+import com.upmixtrainer.training.Manual
 import com.upmixtrainer.training.RotationMode
 import com.upmixtrainer.training.SessionSummary
 import com.upmixtrainer.training.TrainerSettings
@@ -30,6 +31,10 @@ enum class Destination(val label: Words) {
 data class AppUiState(
     val destination: Destination = Destination.TRAIN,
     val showPreferences: Boolean = false,
+    /** The page of the manual that is open, or null for its contents. */
+    val manualPage: String? = null,
+    /** Whether that page was opened as help with the question on the screen, where the way back leads. */
+    val helpsWithQuestion: Boolean = false,
     val inSession: Boolean = false,
     val sessionMode: TrainingMode = TrainingMode.PRACTICE,
     val rotationMode: RotationMode = RotationMode.MIXED,
@@ -121,7 +126,17 @@ class AppViewModel(
     }
 
     fun navigateTo(destination: Destination) =
-        _state.update { it.copy(destination = destination, showPreferences = false) }
+        _state.update { it.copy(destination = destination, showPreferences = false, manualPage = null, helpsWithQuestion = false) }
+
+    fun openManualPage(id: String) = _state.update { it.copy(manualPage = id) }
+
+    /** Opens the page about the exercise that is being asked. The session goes on behind it. */
+    fun openHelp(categoryId: String) = _state.update {
+        it.copy(destination = Destination.MANUAL, manualPage = Manual.forCategory(categoryId)?.id, helpsWithQuestion = true)
+    }
+
+    /** From a page to where it was opened: the question or the contents. */
+    fun closeManualPage() = navigateTo(if (_state.value.helpsWithQuestion) Destination.TRAIN else Destination.MANUAL)
 
     fun openPreferences() = _state.update { it.copy(showPreferences = true) }
 
@@ -213,6 +228,13 @@ class AppViewModel(
         val updated = _state.value.statistics.recordAll(summaries.filter { it.mode.isRecorded })
         store.saveStatistics(updated)
         _state.update { it.copy(statistics = updated, lastSession = summaries) }
+    }
+
+    /** Keeps the level an exercise has reached, whatever becomes of the session. */
+    fun saveLevel(categoryId: String, level: Int) {
+        val updated = _state.value.statistics.recordLevel(categoryId, level)
+        store.saveStatistics(updated)
+        _state.update { it.copy(statistics = updated) }
     }
 
     fun clearStatistics() {

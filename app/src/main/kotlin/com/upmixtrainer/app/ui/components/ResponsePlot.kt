@@ -2,24 +2,25 @@ package com.upmixtrainer.app.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.toSize
 import com.upmixtrainer.dsp.PlotGeometry
 import com.upmixtrainer.dsp.ResponseCurve
 import kotlin.math.abs
@@ -45,7 +46,6 @@ fun ResponsePlot(
     revealAnswer: Boolean,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    height: Dp = 260.dp,
     geometry: PlotGeometry = PlotGeometry.DEFAULT,
 ) {
     val textMeasurer = rememberTextMeasurer()
@@ -55,8 +55,7 @@ fun ResponsePlot(
 
     Canvas(
         modifier = modifier
-            .fillMaxWidth()
-            .height(height)
+            .fillMaxSize()
             .pointerInput(curves, revealAnswer) {
                 detectTapGestures { tap ->
                     geometry.curveAt(
@@ -71,16 +70,25 @@ fun ResponsePlot(
     ) {
         drawGrid(geometry, textMeasurer)
 
-        curves.forEachIndexed { index, curve ->
-            val colour = when {
-                revealAnswer && index == correctIndex -> CorrectColour
-                revealAnswer && index == selectedIndex -> WrongColour
-                index == selectedIndex -> SelectedColour
-                else -> CurveColour
+        fun colourOf(index: Int) = when {
+            revealAnswer && index == correctIndex -> CorrectColour
+            revealAnswer && index == selectedIndex -> WrongColour
+            index == selectedIndex -> SelectedColour
+            else -> CurveColour
+        }
+        val (chosen, others) = curves.withIndex().partition { colourOf(it.index) != CurveColour }
+        for ((index, curve) in others) drawCurve(curve, colourOf(index), thinStroke, geometry)
+        for ((index, curve) in chosen) drawCurve(curve, colourOf(index), thickStroke, geometry)
+
+        // Numbers that would run into one another are left out, but never one that matters.
+        val badges = mutableListOf<Rect>()
+        for ((index, curve) in chosen + others) {
+            val badge = textMeasurer.measure(curve.badge.text, TextStyle(color = colourOf(index), fontSize = 12.sp))
+            val place = badgePlace(curve, badge, textMeasurer.measure("20", labelStyle).size.height, geometry)
+            if (colourOf(index) != CurveColour || badges.none(place::overlaps)) {
+                drawText(badge, topLeft = place.topLeft)
+                badges += place
             }
-            val emphasised = index == selectedIndex || (revealAnswer && index == correctIndex)
-            drawCurve(curve, colour, if (emphasised) thickStroke else thinStroke, geometry)
-            drawBadge(curve, colour, textMeasurer, geometry)
         }
     }
 }
@@ -96,6 +104,8 @@ private val LabelColour = Color(0xFF8A94A0)
 private val labelStyle = TextStyle(color = LabelColour, fontSize = 9.sp)
 
 private fun DrawScope.drawGrid(geometry: PlotGeometry, textMeasurer: TextMeasurer) {
+    // The frequencies stand along the lower edge.
+    val floor = size.height - textMeasurer.measure("20", labelStyle).size.height
 
     for (frequency in geometry.gridFrequencies) {
         val x = geometry.xFor(frequency, size.width)
@@ -122,8 +132,8 @@ private fun DrawScope.drawGrid(geometry: PlotGeometry, textMeasurer: TextMeasure
             strokeWidth = if (isZero) 2f else 1f,
         )
         val measured = textMeasurer.measure(if (isZero) "0 dB" else "${db.toInt()}", labelStyle)
-        // Below its line, not across it. The lowest line has the frequencies there.
-        if (db > -geometry.rangeDb) drawText(measured, topLeft = Offset(2f, y + 1f))
+        // Below its line, not across it.
+        if (y + 1f + measured.size.height <= floor) drawText(measured, topLeft = Offset(2f, y + 1f))
     }
 }
 
@@ -142,26 +152,16 @@ private fun DrawScope.drawCurve(
     drawPath(path, colour, style = Stroke(width = strokeWidth))
 }
 
-private fun DrawScope.drawBadge(
-    curve: ResponseCurve,
-    colour: Color,
-    textMeasurer: TextMeasurer,
-    geometry: PlotGeometry,
-) {
-    if (curve.badge.isEmpty()) return
-    val x = geometry.xFor(curve.badgeFrequencyHz, size.width)
+/** Where the number of a curve goes. */
+private fun DrawScope.badgePlace(curve: ResponseCurve, badge: TextLayoutResult, frequencies: Int, geometry: PlotGeometry): Rect {
     val y = geometry.yFor(curve.badgeMagnitudeDb, size.height)
-    val measured = textMeasurer.measure(curve.badge.text, TextStyle(color = colour, fontSize = 12.sp))
-    val frequencies = textMeasurer.measure("20", labelStyle).size.height
-    // No room beyond the tip of a curve that fills the height: beside it, then.
-    val atTheEdge = abs(curve.badgeMagnitudeDb) >= geometry.rangeDb - 1
     // Outside the curve, so the badge never sits on the line it labels.
-    val offsetY = if (curve.badgeMagnitudeDb >= 0) -measured.size.height - 4f else 4f
-    drawText(
-        measured,
-        topLeft = Offset(
-            (if (atTheEdge) x + 8f else x - measured.size.width / 2f).coerceIn(0f, size.width - measured.size.width),
-            (y + offsetY).coerceIn(0f, size.height - measured.size.height - frequencies),
+    val offsetY = if (curve.badgeMagnitudeDb >= 0) -badge.size.height - 4f else 4f
+    return Rect(
+        Offset(
+            geometry.badgeLeft(curve, badge.size.width, size.width),
+            (y + offsetY).coerceIn(0f, size.height - badge.size.height - frequencies),
         ),
+        badge.size.toSize(),
     )
 }

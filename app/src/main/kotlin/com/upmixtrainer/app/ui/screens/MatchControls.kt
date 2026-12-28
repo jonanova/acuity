@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -135,9 +136,8 @@ internal fun FaderBank(faders: Faders, enabled: Boolean, onMove: (Int, Double) -
     val verdict = faders.verdict
     Column {
         if (verdict != null) {
-            val against = verdict.measuredAgainst?.let(faders.names::get) ?: Verdicts.THE_OTHERS
             Text(
-                tr("dB, compared with ${against.en}", "dB, verglichen mit: ${against.de}"),
+                Verdicts.comparedWith(verdict.measuredAgainst?.let(faders.names::get)).text,
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.End,
                 style = MaterialTheme.typography.labelMedium,
@@ -180,7 +180,8 @@ internal fun FaderBank(faders: Faders, enabled: Boolean, onMove: (Int, Double) -
                         abs(outBy) <= verdict.toleranceDb -> "ok"
                         else -> Words.figure("%+.1f".format(Locale.ROOT, outBy)).text
                     },
-                    modifier = Modifier.width(40.dp),
+                    modifier = Modifier.widthIn(min = 40.dp),
+                    softWrap = false,
                     textAlign = TextAlign.End,
                     style = MaterialTheme.typography.labelLarge,
                     color = if (verdict == null) MaterialTheme.colorScheme.onSurfaceVariant else colour,
